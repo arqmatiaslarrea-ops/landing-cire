@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { supabase, hoyBA, traerTodo } from "../config";
+import { supabase, hoyBA } from "../config";
+import { cargarFinanzas, altaMovimiento, borrarMovimiento, cobrar as cobrarFin, crearCobro as crearCobroFin, marcarVencido, TIPOS_UI, FUERA_RESULTADO, type Capas, type Medio, type Movimiento, type CobroEsperado, type Partida } from "../finanzas/datos";
 import { puedeOperar, useMarca, useYo } from "../main";
 import { Estrella } from "./PanelRanka";
 
 // Finanzas de Ranka: caja, reserva de overhead en orden de recorte, cuentas por cobrar y movimientos.
-// Reemplaza al panel "Reserva de Overhead Ranka" y a la carga manual en la planilla. Moneda: ARS.
-const TIPOS: { t: string; s: 1 | -1 | 0 }[] = [
-  { t: "Cobro de cliente", s: 1 }, { t: "Pago a proveedor", s: -1 }, { t: "Gasto de estructura", s: -1 }, { t: "Sueldo", s: -1 },
-  { t: "Pauta de terceros — entra", s: 1 }, { t: "Pauta de terceros — sale", s: -1 }, { t: "Devolución a cliente", s: -1 },
-  { t: "Aporte de capital", s: 1 }, { t: "Retiro de socio", s: -1 }, { t: "Movimiento interno", s: 0 },
-];
+// Lee del modelo común fin_* (doc 34): los totales vienen de la vista fin_v_capas. Moneda: ARS.
+const TIPOS = TIPOS_UI;
 const CATEGORIAS = ["Fee de cliente", "Producción", "Implementación de campañas", "Edición de video", "Diseño", "Sueldo", "Pauta propia", "Pauta de cliente", "Suite de IA — 3 asientos", "Hosting, dominios y landings", "Automatización y CRM", "Google Workspace — 3 usuarios", "Contador y gestoría", "Carga fiscal — monotributo", "Movilidad y viáticos", "Canva equipo", "Otros"];
 const GRUPOS = [
   { t: "Se recorta primero", d: "Nadie afuera lo nota. Es el margen real de maniobra.", c: "g0" },
@@ -18,7 +15,6 @@ const GRUPOS = [
   { t: "Compromete clientes", d: "Recortar acá es una decisión comercial, no financiera.", c: "g2" },
   { t: "Intocable", d: "Sin esto la agencia deja de funcionar o entra en deuda.", c: "g3" },
 ];
-const FUERA_RESULTADO = new Set(["Pauta de terceros — entra", "Pauta de terceros — sale", "Aporte de capital", "Retiro de socio", "Movimiento interno"]);
 const ars = (n: number) => (n < 0 ? "−" : "") + "$" + Math.abs(Math.round(n)).toLocaleString("es-AR");
 const hoyISO = () => hoyBA();
 const mesDe = (f: string) => f.slice(0, 7);
@@ -28,42 +24,39 @@ export default function FinanzasRanka() {
   useMarca("ranka");
   const yo = useYo();
   const opera = puedeOperar(yo, "ranka");
-  const [cfg, setCfg] = useState<any>(null);
-  const [partidas, setPartidas] = useState<any[]>([]);
-  const [movs, setMovs] = useState<any[]>([]);
-  const [cobros, setCobros] = useState<any[]>([]);
+  const [capas, setCapas] = useState<Capas | null>(null);
+  const [apertura, setApertura] = useState("");
+  const [partidas, setPartidas] = useState<Partida[]>([]);
+  const [movs, setMovs] = useState<Movimiento[]>([]);
+  const [cobros, setCobros] = useState<CobroEsperado[]>([]);
   const [cortadas, setCortadas] = useState<Set<string>>(new Set());
   const [mes, setMes] = useState("");
   const [cliente, setCliente] = useState("");
   const [msg, setMsg] = useState("");
   const [clientes, setClientes] = useState<string[]>([]);
-  const vacio = { fecha: hoyISO(), tipo: "Cobro de cliente", bolsillo: "Ualá", contraparte: "", cliente: "", categoria: "Fee de cliente", monto: "", descripcion: "" };
+  const vacio = { fecha: hoyISO(), tipo: "Cobro de cliente", medio: "Ualá" as Medio, contraparte: "", cliente: "", categoria: "Fee de cliente", monto: "", descripcion: "" };
   const [f, setF] = useState(vacio);
 
   const cargar = async () => {
-    const [c, p, m, k, cl] = await Promise.all([
-      supabase.from("crm_ranka_config").select("*").maybeSingle(),
-      supabase.from("crm_ranka_partidas").select("*").order("orden"),
-      traerTodo(() => supabase.from("crm_ranka_movimientos").select("*").order("fecha", { ascending: false }).order("created_at", { ascending: false })),
-      supabase.from("crm_ranka_cobros").select("*").order("created_at"),
+    const [d, cl] = await Promise.all([
+      cargarFinanzas("ranka"),
       supabase.from("crm_vista_relaciones").select("empresa,nombre").eq("embudo", "clientes_ranka").eq("etapa", "cliente"),
     ]);
-    setCfg(c.data); setPartidas(p.data || []); setMovs(m.data || []); setCobros(k.data || []);
-    setClientes([...new Set([...(cl.data || []).map((x: any) => x.empresa || x.nombre), ...(m.data || []).map((x: any) => x.cliente).filter(Boolean)])].filter((x) => x && x !== "Ranka" && x !== "Varios").sort());
+    setCapas(d.capas); setApertura(d.cuentas.find((c) => c.nombre === "Ualá")?.fecha_apertura || ""); setPartidas(d.partidas); setMovs(d.movimientos); setCobros(d.cobros);
+    setClientes([...new Set([...(cl.data || []).map((x: any) => x.empresa || x.nombre), ...d.movimientos.map((x) => x.cliente).filter(Boolean) as string[], ...d.cobros.map((x) => x.cliente)])].filter((x) => x && x !== "Ranka" && x !== "Varios").sort());
   };
   useEffect(() => { cargar(); }, []);
 
-  // Caja por bolsillo: Ualá arranca del saldo validado; Mercado Pago y efectivo se muestran por lo que se movió
-  const desdeApertura = movs.filter((m) => cfg && m.fecha >= cfg.fecha_apertura);
-  const neto = (b: string) => desdeApertura.filter((m) => m.bolsillo === b).reduce((a, m) => a + m.monto * m.signo, 0);
-  const cajaUala = (cfg?.saldo_apertura || 0) + neto("Ualá");
-  const custodia = (cfg?.custodia_apertura || 0) + desdeApertura.filter((m) => m.tipo.startsWith("Pauta de terceros")).reduce((a, m) => a + m.monto * m.signo, 0);
-  const overheadTotal = partidas.reduce((a, p) => a + Number(p.monto), 0);
-  const overhead = overheadTotal - partidas.filter((p) => cortadas.has(p.id)).reduce((a, p) => a + Number(p.monto), 0);
-  const libre = cajaUala + neto("Efectivo") - custodia - overhead;
+  // Totales de la vista fin_v_capas; el recorte de partidas es solo una simulación en pantalla
+  const cajaUala = capas?.caja || 0;
+  const custodia = capas?.custodia || 0;
+  const deudaSocios = capas?.deuda_socios || 0;
+  const recortado = partidas.filter((p) => cortadas.has(p.id)).reduce((a, p) => a + Number(p.monto), 0);
+  const overhead = (capas?.reserva || 0) - recortado;
+  const libre = (capas?.caja_libre_post_reserva || 0) + recortado;
   const abiertos = cobros.filter((c) => c.estado === "a_cobrar" || c.estado === "vencido");
-  const porCobrar = abiertos.reduce((a, c) => a + Number(c.monto), 0);
-  const vencido = abiertos.filter((c) => c.estado === "vencido").reduce((a, c) => a + Number(c.monto), 0);
+  const porCobrar = capas?.por_cobrar || 0;
+  const vencido = capas?.por_cobrar_vencido || 0;
 
   const meses = useMemo(() => [...new Set(movs.map((m) => mesDe(m.fecha)))].sort().reverse(), [movs]);
   const mesActual = mes || meses[0] || mesDe(hoyISO());
@@ -74,8 +67,9 @@ export default function FinanzasRanka() {
   const porCliente = useMemo(() => {
     const t: Record<string, { ing: number; cost: number }> = {};
     movs.filter((m) => m.cliente && !["Ranka", "Varios"].includes(m.cliente) && !FUERA_RESULTADO.has(m.tipo) && (!mes || mesDe(m.fecha) === mes)).forEach((m) => {
-      t[m.cliente] = t[m.cliente] || { ing: 0, cost: 0 };
-      if (m.signo > 0) t[m.cliente].ing += Number(m.monto); else t[m.cliente].cost += Number(m.monto);
+      const k = m.cliente as string;
+      t[k] = t[k] || { ing: 0, cost: 0 };
+      if (m.signo > 0) t[k].ing += Number(m.monto); else t[k].cost += Number(m.monto);
     });
     return Object.entries(t).sort((a, b) => b[1].ing - b[1].cost - (a[1].ing - a[1].cost));
   }, [movs, mes]);
@@ -86,25 +80,25 @@ export default function FinanzasRanka() {
     e.preventDefault();
     const monto = Number(String(f.monto).replace(/\D/g, ""));
     if (!f.contraparte.trim() || !monto) { setMsg("Completá la contraparte y el monto."); return; }
-    const signo = TIPOS.find((t) => t.t === f.tipo)?.s ?? 1;
-    const { error } = await supabase.from("crm_ranka_movimientos").insert({ ...f, contraparte: f.contraparte.trim(), cliente: f.cliente || null, descripcion: f.descripcion || null, monto, signo, cargado_por: yo.clave, origen: "Carga en el CRM" });
-    if (error) { setMsg("No se pudo guardar: " + error.message); return; }
-    setF({ ...vacio, fecha: f.fecha, bolsillo: f.bolsillo }); setMsg("Registrado. Lo ven los tres socios."); cargar();
+    try {
+      await altaMovimiento("ranka", { ...f, monto }, yo.clave);
+    } catch (err: any) { setMsg("No se pudo guardar: " + err.message); return; }
+    setF({ ...vacio, fecha: f.fecha, medio: f.medio }); setMsg("Registrado. Lo ven los tres socios."); cargar();
   };
-  const borrar = async (m: any) => {
+  const borrar = async (m: Movimiento) => {
     if (!window.confirm(`¿Borrar el movimiento de ${ars(m.monto)} con ${m.contraparte}?`)) return;
-    await supabase.from("crm_ranka_movimientos").delete().eq("id", m.id); cargar();
+    try { await borrarMovimiento(m.id); } catch (err: any) { setMsg(err.message); }
+    cargar();
   };
-  const cobrar = async (c: any) => {
-    const { data, error } = await supabase.from("crm_ranka_movimientos").insert({ fecha: hoyISO(), tipo: "Cobro de cliente", bolsillo: "Ualá", contraparte: c.cliente, cliente: c.cliente, categoria: "Fee de cliente", descripcion: c.concepto, monto: c.monto, signo: 1, cargado_por: yo.clave, origen: "Cobro de cuenta por cobrar" }).select("id").single();
-    if (error) { setMsg(error.message); return; }
-    await supabase.from("crm_ranka_cobros").update({ estado: "cobrado", movimiento_id: data.id }).eq("id", c.id); cargar();
+  const cobrar = async (c: CobroEsperado) => {
+    try { await cobrarFin("ranka", c, yo.clave); } catch (err: any) { setMsg(err.message); return; }
+    cargar();
   };
-  const cambiarEstado = async (c: any, estado: string) => { await supabase.from("crm_ranka_cobros").update({ estado }).eq("id", c.id); cargar(); };
+  const cambiarEstado = async (c: CobroEsperado, _estado: "vencido") => { try { await marcarVencido(c.id); } catch (err: any) { setMsg(err.message); } cargar(); };
   const [nuevoCobro, setNuevoCobro] = useState<{ cliente: string; concepto: string; monto: string } | null>(null);
   const crearCobro = async () => {
     if (!nuevoCobro?.cliente || !nuevoCobro.concepto || !Number(nuevoCobro.monto.replace(/\D/g, ""))) return;
-    await supabase.from("crm_ranka_cobros").insert({ cliente: nuevoCobro.cliente, concepto: nuevoCobro.concepto, monto: Number(nuevoCobro.monto.replace(/\D/g, "")), estado: "a_cobrar" });
+    try { await crearCobroFin("ranka", nuevoCobro.cliente, nuevoCobro.concepto, Number(nuevoCobro.monto.replace(/\D/g, ""))); } catch (err: any) { setMsg(err.message); return; }
     setNuevoCobro(null); cargar();
   };
 
@@ -122,9 +116,10 @@ export default function FinanzasRanka() {
       </div>
 
       <div className="fz-tiles">
-        <div><span>Caja en Ualá</span><b>{ars(cajaUala)}</b><small>Apertura validada al {cfg && new Date(cfg.fecha_apertura + "T12:00").toLocaleDateString("es-AR")} más lo cargado</small></div>
+        <div><span>Caja en Ualá</span><b>{ars(cajaUala)}</b><small>Apertura validada al {apertura && new Date(apertura + "T12:00").toLocaleDateString("es-AR")} más lo aprobado</small></div>
         <div><span>Terceros en custodia</span><b>{ars(custodia)}</b><small>Pauta y anticipos de clientes: no es plata de Ranka</small></div>
         <div><span>Reserva de overhead</span><b>{ars(overhead)}</b><small>Un mes de agencia abierta{cortadas.size ? " (con recortes simulados)" : ""}</small></div>
+        <div><span>Le debemos a socios</span><b>{ars(deudaSocios)}</b><small>Gastos que un socio pagó de su bolsillo, a reintegrar</small></div>
         <div className={libre < 0 ? "rojo" : "lima"}><span>Libre después de todo</span><b>{ars(libre)}</b><small>Lo único que se puede usar para otra cosa</small></div>
         <div><span>Por cobrar</span><b>{ars(porCobrar)}</b><small className={vencido ? "alerta" : ""}>{vencido ? `${ars(vencido)} vencidos` : "Nada vencido"}</small></div>
       </div>
@@ -180,7 +175,7 @@ export default function FinanzasRanka() {
         <form className="fz-form" onSubmit={registrar} autoComplete="off">
           <label className="campo chico">Fecha<input type="date" value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} required /></label>
           <label className="campo chico">Tipo<select value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })}>{TIPOS.map((t) => <option key={t.t}>{t.t}</option>)}</select></label>
-          <label className="campo chico">Bolsillo<select value={f.bolsillo} onChange={(e) => setF({ ...f, bolsillo: e.target.value })}><option>Ualá</option><option>Mercado Pago</option><option>Efectivo</option></select></label>
+          <label className="campo chico">Medio<select value={f.medio} onChange={(e) => setF({ ...f, medio: e.target.value as Medio })}><option>Ualá</option><option>Pagado por un socio</option></select></label>
           <label className="campo chico">Contraparte<input placeholder="MAPRO, Tomi, Ualá…" value={f.contraparte} onChange={(e) => setF({ ...f, contraparte: e.target.value })} required /></label>
           <label className="campo chico">Cliente al que se imputa<input list="fz-clientes" placeholder="Ranka si es estructura" value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} /></label>
           <label className="campo chico">Categoría<select value={f.categoria} onChange={(e) => setF({ ...f, categoria: e.target.value })}>{CATEGORIAS.map((c) => <option key={c}>{c}</option>)}</select></label>
@@ -224,17 +219,17 @@ export default function FinanzasRanka() {
         </div>
         <div className="tabla-scroll">
           <table className="rk-tabla fz-tabla">
-            <thead><tr><th>Fecha</th><th>Tipo</th><th>Contraparte</th><th>Cliente</th><th>Detalle</th><th className="num">Monto</th><th>Bolsillo</th><th></th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Contraparte</th><th>Cliente</th><th>Detalle</th><th className="num">Monto</th><th>Medio</th><th></th></tr></thead>
             <tbody>
               {vis.map((m) => (
-                <tr key={m.id} className={cfg && m.fecha < cfg.fecha_apertura ? "fz-previo" : ""}>
+                <tr key={m.id} className={apertura && m.fecha < apertura ? "fz-previo" : ""}>
                   <td className="num">{new Date(m.fecha + "T12:00").toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" })}</td>
                   <td><span className="fz-pill">{m.tipo}</span></td>
                   <td>{m.contraparte}</td>
                   <td>{m.cliente || "—"}</td>
                   <td><small>{m.descripcion || m.categoria}</small></td>
                   <td className={`num ${m.signo > 0 ? "pos" : m.signo < 0 ? "neg" : ""}`}>{ars(m.monto * (m.signo || 1))}</td>
-                  <td><small>{m.bolsillo}</small></td>
+                  <td><small>{m.medio === "Pagado por un socio" ? `Pagado por ${m.socio || "socio"}` : m.medio}</small></td>
                   <td>{(yo.admin || m.cargado_por === yo.clave) && <button className="icono" onClick={() => borrar(m)} aria-label="Borrar movimiento" title="Borrar">✕</button>}</td>
                 </tr>
               ))}
