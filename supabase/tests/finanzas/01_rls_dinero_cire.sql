@@ -1,0 +1,25 @@
+-- Datos con plata de CIRE: solo los ve quien opera inmobiliaria o desarrolladora.
+begin;
+do $$
+declare n int; total int;
+begin
+  -- Sofi (activa, solo Ranka) no ve nada
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', '{"email":"sofi.abril.alberto@gmail.com"}', true);
+  select count(*) into n from crm_ofertas;              if n > 0 then raise exception 'Sofi ve % ofertas', n; end if;
+  select count(*) into n from crm_propiedades;          if n > 0 then raise exception 'Sofi ve % propiedades', n; end if;
+  select count(*) into n from crm_propiedad_inversores; if n > 0 then raise exception 'Sofi ve % inversores por propiedad', n; end if;
+  select count(*) into n from crm_campanas_gasto;       if n > 0 then raise exception 'Sofi ve % filas de gasto de campañas', n; end if;
+
+  -- Mati (admin) ve todo
+  perform set_config('request.jwt.claims', '{"email":"arqmatiaslarrea@gmail.com"}', true);
+  select count(*) into n from crm_ofertas;
+  perform set_config('role', 'none', true); select count(*) into total from crm_ofertas;
+  if n <> total then raise exception 'Mati ve % de % ofertas', n, total; end if;
+
+  -- Políticas de crm_ranka_* sin rol public
+  select count(*) into n from pg_policy p join pg_class c on c.oid = p.polrelid
+   where c.relname like 'crm_ranka%' and p.polroles = '{0}';
+  if n > 0 then raise exception '% políticas de crm_ranka_* siguen en rol public', n; end if;
+end $$;
+rollback;
