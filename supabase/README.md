@@ -26,7 +26,12 @@ Las 35 migraciones aplicadas hasta el 23/11/2026 están registradas en la base (
 | crm-snapshot-semanal | `5 10 * * 1` | Foto semanal del pulso |
 | crm-reporte-semanal | `0 11 * * 1` | Reporte del equipo a Mati |
 | fin-tc-blue | `15 22 * * 1-5` | Carga el dólar blue y el oficial del día |
+| fin-generar-mes | `5 12 1 * *` | Genera los cobros (fees) y pagos (costos recurrentes) del mes — pendiente de aplicar (migración 20261201200100) |
+| fin-marcar-vencidos | `10 12 * * *` | Pasa a vencidos los cobros con vencimiento pasado — pendiente de aplicar |
 
 ## Tests de base
 `supabase/tests/finanzas/*.sql`: cada archivo abre `begin;`, termina en `rollback;` y falla con `raise exception`. Se corren con `execute_sql` del MCP o `psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f <archivo>`.
 `crm/pruebas/*_test.ts`: lógica pura del front, con `deno test --no-check crm/pruebas/`.
+
+## Datos
+`supabase/datos/*.sql`: cargas puntuales de datos (una sola vez, en orden de fecha). Se corren con `execute_sql` después de las migraciones que nombran.

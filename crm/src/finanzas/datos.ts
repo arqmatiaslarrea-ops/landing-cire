@@ -2,11 +2,11 @@
 import { supabase, traerTodo, hoyBA, type Unidad } from "../config";
 
 export type FinUnidad = Unidad | "wholesaling";
-export type Capas = { caja: number; custodia: number; por_cobrar: number; por_cobrar_vencido: number; deuda_socios: number; reserva: number; caja_libre: number; caja_libre_post_reserva: number };
+export type Capas = { caja: number; custodia: number; por_cobrar: number; por_cobrar_vencido: number; deuda_socios: number; reserva: number; caja_libre: number; caja_libre_post_reserva: number; por_pagar: number; por_pagar_30: number };
 export type Medio = "Ualá" | "Pagado por un socio";
 // Forma que usa la página (etiquetas de siempre); id es el de fin_movimientos.
 export type Movimiento = { id: string; fecha: string; tipo: string; contraparte: string; cliente: string | null; categoria: string | null; descripcion: string | null; monto: number; signo: number; medio: Medio; socio: string | null; cargado_por: string | null; estado: string };
-export type CobroEsperado = { id: string; cliente: string; concepto: string; monto: number; estado: string; nota: string | null };
+export type CobroEsperado = { id: string; cliente: string; concepto: string; monto: number; estado: string; nota: string | null; vence: string | null };
 export type Partida = { id: string; orden: number; nombre: string; monto: number; grupo: number; descripcion: string | null };
 export type NuevoMovimiento = { fecha: string; tipo: string; medio: Medio; contraparte: string; cliente: string; categoria: string; monto: number; descripcion: string; socio?: string };
 // Tipos que se imputan a la cuenta corriente de un socio (además de "Pagado por un socio")
@@ -33,7 +33,7 @@ const etiquetaDe = (tipo: string, contraparte_tipo: string | null) =>
   tipo === "gasto" ? (contraparte_tipo === "proveedor" ? "Pago a proveedor" : "Gasto de estructura") : TIPOS_UI.find((x) => x.tipo === tipo)?.t || tipo;
 const ESTRUCTURA: Record<string, string> = { ranka: "Estructura Ranka" };
 const nombreEstructura = (u: FinUnidad) => ESTRUCTURA[u] || `Estructura ${u}`;
-const VACIAS: Capas = { caja: 0, custodia: 0, por_cobrar: 0, por_cobrar_vencido: 0, deuda_socios: 0, reserva: 0, caja_libre: 0, caja_libre_post_reserva: 0 };
+const VACIAS: Capas = { caja: 0, custodia: 0, por_cobrar: 0, por_cobrar_vencido: 0, deuda_socios: 0, reserva: 0, caja_libre: 0, caja_libre_post_reserva: 0, por_pagar: 0, por_pagar_30: 0 };
 
 export async function cargarFinanzas(unidad: FinUnidad) {
   const [cap, cen, cue, mov, cob, par] = await Promise.all([
@@ -54,7 +54,7 @@ export async function cargarFinanzas(unidad: FinUnidad) {
     categoria: m.categoria, descripcion: m.descripcion, monto: Number(m.monto), signo: m.signo,
     medio: m.cuenta_id ? "Ualá" : "Pagado por un socio", socio: m.socio, cargado_por: m.cargado_por, estado: m.estado,
   }));
-  const cobros: CobroEsperado[] = (cob.data || []).map((c: any) => ({ id: c.id, cliente: clienteDe(c.centro_id) || "Ranka", concepto: c.concepto, monto: Number(c.monto), estado: c.estado, nota: c.nota }));
+  const cobros: CobroEsperado[] = (cob.data || []).map((c: any) => ({ id: c.id, cliente: clienteDe(c.centro_id) || "Ranka", concepto: c.concepto, monto: Number(c.monto), estado: c.estado, nota: c.nota, vence: c.vence ?? null }));
   const partidas: Partida[] = (par.data || []).map((p: any) => ({ id: p.id, orden: p.orden, nombre: p.nombre, monto: Number(p.monto), grupo: p.grupo ?? 0, descripcion: p.descripcion }));
   const cuentas = (cue.data || []) as { id: string; nombre: string; fecha_apertura: string }[];
   return { capas, movimientos, cobros, partidas, centros, cuentas };
@@ -137,3 +137,25 @@ export async function cargarMensual(unidad: FinUnidad) {
 }
 
 export { vigenteEn } from "./meses";
+
+// Fees por cliente y pagos esperados (etapa 2a). Si las tablas todavía no existen, devuelve listas vacías.
+export type Fee = { id: string; cliente: string; concepto: string; monto: number; moneda: "ARS" | "USD"; modalidad: string; dia_cobro: number; proximo_ajuste: string | null; nota: string | null };
+export type PagoEsperado = { id: string; proveedor: string; categoria: string | null; monto: number; periodo: string; vence: string | null; estado: string; detalle: string | null };
+
+export async function cargarRecurrentes(unidad: FinUnidad) {
+  const [fe, pa, ce] = await Promise.all([
+    supabase.from("fin_fees_recurrentes").select("*").eq("unidad", unidad).is("hasta", null).order("monto", { ascending: false }),
+    supabase.from("fin_pagos_esperados").select("*").eq("unidad", unidad).eq("estado", "a_pagar").order("vence"),
+    supabase.from("fin_centros").select("id,nombre").eq("unidad", unidad),
+  ]);
+  const nombre = (id: string) => (ce.data || []).find((c: any) => c.id === id)?.nombre || "";
+  const fees: Fee[] = (fe.data || []).map((f: any) => ({ id: f.id, cliente: nombre(f.centro_id), concepto: f.concepto, monto: Number(f.monto), moneda: f.moneda, modalidad: f.modalidad, dia_cobro: f.dia_cobro, proximo_ajuste: f.proximo_ajuste, nota: f.nota }));
+  const pagos: PagoEsperado[] = (pa.data || []).map((p: any) => ({ id: p.id, proveedor: p.proveedor, categoria: p.categoria, monto: Number(p.monto), periodo: p.periodo, vence: p.vence, estado: p.estado, detalle: p.detalle }));
+  return { fees, pagos };
+}
+
+// "Pagado": la base registra un movimiento por cliente (o uno a estructura si el monto se corrigió) y cierra el pago.
+export async function registrarPago(id: string, yo: string, socio?: string) {
+  const { error } = await supabase.rpc("fin_registrar_pago", { p_pago: id, p_fecha: hoyBA(), p_yo: yo, p_socio: socio ?? null });
+  if (error) throw error;
+}
