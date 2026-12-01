@@ -12,7 +12,7 @@ Las 35 migraciones aplicadas hasta el 23/11/2026 están registradas en la base (
 | Función | En repo | Desplegada | Nota |
 |---|---|---|---|
 | crm-agenda, crm-automatizaciones, crm-calendario, crm-confirmar, crm-fathom, crm-lead-meta, crm-lead-ranka, crm-notificar, crm-oferta, crm-reservas, inmo-followup, inmo-submit-lead, inv-submit-lead, inv-track-visit | Sí | Sí | crm-automatizaciones verificada contra lo desplegado (v5) el 01/12 |
-| fin-tc-blue | Sí | Sí | Dólar blue diario (finanzas) |
+| fin-tc-blue | Sí | Sí | Dólar blue y oficial vendedor diario (finanzas), v2 |
 | inv-admin-stats | Sí | No | Sin uso conocido |
 | crm-import, save-to-sheets, send-followup-alert | No | Sí | Heredadas de Lovable / importación inicial; candidatas a baja |
 
@@ -25,7 +25,8 @@ Las 35 migraciones aplicadas hasta el 23/11/2026 están registradas en la base (
 | crm-aviso-tanda | `55 11 * * 1-5` | Mail de la tanda de 5 |
 | crm-snapshot-semanal | `5 10 * * 1` | Foto semanal del pulso |
 | crm-reporte-semanal | `0 11 * * 1` | Reporte del equipo a Mati |
-| fin-tc-blue | `15 22 * * 1-5` | Carga el dólar blue del día |
+| fin-tc-blue | `15 22 * * 1-5` | Carga el dólar blue y el oficial del día |
 
 ## Tests de base
 `supabase/tests/finanzas/*.sql`: cada archivo abre `begin;`, termina en `rollback;` y falla con `raise exception`. Se corren con `execute_sql` del MCP o `psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f <archivo>`.
+`crm/pruebas/*_test.ts`: lógica pura del front, con `deno test --no-check crm/pruebas/`.

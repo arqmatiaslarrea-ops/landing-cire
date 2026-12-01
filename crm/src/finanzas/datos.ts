@@ -117,3 +117,23 @@ export async function marcarVencido(id: string) {
   const { error } = await supabase.from("fin_cobros_esperados").update({ estado: "vencido" }).eq("id", id);
   if (error) throw error;
 }
+
+// Vista mensual (devengado): facturación por mes de servicio en USD al oficial vendedor, margen por cliente y costos fijos.
+export type FacturacionMes = { periodo: string; facturado_ars: number; tc_oficial: number | null; facturado_usd: number | null };
+export type MargenCliente = { periodo: string; cliente: string; facturado: number; costos_directos: number; detalle: string | null; margen: number };
+export type CostoRecurrente = { id: string; tipo: "directo" | "fijo"; proveedor: string; categoria: string | null; monto: number; desde: string; hasta: string | null; centro_id: string | null; nota: string | null };
+
+export async function cargarMensual(unidad: FinUnidad) {
+  const [fa, ma, co] = await Promise.all([
+    supabase.from("fin_v_facturacion").select("periodo,facturado_ars,tc_oficial,facturado_usd").eq("unidad", unidad).order("periodo", { ascending: false }),
+    supabase.from("fin_v_margen_cliente").select("periodo,cliente,facturado,costos_directos,detalle,margen").eq("unidad", unidad),
+    supabase.from("fin_costos_recurrentes").select("*").eq("unidad", unidad).order("monto", { ascending: false }),
+  ]);
+  const n = (x: any) => (x === null || x === undefined ? null : Number(x));
+  const facturacion: FacturacionMes[] = (fa.data || []).map((f: any) => ({ periodo: f.periodo, facturado_ars: Number(f.facturado_ars), tc_oficial: n(f.tc_oficial), facturado_usd: n(f.facturado_usd) }));
+  const margen: MargenCliente[] = (ma.data || []).map((m: any) => ({ periodo: m.periodo, cliente: m.cliente, facturado: Number(m.facturado), costos_directos: Number(m.costos_directos), detalle: m.detalle, margen: Number(m.margen) }));
+  const costos: CostoRecurrente[] = (co.data || []).map((c: any) => ({ ...c, monto: Number(c.monto) }));
+  return { facturacion, margen, costos };
+}
+
+export { vigenteEn } from "./meses";

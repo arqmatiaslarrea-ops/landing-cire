@@ -70,7 +70,7 @@ export default function PanelRanka() {
     <div className="rk">
       <section className="rk-hero">
         <div className="rk-hero-txt">
-          <div className="rk-marca"><span>RANKA</span><Estrella tam={20} /></div>
+          <img className="rk-logo grande" src="/marca/ranka-logo.svg" alt="Ranka Agency" />
           <h1>Hola, {nombre1(yo.nombre)}</h1>
           <p>Lo que hay que mover hoy en Ranka Agency y Ranka by CIRE.</p>
           <Link to="/ranka/finanzas" className="boton rk-boton-fz">Finanzas de Ranka</Link>

@@ -572,6 +572,11 @@ nav a { padding: 6px 11px; }
 .rk-hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 240px; height: 240px; background: var(--rk-blanco); opacity: .18; clip-path: path("M120 0C127 79 161 113 240 120C161 127 127 161 120 240C113 161 79 127 0 120C79 113 113 79 120 0Z"); pointer-events: none; }
 .rk-marca { display: inline-flex; align-items: center; gap: 6px; font-family: "Sora", sans-serif; font-weight: 700; letter-spacing: .1em; font-size: 14px; background: var(--rk-grafito); color: var(--rk-blanco); padding: 5px 10px; border-radius: 6px; }
 .rk-marca .rk-estrella { fill: var(--rk-lima); }
+.rk-logo { display: block; height: 22px; width: auto; }
+.rk-logo.grande { height: 30px; }
+.fz-tabla tr.sel td { background: color-mix(in srgb, var(--rk-lima) 22%, transparent); }
+.fz-tabla tr.total td { border-top: 2px solid var(--rk-grafito); }
+.fz-res small { display: block; font-size: 12px; color: #6b7178; }
 .rk-hero h1 { font-size: 32px; margin: 12px 0 2px; }
 .rk-hero p { margin: 0; font-size: 16px; }
 .rk-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 116px)); gap: 8px; position: relative; z-index: 1; }
