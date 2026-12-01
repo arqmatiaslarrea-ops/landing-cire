@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase, hoyBA } from "../config";
-import { cargarFinanzas, altaMovimiento, borrarMovimiento, cobrar as cobrarFin, crearCobro as crearCobroFin, marcarVencido, TIPOS_UI, TIPOS_DE_SOCIO, FUERA_RESULTADO, type Capas, type Medio, type Movimiento, type CobroEsperado, type Partida } from "../finanzas/datos";
+import { cargarFinanzas, altaMovimiento, borrarMovimiento, cobrar as cobrarFin, crearCobro as crearCobroFin, marcarVencido, cargarMensual, vigenteEn, TIPOS_UI, TIPOS_DE_SOCIO, FUERA_RESULTADO, type Capas, type Medio, type Movimiento, type CobroEsperado, type Partida, type FacturacionMes, type MargenCliente, type CostoRecurrente } from "../finanzas/datos";
 import { puedeOperar, useMarca, useYo } from "../main";
-import { Estrella } from "./PanelRanka";
 
 // Finanzas de Ranka: caja, reserva de overhead en orden de recorte, cuentas por cobrar y movimientos.
 // Lee del modelo común fin_* (doc 34): los totales vienen de la vista fin_v_capas. Moneda: ARS.
@@ -18,6 +17,7 @@ const GRUPOS = [
 const ars = (n: number) => (n < 0 ? "−" : "") + "$" + Math.abs(Math.round(n)).toLocaleString("es-AR");
 const hoyISO = () => hoyBA();
 const mesDe = (f: string) => f.slice(0, 7);
+const usd = (n: number | null) => (n === null ? "—" : "USD " + Math.round(n).toLocaleString("es-AR"));
 const nombreMes = (m: string) => new Date(m + "-15").toLocaleDateString("es-AR", { month: "long", year: "numeric" });
 
 export default function FinanzasRanka() {
@@ -37,8 +37,13 @@ export default function FinanzasRanka() {
   const [socios, setSocios] = useState<{ clave: string; nombre: string }[]>([]);
   const vacio = { fecha: hoyISO(), tipo: "Cobro de cliente", medio: "Ualá" as Medio, socio: "", contraparte: "", cliente: "", categoria: "Fee de cliente", monto: "", descripcion: "" };
   const [f, setF] = useState(vacio);
+  const [facturacion, setFacturacion] = useState<FacturacionMes[]>([]);
+  const [margen, setMargen] = useState<MargenCliente[]>([]);
+  const [costos, setCostos] = useState<CostoRecurrente[]>([]);
+  const [periodo, setPeriodo] = useState("");
 
   const cargar = async () => {
+    cargarMensual("ranka").then((m) => { setFacturacion(m.facturacion); setMargen(m.margen); setCostos(m.costos); });
     const [d, cl] = await Promise.all([
       cargarFinanzas("ranka"),
       supabase.from("crm_vista_relaciones").select("empresa,nombre").eq("embudo", "clientes_ranka").eq("etapa", "cliente"),
@@ -66,15 +71,18 @@ export default function FinanzasRanka() {
   const ingresos = delMes.filter((m) => m.signo > 0).reduce((a, m) => a + Number(m.monto), 0);
   const egresos = delMes.filter((m) => m.signo < 0).reduce((a, m) => a + Number(m.monto), 0);
 
-  const porCliente = useMemo(() => {
-    const t: Record<string, { ing: number; cost: number }> = {};
-    movs.filter((m) => m.cliente && !["Ranka", "Varios"].includes(m.cliente) && !FUERA_RESULTADO.has(m.tipo) && (!mes || mesDe(m.fecha) === mes)).forEach((m) => {
-      const k = m.cliente as string;
-      t[k] = t[k] || { ing: 0, cost: 0 };
-      if (m.signo > 0) t[k].ing += Number(m.monto); else t[k].cost += Number(m.monto);
-    });
-    return Object.entries(t).sort((a, b) => b[1].ing - b[1].cost - (a[1].ing - a[1].cost));
-  }, [movs, mes]);
+  // Devengado por mes de servicio: facturación (fin_v_facturacion), margen (fin_v_margen_cliente) y costos fijos
+  const periodos = useMemo(() => [...new Set([...facturacion.map((x) => x.periodo), ...margen.map((x) => x.periodo)])].sort().reverse(), [facturacion, margen]);
+  const per = periodo || periodos.find((p) => p <= hoyISO().slice(0, 7) + "-01" && facturacion.some((x) => x.periodo === p)) || periodos[0] || "";
+  const factMes = facturacion.find((x) => x.periodo === per);
+  const margenMes = margen.filter((x) => x.periodo === per).sort((a, b) => b.margen - a.margen);
+  const directosMes = margenMes.reduce((a, x) => a + x.costos_directos, 0);
+  const sueldosMes = costos.filter((c) => c.tipo === "fijo" && vigenteEn(c, per));
+  const bonosMes = movs.filter((m) => m.categoria === "Bono" && mesDe(m.fecha) === per.slice(0, 7));
+  const overheadTotal = partidas.reduce((a, p) => a + Number(p.monto), 0);
+  const fijosMes = sueldosMes.reduce((a, c) => a + c.monto, 0) + bonosMes.reduce((a, m) => a + m.monto, 0) + overheadTotal;
+  const facturadoMes = factMes?.facturado_ars || 0;
+  const resultadoMes = facturadoMes - directosMes - fijosMes;
 
   const vis = movs.filter((m) => (!mes || mesDe(m.fecha) === mes) && (!cliente || m.cliente === cliente));
 
@@ -110,7 +118,7 @@ export default function FinanzasRanka() {
     <div className="rk">
       <div className="cabecera">
         <div>
-          <div className="rk-marca"><span>RANKA</span><Estrella tam={16} /></div>
+          <img className="rk-logo" src="/marca/ranka-logo.svg" alt="Ranka Agency" />
           <h1 style={{ marginTop: 10 }}>Finanzas</h1>
           <p className="sub">Cuánta plata hay y de quién es, qué está reservado para sostener la agencia y qué queda libre. Cada movimiento que cargan lo ven los tres socios.</p>
         </div>
@@ -201,16 +209,55 @@ export default function FinanzasRanka() {
           <p className="sub chico">Es caja, no devengado: un fee que se cobra a mes vencido cae en el mes en que entra la plata.</p>
         </section>
         <section className="rk-tarjeta">
-          <div className="rk-tarjeta-cab"><h2>Margen por cliente</h2><small className="sub">{mes ? nombreMes(mes) : "Desde que hay movimientos"}</small></div>
+          <div className="rk-tarjeta-cab"><h2>Facturación por mes</h2><small className="sub">Por mes de servicio, en USD al oficial vendedor</small></div>
           <table className="rk-tabla fz-tabla">
-            <thead><tr><th>Cliente</th><th className="num">Cobrado</th><th className="num">Costos directos</th><th className="num">Margen</th></tr></thead>
+            <thead><tr><th>Mes</th><th className="num">Pesos</th><th className="num">TC oficial</th><th className="num">USD</th></tr></thead>
             <tbody>
-              {porCliente.map(([c, v]) => <tr key={c}><td>{c}</td><td className="num">{ars(v.ing)}</td><td className="num">{ars(v.cost)}</td><td className={`num ${v.ing - v.cost < 0 ? "neg" : "pos"}`}>{ars(v.ing - v.cost)}</td></tr>)}
-              {!porCliente.length && <tr><td colSpan={4} className="sub">Sin movimientos imputados a clientes.</td></tr>}
+              {facturacion.map((x) => <tr key={x.periodo} className={x.periodo === per ? "sel" : ""} onClick={() => setPeriodo(x.periodo)} style={{ cursor: "pointer" }}><td>{nombreMes(x.periodo.slice(0, 7))}</td><td className="num">{ars(x.facturado_ars)}</td><td className="num">{x.tc_oficial ? ars(x.tc_oficial) : "—"}</td><td className="num"><b>{usd(x.facturado_usd)}</b></td></tr>)}
+              {!facturacion.length && <tr><td colSpan={4} className="sub">Sin cobros con mes de servicio.</td></tr>}
             </tbody>
           </table>
+          <p className="sub chico">TC oficial vendedor del último día del mes (de hoy si el mes no terminó). Incluye lo facturado aunque todavía no se haya cobrado.</p>
         </section>
       </div>
+
+      <section className="rk-tarjeta">
+        <div className="rk-tarjeta-cab">
+          <h2>Resultado estimado de {per ? nombreMes(per.slice(0, 7)) : "—"}</h2>
+          <select value={per} onChange={(e) => setPeriodo(e.target.value)}>{periodos.map((p) => <option key={p} value={p}>{nombreMes(p.slice(0, 7))}</option>)}</select>
+        </div>
+        <div className="fz-res">
+          <div><span>Facturado</span><b>{ars(facturadoMes)}</b><small>{usd(factMes?.facturado_usd ?? null)}</small></div>
+          <div><span>Costos directos</span><b>{ars(directosMes)}</b></div>
+          <div><span>Costos fijos</span><b>{ars(fijosMes)}</b></div>
+          <div className={resultadoMes < 0 ? "neg" : "pos"}><span>Resultado estimado</span><b>{ars(resultadoMes)}</b><small>{factMes?.tc_oficial ? usd(resultadoMes / factMes.tc_oficial) : ""}</small></div>
+        </div>
+        <div className="rk-columnas">
+          <div>
+            <h3>Margen por cliente</h3>
+            <table className="rk-tabla fz-tabla">
+              <thead><tr><th>Cliente</th><th className="num">Facturado</th><th className="num">Costos directos</th><th className="num">Margen</th></tr></thead>
+              <tbody>
+                {margenMes.map((x) => <tr key={x.cliente}><td>{x.cliente}{x.detalle && <small className="sub" style={{ display: "block" }}>{x.detalle.replace(/,/g, ".")}</small>}</td><td className="num">{ars(x.facturado)}</td><td className="num">{ars(x.costos_directos)}</td><td className={`num ${x.margen < 0 ? "neg" : "pos"}`}>{ars(x.margen)}</td></tr>)}
+                {!margenMes.length && <tr><td colSpan={4} className="sub">Sin facturación de clientes en este mes.</td></tr>}
+              </tbody>
+            </table>
+            <p className="sub chico">Costos directos: proveedores asignados a cada cliente (implementador, diseño), vigentes en el mes.</p>
+          </div>
+          <div>
+            <h3>Costos fijos</h3>
+            <table className="rk-tabla fz-tabla">
+              <tbody>
+                {sueldosMes.map((c) => <tr key={c.id}><td>{c.proveedor}{c.nota && <small className="sub" style={{ display: "block" }}>{c.nota}</small>}</td><td className="num">{ars(c.monto)}</td></tr>)}
+                {bonosMes.map((m) => <tr key={m.id}><td>Bono · {m.contraparte}<small className="sub" style={{ display: "block" }}>{m.descripcion}</small></td><td className="num">{ars(m.monto)}</td></tr>)}
+                <tr><td>Overhead de la agencia<small className="sub" style={{ display: "block" }}>{partidas.length} partidas de la reserva (herramientas, contador, monotributo, viáticos, contingencia)</small></td><td className="num">{ars(overheadTotal)}</td></tr>
+                <tr className="total"><td><b>Total fijos</b></td><td className="num"><b>{ars(fijosMes)}</b></td></tr>
+              </tbody>
+            </table>
+            <p className="sub chico">Sin aguinaldo: los socios no se lo pagan por ahora.</p>
+          </div>
+        </div>
+      </section>
 
       <section className="rk-tarjeta">
         <div className="rk-tarjeta-cab">
