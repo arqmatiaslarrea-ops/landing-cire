@@ -9,7 +9,10 @@ begin
   select count(*) into n from crm_ofertas;              if n > 0 then raise exception 'Sofi ve % ofertas', n; end if;
   select count(*) into n from crm_propiedades;          if n > 0 then raise exception 'Sofi ve % propiedades', n; end if;
   select count(*) into n from crm_propiedad_inversores; if n > 0 then raise exception 'Sofi ve % inversores por propiedad', n; end if;
-  select count(*) into n from crm_campanas_gasto;       if n > 0 then raise exception 'Sofi ve % filas de gasto de campañas', n; end if;
+  -- El gasto de campañas de CIRE sí lo ve Ranka (Mati, 01/12)
+  select count(*) into n from crm_campanas_gasto;
+  perform set_config('role', 'none', true); select count(*) into total from crm_campanas_gasto; perform set_config('role', 'authenticated', true);
+  if n <> total then raise exception 'Sofi ve % de % filas de gasto de campañas', n, total; end if;
 
   -- Un operador solo de inmobiliaria (no admin) sigue viendo ofertas, propiedades e inversores por propiedad
   perform set_config('role', 'none', true);

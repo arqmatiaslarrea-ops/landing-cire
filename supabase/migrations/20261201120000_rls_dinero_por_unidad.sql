@@ -10,8 +10,9 @@ create policy "dinero cire: lectura inmobiliaria o desarrolladora" on crm_propie
   for select to authenticated using (crm_opera('inmobiliaria') or crm_opera('desarrolladora'));
 create policy "dinero cire: lectura inmobiliaria o desarrolladora" on crm_propiedad_inversores
   for select to authenticated using (crm_opera('inmobiliaria') or crm_opera('desarrolladora'));
-create policy "dinero cire: lectura inmobiliaria o desarrolladora" on crm_campanas_gasto
-  for select to authenticated using (crm_opera('inmobiliaria') or crm_opera('desarrolladora'));
+-- El gasto de campañas de CIRE (sale del plan de medios de Ranka) también lo ve Ranka.
+create policy "gasto campañas: lectura cire y ranka" on crm_campanas_gasto
+  for select to authenticated using (crm_opera('inmobiliaria') or crm_opera('desarrolladora') or crm_opera('ranka'));
 
 -- Políticas de crm_ranka_*: mismo criterio, rol authenticated en lugar de public.
 do $$
