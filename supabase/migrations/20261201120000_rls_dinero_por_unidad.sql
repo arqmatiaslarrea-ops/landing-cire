@@ -4,7 +4,13 @@ drop policy if exists "lectura usuarios activos" on crm_ofertas;
 drop policy if exists "lectura usuarios activos" on crm_propiedades;
 drop policy if exists "lectura usuarios activos" on crm_propiedad_inversores;
 drop policy if exists "lectura usuarios activos" on crm_campanas_gasto;
-create policy "gasto: lectura inmobiliaria o desarrolladora" on crm_campanas_gasto
+create policy "dinero cire: lectura inmobiliaria o desarrolladora" on crm_ofertas
+  for select to authenticated using (crm_opera('inmobiliaria') or crm_opera('desarrolladora'));
+create policy "dinero cire: lectura inmobiliaria o desarrolladora" on crm_propiedades
+  for select to authenticated using (crm_opera('inmobiliaria') or crm_opera('desarrolladora'));
+create policy "dinero cire: lectura inmobiliaria o desarrolladora" on crm_propiedad_inversores
+  for select to authenticated using (crm_opera('inmobiliaria') or crm_opera('desarrolladora'));
+create policy "dinero cire: lectura inmobiliaria o desarrolladora" on crm_campanas_gasto
   for select to authenticated using (crm_opera('inmobiliaria') or crm_opera('desarrolladora'));
 
 -- Políticas de crm_ranka_*: mismo criterio, rol authenticated en lugar de public.

@@ -40,6 +40,7 @@ create table fin_movimientos (
   monto numeric not null check (monto > 0),
   signo smallint not null check (signo in (-1,0,1)),
   tc_blue numeric,
+  tc_fecha date,
   monto_usd numeric,
   descripcion text,
   comprobante_url text,

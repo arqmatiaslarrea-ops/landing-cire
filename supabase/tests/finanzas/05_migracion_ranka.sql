@@ -8,8 +8,8 @@ begin
   if j <> '{"movimientos":0,"cobros":0,"partidas":0}'::jsonb then raise exception 'segunda corrida no es cero: %', j; end if;
 
   select * into cfg from crm_ranka_config limit 1;
-  select cfg.saldo_apertura + coalesce(sum(signo * monto) filter (where bolsillo = 'Ualá' and fecha >= cfg.fecha_apertura), 0),
-         cfg.custodia_apertura + coalesce(sum(signo * monto) filter (where tipo like 'Pauta de terceros%' and fecha >= cfg.fecha_apertura), 0),
+  select coalesce(cfg.saldo_apertura, 0) + coalesce(sum(signo * monto) filter (where bolsillo = 'Ualá' and fecha >= cfg.fecha_apertura), 0),
+         coalesce(cfg.custodia_apertura, 0) + coalesce(sum(signo * monto) filter (where tipo like 'Pauta de terceros%' and fecha >= cfg.fecha_apertura), 0),
          coalesce(sum(-signo * monto) filter (where bolsillo = 'Mercado Pago'), 0)
     into caja_v, cust_v, mp_v from crm_ranka_movimientos;
   select coalesce(sum(monto) filter (where estado in ('a_cobrar','vencido')), 0) into cob_v from crm_ranka_cobros;
@@ -32,5 +32,16 @@ begin
   select count(*) into n from fin_movimientos f join crm_ranka_movimientos m on m.id = f.legacy_id
    where m.bolsillo = 'Mercado Pago' and f.cuenta_id is not null;
   if n > 0 then raise exception '% movimientos de Mercado Pago quedaron en la cuenta Ualá', n; end if;
+
+  -- Si en la página vieja marcan un cobro como cobrado después de migrar, re-correr lo propaga
+  update crm_ranka_cobros set estado = 'cobrado' where id = (select id from crm_ranka_cobros where estado in ('a_cobrar','vencido') limit 1);
+  perform fin_migrar_ranka();
+  select count(*) into n from fin_cobros_esperados f join crm_ranka_cobros k on k.id = f.legacy_id where f.estado <> k.estado;
+  if n > 0 then raise exception '% cobros con estado distinto al de la página vieja', n; end if;
+  -- Y si borran un movimiento viejo, desaparece del modelo nuevo
+  delete from crm_ranka_movimientos where id = (select m.id from crm_ranka_movimientos m where not exists (select 1 from crm_ranka_cobros k where k.movimiento_id = m.id) limit 1);
+  perform fin_migrar_ranka();
+  select count(*) into n from fin_movimientos where unidad = 'ranka' and origen = 'migracion';
+  if n <> (select count(*) from crm_ranka_movimientos) then raise exception 'tras borrar: % migrados vs % viejos', n, (select count(*) from crm_ranka_movimientos); end if;
 end $$;
 rollback;

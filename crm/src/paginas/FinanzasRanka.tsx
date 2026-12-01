@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase, hoyBA } from "../config";
-import { cargarFinanzas, altaMovimiento, borrarMovimiento, cobrar as cobrarFin, crearCobro as crearCobroFin, marcarVencido, TIPOS_UI, FUERA_RESULTADO, type Capas, type Medio, type Movimiento, type CobroEsperado, type Partida } from "../finanzas/datos";
+import { cargarFinanzas, altaMovimiento, borrarMovimiento, cobrar as cobrarFin, crearCobro as crearCobroFin, marcarVencido, TIPOS_UI, TIPOS_DE_SOCIO, FUERA_RESULTADO, type Capas, type Medio, type Movimiento, type CobroEsperado, type Partida } from "../finanzas/datos";
 import { puedeOperar, useMarca, useYo } from "../main";
 import { Estrella } from "./PanelRanka";
 
@@ -34,14 +34,16 @@ export default function FinanzasRanka() {
   const [cliente, setCliente] = useState("");
   const [msg, setMsg] = useState("");
   const [clientes, setClientes] = useState<string[]>([]);
-  const vacio = { fecha: hoyISO(), tipo: "Cobro de cliente", medio: "Ualá" as Medio, contraparte: "", cliente: "", categoria: "Fee de cliente", monto: "", descripcion: "" };
+  const [socios, setSocios] = useState<{ clave: string; nombre: string }[]>([]);
+  const vacio = { fecha: hoyISO(), tipo: "Cobro de cliente", medio: "Ualá" as Medio, socio: "", contraparte: "", cliente: "", categoria: "Fee de cliente", monto: "", descripcion: "" };
   const [f, setF] = useState(vacio);
 
   const cargar = async () => {
     const [d, cl] = await Promise.all([
       cargarFinanzas("ranka"),
       supabase.from("crm_vista_relaciones").select("empresa,nombre").eq("embudo", "clientes_ranka").eq("etapa", "cliente"),
-    ]);
+      supabase.from("crm_usuarios").select("clave,nombre,unidades,admin"),
+    ]).then(([d, cl, us]) => { setSocios((us.data || []).filter((u: any) => u.admin || (u.unidades || []).includes("ranka")).map((u: any) => ({ clave: u.clave, nombre: u.nombre }))); return [d, cl] as const; });
     setCapas(d.capas); setApertura(d.cuentas.find((c) => c.nombre === "Ualá")?.fecha_apertura || ""); setPartidas(d.partidas); setMovs(d.movimientos); setCobros(d.cobros);
     setClientes([...new Set([...(cl.data || []).map((x: any) => x.empresa || x.nombre), ...d.movimientos.map((x) => x.cliente).filter(Boolean) as string[], ...d.cobros.map((x) => x.cliente)])].filter((x) => x && x !== "Ranka" && x !== "Varios").sort());
   };
@@ -81,7 +83,7 @@ export default function FinanzasRanka() {
     const monto = Number(String(f.monto).replace(/\D/g, ""));
     if (!f.contraparte.trim() || !monto) { setMsg("Completá la contraparte y el monto."); return; }
     try {
-      await altaMovimiento("ranka", { ...f, monto }, yo.clave);
+      await altaMovimiento("ranka", { ...f, monto, socio: f.socio || yo.clave }, yo.clave);
     } catch (err: any) { setMsg("No se pudo guardar: " + err.message); return; }
     setF({ ...vacio, fecha: f.fecha, medio: f.medio }); setMsg("Registrado. Lo ven los tres socios."); cargar();
   };
@@ -176,6 +178,7 @@ export default function FinanzasRanka() {
           <label className="campo chico">Fecha<input type="date" value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} required /></label>
           <label className="campo chico">Tipo<select value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })}>{TIPOS.map((t) => <option key={t.t}>{t.t}</option>)}</select></label>
           <label className="campo chico">Medio<select value={f.medio} onChange={(e) => setF({ ...f, medio: e.target.value as Medio })}><option>Ualá</option><option>Pagado por un socio</option></select></label>
+          {(f.medio === "Pagado por un socio" || TIPOS_DE_SOCIO.has(f.tipo)) && <label className="campo chico">Socio<select value={f.socio || yo.clave} onChange={(e) => setF({ ...f, socio: e.target.value })}>{socios.map((s) => <option key={s.clave} value={s.clave}>{s.nombre}</option>)}</select></label>}
           <label className="campo chico">Contraparte<input placeholder="MAPRO, Tomi, Ualá…" value={f.contraparte} onChange={(e) => setF({ ...f, contraparte: e.target.value })} required /></label>
           <label className="campo chico">Cliente al que se imputa<input list="fz-clientes" placeholder="Ranka si es estructura" value={f.cliente} onChange={(e) => setF({ ...f, cliente: e.target.value })} /></label>
           <label className="campo chico">Categoría<select value={f.categoria} onChange={(e) => setF({ ...f, categoria: e.target.value })}>{CATEGORIAS.map((c) => <option key={c}>{c}</option>)}</select></label>

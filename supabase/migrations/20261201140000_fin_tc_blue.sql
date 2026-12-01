@@ -19,7 +19,7 @@ create or replace function fin_dolarizar() returns trigger
 language plpgsql set search_path = public as $$
 begin
   if new.moneda = 'ARS' and (new.tc_blue is null or (tg_op = 'UPDATE' and new.fecha is distinct from old.fecha and new.tc_blue = old.tc_blue)) then
-    new.tc_blue := fin_tc_de(new.fecha);
+    select venta, fecha into new.tc_blue, new.tc_fecha from fin_tc_blue where fecha <= new.fecha order by fecha desc limit 1;
   end if;
   new.monto_usd := case new.moneda when 'USD' then new.monto else new.monto / nullif(new.tc_blue, 0) end;
   return new;
@@ -27,13 +27,16 @@ end $$;
 create trigger fin_movimientos_dolarizar before insert or update of fecha, monto, moneda, tc_blue on fin_movimientos
   for each row execute function fin_dolarizar();
 
--- Completa los movimientos en pesos que quedaron sin cotización (la llama fin-tc-blue al cargar).
+-- Completa los movimientos en pesos sin cotización o con una provisoria (de un día anterior al de pago
+-- cuando ya hay una más cercana). La llama fin-tc-blue al cargar.
 create or replace function fin_completar_tc() returns int
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  update fin_movimientos set tc_blue = fin_tc_de(fecha)
-   where moneda = 'ARS' and tc_blue is null and fin_tc_de(fecha) is not null;
+  update fin_movimientos m set tc_blue = null
+   where m.moneda = 'ARS'
+     and (m.tc_blue is null or m.tc_fecha < m.fecha)
+     and exists (select 1 from fin_tc_blue t where t.fecha <= m.fecha and (m.tc_fecha is null or t.fecha > m.tc_fecha));
   get diagnostics n = row_count;
   return n;
 end $$;

@@ -8,7 +8,9 @@ export type Medio = "Ualá" | "Pagado por un socio";
 export type Movimiento = { id: string; fecha: string; tipo: string; contraparte: string; cliente: string | null; categoria: string | null; descripcion: string | null; monto: number; signo: number; medio: Medio; socio: string | null; cargado_por: string | null; estado: string };
 export type CobroEsperado = { id: string; cliente: string; concepto: string; monto: number; estado: string; nota: string | null };
 export type Partida = { id: string; orden: number; nombre: string; monto: number; grupo: number; descripcion: string | null };
-export type NuevoMovimiento = { fecha: string; tipo: string; medio: Medio; contraparte: string; cliente: string; categoria: string; monto: number; descripcion: string };
+export type NuevoMovimiento = { fecha: string; tipo: string; medio: Medio; contraparte: string; cliente: string; categoria: string; monto: number; descripcion: string; socio?: string };
+// Tipos que se imputan a la cuenta corriente de un socio (además de "Pagado por un socio")
+export const TIPOS_DE_SOCIO = new Set(["Aporte de capital", "Retiro de socio", "Reintegro a socio"]);
 
 // Las 10 opciones de la página y su tipo en fin_movimientos (misma tabla que la migración de crm_ranka_*).
 export const TIPOS_UI: { t: string; s: 1 | -1 | 0; tipo: string; contraparte_tipo: string }[] = [
@@ -44,7 +46,8 @@ export async function cargarFinanzas(unidad: FinUnidad) {
   ]);
   const centros = (cen.data || []) as { id: string; nombre: string; tipo: string }[];
   const centro = (id: string) => centros.find((c) => c.id === id);
-  const clienteDe = (id: string) => { const c = centro(id); return c && c.tipo === "cliente" ? c.nombre : null; };
+  // Los centros de estructura se muestran como "Ranka" (o "Varios"), igual que antes
+  const clienteDe = (id: string) => { const c = centro(id); if (!c) return null; if (c.tipo === "cliente" || c.nombre === "Varios") return c.nombre; return c.nombre === nombreEstructura(unidad) ? "Ranka" : c.nombre; };
   const capas: Capas = cap.data ? Object.fromEntries(Object.keys(VACIAS).map((k) => [k, Number((cap.data as any)[k]) || 0])) as Capas : VACIAS;
   const movimientos: Movimiento[] = (mov.data || []).map((m: any) => ({
     id: m.id, fecha: m.fecha, tipo: etiquetaDe(m.tipo, m.contraparte_tipo), contraparte: m.contraparte || "", cliente: clienteDe(m.centro_id),
@@ -58,8 +61,9 @@ export async function cargarFinanzas(unidad: FinUnidad) {
 }
 
 async function centroPara(unidad: FinUnidad, cliente: string) {
-  const esCliente = cliente.trim() && !["Ranka", "Varios"].includes(cliente.trim());
-  const nombre = esCliente ? cliente.trim() : nombreEstructura(unidad);
+  const c = cliente.trim();
+  const esCliente = c && !["Ranka", "Varios"].includes(c);
+  const nombre = esCliente ? c : c === "Varios" ? "Varios" : nombreEstructura(unidad);
   const { data } = await supabase.from("fin_centros").select("id").eq("unidad", unidad).eq("nombre", nombre).maybeSingle();
   if (data) return data.id as string;
   const { data: nuevo, error } = await supabase.from("fin_centros").insert({ unidad, nombre, tipo: esCliente ? "cliente" : "estructura" }).select("id").single();
@@ -79,7 +83,7 @@ export async function altaMovimiento(unidad: FinUnidad, m: NuevoMovimiento, yo: 
   const porSocio = m.medio === "Pagado por un socio";
   const { error } = await supabase.from("fin_movimientos").insert({
     unidad, centro_id: await centroPara(unidad, m.cliente), cuenta_id: porSocio ? null : await cuentaPrincipal(unidad),
-    socio: porSocio || ["aporte_socio", "retiro_socio", "reintegro"].includes(t.tipo) ? yo : null, a_reintegrar: porSocio,
+    socio: porSocio || TIPOS_DE_SOCIO.has(m.tipo) ? m.socio || yo : null, a_reintegrar: porSocio,
     fecha: m.fecha, tipo: t.tipo, contraparte_tipo: t.contraparte_tipo, contraparte: m.contraparte.trim(), categoria: m.categoria,
     monto: m.monto, signo: t.s, descripcion: m.descripcion || null, origen: "manual", estado: "aprobado",
     aprobado_por: yo, aprobado_en: new Date().toISOString(), cargado_por: yo,

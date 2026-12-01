@@ -16,7 +16,7 @@ begin
     on conflict (unidad, nombre) do nothing;
   select id into cuenta from fin_cuentas where unidad = 'ranka' and nombre = 'Ualá';
 
-  insert into fin_centros (unidad, tipo, nombre) values ('ranka', 'estructura', 'Estructura Ranka') on conflict (unidad, nombre) do nothing;
+  insert into fin_centros (unidad, tipo, nombre) values ('ranka', 'estructura', 'Estructura Ranka'), ('ranka', 'estructura', 'Varios') on conflict (unidad, nombre) do nothing;
   select id into est from fin_centros where unidad = 'ranka' and nombre = 'Estructura Ranka';
   insert into fin_centros (unidad, tipo, nombre)
     select distinct 'ranka'::crm_unidad, 'cliente', cliente from (
@@ -27,7 +27,7 @@ begin
   insert into fin_movimientos (unidad, centro_id, cuenta_id, socio, a_reintegrar, fecha, tipo, categoria, contraparte_tipo, contraparte, monto, signo,
                                descripcion, origen, estado, aprobado_por, aprobado_en, cargado_por, legacy_id, created_at)
   select 'ranka',
-         coalesce((select id from fin_centros c where c.unidad = 'ranka' and c.nombre = m.cliente and m.cliente not in ('Ranka','Varios')), est),
+         coalesce((select id from fin_centros c where c.unidad = 'ranka' and c.nombre = m.cliente and m.cliente <> 'Ranka'), est),
          case when m.bolsillo = 'Ualá' then cuenta end,
          case when m.bolsillo = 'Mercado Pago' then 'mati' end,
          m.bolsillo = 'Mercado Pago',
@@ -45,6 +45,10 @@ begin
   from crm_ranka_movimientos m
   on conflict (legacy_id) do nothing;
   get diagnostics nm = row_count;
+  -- Lo que se borró en la página vieja después de migrar, se borra acá (solo filas que vinieron de la migración)
+  delete from fin_movimientos f where f.origen = 'migracion' and f.unidad = 'ranka'
+    and not exists (select 1 from crm_ranka_movimientos m where m.id = f.legacy_id)
+    and not exists (select 1 from fin_cobros_esperados k where k.movimiento_id = f.id);
 
   insert into fin_cobros_esperados (unidad, centro_id, concepto, monto, vence, estado, movimiento_id, nota, legacy_id, created_at)
   select 'ranka',
@@ -52,7 +56,10 @@ begin
          coalesce(k.concepto, 'Cobro'), k.monto, k.vence, k.estado,
          (select id from fin_movimientos f where f.legacy_id = k.movimiento_id), k.nota, k.id, k.created_at
   from crm_ranka_cobros k
-  on conflict (legacy_id) do nothing;
+  on conflict (legacy_id) do update set estado = excluded.estado, movimiento_id = excluded.movimiento_id,
+    nota = excluded.nota, vence = excluded.vence, monto = excluded.monto
+    where (fin_cobros_esperados.estado, fin_cobros_esperados.movimiento_id, fin_cobros_esperados.nota, fin_cobros_esperados.vence, fin_cobros_esperados.monto)
+      is distinct from (excluded.estado, excluded.movimiento_id, excluded.nota, excluded.vence, excluded.monto);
   get diagnostics nc = row_count;
 
   insert into fin_partidas (unidad, id, orden, nombre, monto, grupo, descripcion, activa)
