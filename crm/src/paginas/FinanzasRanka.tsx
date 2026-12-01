@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase, hoyBA } from "../config";
-import { cargarFinanzas, altaMovimiento, borrarMovimiento, cobrar as cobrarFin, crearCobro as crearCobroFin, marcarVencido, cargarMensual, vigenteEn, TIPOS_UI, TIPOS_DE_SOCIO, FUERA_RESULTADO, type Capas, type Medio, type Movimiento, type CobroEsperado, type Partida, type FacturacionMes, type MargenCliente, type CostoRecurrente } from "../finanzas/datos";
+import { cargarFinanzas, altaMovimiento, borrarMovimiento, cobrar as cobrarFin, crearCobro as crearCobroFin, marcarVencido, cargarMensual, vigenteEn, cargarRecurrentes, registrarPago, TIPOS_UI, TIPOS_DE_SOCIO, FUERA_RESULTADO, type Capas, type Medio, type Movimiento, type CobroEsperado, type Partida, type FacturacionMes, type MargenCliente, type CostoRecurrente, type Fee, type PagoEsperado } from "../finanzas/datos";
 import { puedeOperar, useMarca, useYo } from "../main";
 
 // Finanzas de Ranka: caja, reserva de overhead en orden de recorte, cuentas por cobrar y movimientos.
@@ -41,8 +41,11 @@ export default function FinanzasRanka() {
   const [margen, setMargen] = useState<MargenCliente[]>([]);
   const [costos, setCostos] = useState<CostoRecurrente[]>([]);
   const [periodo, setPeriodo] = useState("");
+  const [fees, setFees] = useState<Fee[]>([]);
+  const [pagos, setPagos] = useState<PagoEsperado[]>([]);
 
   const cargar = async () => {
+    cargarRecurrentes("ranka").then((r) => { setFees(r.fees); setPagos(r.pagos); });
     cargarMensual("ranka").then((m) => { setFacturacion(m.facturacion); setMargen(m.margen); setCostos(m.costos); });
     const [d, cl] = await Promise.all([
       cargarFinanzas("ranka"),
@@ -104,6 +107,12 @@ export default function FinanzasRanka() {
     try { await cobrarFin("ranka", c, yo.clave); } catch (err: any) { setMsg(err.message); return; }
     cargar();
   };
+  const pagar = async (p: PagoEsperado) => {
+    if (!window.confirm(`¿Registrar el pago de ${ars(p.monto)} a ${p.proveedor} desde Ualá con fecha de hoy?`)) return;
+    try { await registrarPago(p.id, yo.clave); } catch (err: any) { setMsg(err.message); return; }
+    cargar();
+  };
+  const fechaCorta = (f: string | null) => (f ? new Date(f + "T12:00").toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }) : "");
   const cambiarEstado = async (c: CobroEsperado, _estado: "vencido") => { try { await marcarVencido(c.id); } catch (err: any) { setMsg(err.message); } cargar(); };
   const [nuevoCobro, setNuevoCobro] = useState<{ cliente: string; concepto: string; monto: string } | null>(null);
   const crearCobro = async () => {
@@ -129,6 +138,7 @@ export default function FinanzasRanka() {
         <div><span>Caja en Ualá</span><b>{ars(cajaUala)}</b><small>Apertura validada al {apertura && new Date(apertura + "T12:00").toLocaleDateString("es-AR")} más lo aprobado</small></div>
         <div><span>Terceros en custodia</span><b>{ars(custodia)}</b><small>Pauta y anticipos de clientes: no es plata de Ranka</small></div>
         <div><span>Reserva de overhead</span><b>{ars(overhead)}</b><small>Un mes de agencia abierta{cortadas.size ? " (con recortes simulados)" : ""}</small></div>
+        <div><span>Por pagar (30 días)</span><b>{ars(capas?.por_pagar_30 || 0)}</b><small>Proveedores y sueldos que vencen; ya descontado de lo libre</small></div>
         <div><span>Le debemos a socios</span><b>{ars(deudaSocios)}</b><small>Gastos que un socio pagó de su bolsillo, a reintegrar</small></div>
         <div className={libre < 0 ? "rojo" : "lima"}><span>Libre después de todo</span><b>{ars(libre)}</b><small>Lo único que se puede usar para otra cosa</small></div>
         <div><span>Por cobrar</span><b>{ars(porCobrar)}</b><small className={vencido ? "alerta" : ""}>{vencido ? `${ars(vencido)} vencidos` : "Nada vencido"}</small></div>
@@ -166,7 +176,7 @@ export default function FinanzasRanka() {
             <div key={c.id} className="item">
               <div className="item-txt">
                 <span className="item-nombre">{c.cliente} · {ars(Number(c.monto))}</span>
-                <small className={c.estado === "vencido" ? "alerta" : "sub"}>{c.estado === "vencido" ? "Vencido · " : ""}{c.concepto}</small>
+                <small className={c.estado === "vencido" ? "alerta" : "sub"}>{c.estado === "vencido" ? "Vencido · " : ""}{c.concepto}{c.vence ? ` · vence ${fechaCorta(c.vence)}` : ""}</small>
                 {c.nota && <small className="sub">{c.nota}</small>}
               </div>
               <div className="item-acc">
@@ -176,7 +186,34 @@ export default function FinanzasRanka() {
             </div>
           ))}
           {!abiertos.length && <p className="sub">No hay cobros pendientes.</p>}
-          <p className="sub chico">Cargadas al 30/10 desde el control financiero. "Cobrado" registra el ingreso en la caja de Ualá con fecha de hoy.</p>
+          <p className="sub chico">Los fees se generan solos el día 1 de cada mes y pasan a vencidos al día siguiente del vencimiento. "Cobrado" registra el ingreso en Ualá con fecha de hoy.</p>
+        </section>
+      </div>
+
+      <div className="rk-columnas">
+        <section className="rk-tarjeta">
+          <div className="rk-tarjeta-cab"><h2>Por pagar</h2><small className="sub">Proveedores y sueldos, generados el día 1</small></div>
+          {pagos.map((p) => (
+            <div key={p.id} className="item">
+              <div className="item-txt">
+                <span className="item-nombre">{p.proveedor} · {ars(p.monto)}</span>
+                <small className="sub">{nombreMes(p.periodo.slice(0, 7))}{p.vence ? ` · vence ${fechaCorta(p.vence)}` : ""}</small>
+                {p.detalle && <small className="sub">{p.detalle.replace(/,/g, ".")}</small>}
+              </div>
+              <div className="item-acc"><button className="chico primario" onClick={() => pagar(p)}>Pagado</button></div>
+            </div>
+          ))}
+          {!pagos.length && <p className="sub">No hay pagos pendientes.</p>}
+          <p className="sub chico">"Pagado" registra la salida de Ualá con fecha de hoy, imputada a cada cliente.</p>
+        </section>
+        <section className="rk-tarjeta">
+          <div className="rk-tarjeta-cab"><h2>Fees por cliente</h2><small className="sub">Lo que se factura todos los meses</small></div>
+          <table className="rk-tabla fz-tabla">
+            <tbody>
+              {fees.map((f) => <tr key={f.id}><td>{f.cliente}<small className="sub" style={{ display: "block" }}>{f.concepto !== "Fee" ? f.concepto + " · " : ""}{f.modalidad === "mes_en_curso" ? "paga el mes en curso" : "paga a mes vencido"}, día {f.dia_cobro}{f.proximo_ajuste ? ` · ajuste en ${nombreMes(f.proximo_ajuste.slice(0, 7))}` : ""}</small></td><td className="num">{f.moneda === "USD" ? usd(f.monto) : ars(f.monto)}</td></tr>)}
+              {!fees.length && <tr><td className="sub">Todavía no hay fees cargados.</td></tr>}
+            </tbody>
+          </table>
         </section>
       </div>
 
