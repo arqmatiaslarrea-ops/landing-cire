@@ -26,6 +26,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import AgendaLlamada from "@/components/AgendaLlamada";
+import { track, getAttribution } from "@/lib/tracking";
 
 const WHATSAPP_NUMBER = "5491154950446";
 const DUPLICATE_KEY = "cire_form_submitted";
@@ -86,13 +87,7 @@ const LeadForm = () => {
     if (typeof window === "undefined") return;
     if (formStartedRef.current) return;
     formStartedRef.current = true;
-    (window as any).dataLayer = (window as any).dataLayer || [];
-    (window as any).dataLayer.push({
-      event: "lead_form_start",
-      form_name: "CIRE vendedores",
-      form_id: "lead_form",
-      page: window.location.pathname,
-    });
+    track("lead_form_start", { form_name: "CIRE vendedores", form_id: "lead_form" });
   };
 
   const [formData, setFormData] = useState({
@@ -153,6 +148,7 @@ const LeadForm = () => {
     hasExpenses: formData.hasExpenses,
     propertySize: formData.propertySize,
     consentWhatsapp: formData.whatsappConsent === "si" ? "Sí" : "No",
+    attribution: getAttribution(),
   });
 
   const saveToGoogleSheets = async () => {
@@ -166,10 +162,11 @@ const LeadForm = () => {
 
       if (error) throw new Error(error.message || "No pudimos guardar tus datos");
       if ((data as any)?.error) throw new Error((data as any).error);
-      if ((data as any)?.id) setLeadId((data as any).id);
+      const id = (data as any)?.id ?? null;
+      if (id) setLeadId(id);
 
-      console.log("Lead guardado en Google Sheets exitosamente");
-      return true;
+      console.log("Lead guardado exitosamente");
+      return { ok: true as const, id: id as string | null };
     } catch (err) {
       const message = err instanceof Error ? err.message : "Error desconocido";
       console.error("Error enviando a Google Sheets:", err);
@@ -182,7 +179,7 @@ const LeadForm = () => {
         variant: "destructive",
       });
 
-      return false;
+      return { ok: false as const, id: null };
     } finally {
       setIsSavingToSheet(false);
     }
@@ -291,14 +288,16 @@ const LeadForm = () => {
   };
 
   // ✅ GTM event SOLO cuando el backend responde OK
-  const pushLeadSubmitToDataLayer = () => {
-    if (typeof window === "undefined") return;
-    (window as any).dataLayer = (window as any).dataLayer || [];
-    (window as any).dataLayer.push({
-      event: "lead_form_submit",
+  const pushLeadSubmitToDataLayer = (id: string | null) => {
+    const a = getAttribution();
+    const touch = a.last || a.first || {};
+    track("lead_form_submit", {
       form_name: "CIRE vendedores",
       form_id: "lead_form",
-      page: window.location.pathname,
+      lead_id: id,
+      problem_type: formData.problemType || null,
+      utm_source: touch.utm_source || null,
+      utm_campaign: touch.utm_campaign || null,
     });
   };
 
@@ -342,9 +341,9 @@ const LeadForm = () => {
     startActionTimeout();
 
     // Save to Google Sheets in background (non-blocking)
-    saveToGoogleSheets().then((ok) => {
-      if (ok) {
-        pushLeadSubmitToDataLayer();
+    saveToGoogleSheets().then((res) => {
+      if (res.ok) {
+        pushLeadSubmitToDataLayer(res.id);
       }
     });
   };
@@ -389,6 +388,7 @@ const LeadForm = () => {
 
   const openWhatsApp = () => {
     markActionTaken(); // User took action
+    track("whatsapp_click", { location: "post_form", lead_id: leadId });
     
     const url = getWhatsAppUrl();
     const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
@@ -433,6 +433,7 @@ const LeadForm = () => {
   const [leadId, setLeadId] = useState<string | null>(null);
   const openGoogleCalendar = () => {
     // La acción cuenta recién cuando confirma la reserva: si abre la agenda y se va, sale la alerta de "no hizo nada"
+    track("schedule_open", { location: "post_form", lead_id: leadId });
     setAgendando(true);
   };
 
@@ -467,6 +468,7 @@ const LeadForm = () => {
 
           <Button
             onClick={() => {
+              track("whatsapp_click", { location: "already_submitted" });
               window.open(`https://wa.me/${WHATSAPP_NUMBER}`, "_blank");
             }}
             className="w-full bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold py-7 text-xl shadow-button transition-colors"
@@ -493,7 +495,10 @@ const LeadForm = () => {
           origen="cireinmobiliaria.com"
           nota={ubicacion ? `Propiedad: ${ubicacion}` : undefined}
           onVolver={() => setAgendando(false)}
-          onAgendado={() => markActionTaken()}
+          onAgendado={() => {
+            markActionTaken();
+            track("call_scheduled", { location: "post_form", lead_id: leadId });
+          }}
         />
       </div>
     );
@@ -528,7 +533,11 @@ const LeadForm = () => {
               <Button
                 type="button"
                 variant="outline"
-                onClick={saveToGoogleSheets}
+                onClick={() =>
+                  saveToGoogleSheets().then((res) => {
+                    if (res.ok) pushLeadSubmitToDataLayer(res.id);
+                  })
+                }
                 disabled={isSavingToSheet}
                 className="w-full border-border text-foreground hover:bg-secondary"
               >
@@ -703,12 +712,7 @@ const LeadForm = () => {
                     {
                       value: "legal",
                       label: "Problemas legales",
-                      desc: "Ocupantes, embargos, usufructo, deudas",
-                    },
-                    {
-                      value: "inversion",
-                      label: "Inversión que no funcionó",
-                      desc: "Baja rentabilidad, quiero salir del negocio",
+                      desc: "Embargos, usufructo, deudas",
                     },
                     {
                       value: "otro",

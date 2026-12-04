@@ -1,7 +1,8 @@
 import LeadForm from "./LeadForm";
+import { hero } from "@/data/seo";
 import { Shield, Clock, FileCheck } from "lucide-react";
 const HeroSection = () => {
-  return <section className="min-h-screen gradient-background py-12 md:py-20 relative overflow-hidden">
+  return <section id="hero" className="min-h-screen gradient-background py-12 md:py-20 relative overflow-hidden">
       {/* Background decorative elements */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-20 left-10 w-72 h-72 bg-primary/5 rounded-full blur-3xl" />
@@ -33,9 +34,7 @@ const HeroSection = () => {
 
             {/* Subheadline */}
             <p className="text-lg text-muted-foreground max-w-xl">
-              No somos inmobiliaria. Somos compradores directos que adquirimos 
-              propiedades con problemas legales, técnicos o de gestión que otros 
-              no quieren tocar.
+              {hero.sub}
             </p>
 
             {/* Trust indicators */}
@@ -46,7 +45,7 @@ const HeroSection = () => {
                 </div>
                 <div>
                   <p className="font-semibold text-foreground text-sm">Oferta en 48hs</p>
-                  <p className="text-xs text-muted-foreground">Cierre en 45 días</p>
+                  <p className="text-xs text-muted-foreground">Cierre en 90 días o menos</p>
                 </div>
               </div>
 
@@ -83,7 +82,7 @@ const HeroSection = () => {
           <div className="lg:sticky lg:top-8 w-full max-w-[34rem] mx-auto lg:mx-0">
             <div className="mb-4 text-center lg:text-left">
               <p className="text-sm text-muted-foreground">
-                Analizamos tu caso en menos de una semana
+                Analizamos tu caso en 48 hs hábiles
               </p>
             </div>
             <LeadForm />

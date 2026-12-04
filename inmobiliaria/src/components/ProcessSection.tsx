@@ -20,14 +20,14 @@ const steps = [
     icon: FileText,
     title: "Recibís una oferta concreta",
     description: "Si tu caso encaja, te presentamos una propuesta real con precio, condiciones y cronograma de cierre.",
-    time: "1 semana",
+    time: "48 hs tras la visita",
   },
   {
     number: "04",
     icon: Handshake,
     title: "Cerramos la operación",
     description: "Nos ocupamos de la documentación, estructuramos la compra según tu caso y escrituramos. Sin sorpresas.",
-    time: "45 días",
+    time: "90 días o menos",
   },
 ];
 

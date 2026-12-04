@@ -5,7 +5,6 @@ const notForList = [
   "Podés esperar meses o años para vender",
   "Querés 'probar suerte' a ver si alguien paga de más",
   "La propiedad está fuera de Capital Federal",
-  "Tiene un embargo judicial activo",
 ];
 
 const NotForYouSection = () => {
