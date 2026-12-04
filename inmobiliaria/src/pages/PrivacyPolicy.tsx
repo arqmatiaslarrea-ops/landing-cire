@@ -1,7 +1,13 @@
 import { Link } from "react-router-dom";
+import { useEffect } from "react";
 
 const PrivacyPolicy = () => {
   const lastUpdated = "22 de junio de 2026";
+
+  useEffect(() => {
+    document.title = "Política de privacidad | CIRE";
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href", "https://www.cireinmobiliaria.com/politica-de-privacidad");
+  }, []);
 
   return (
     <main className="min-h-screen bg-background text-foreground py-16">

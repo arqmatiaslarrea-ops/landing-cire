@@ -4,7 +4,7 @@ const differentials = [
   {
     icon: Target,
     title: "Somos compradores, no intermediarios",
-    description: "No tasamos para terceros. No hacemos visitas masivas. Te damos una oferta concreta en 48 horas para cerrar en 45 días.",
+    description: "No tasamos para terceros. No hacemos visitas masivas. Te damos una oferta concreta en 48 horas y cerramos en 90 días o menos desde que aceptás.",
   },
   {
     icon: Wrench,

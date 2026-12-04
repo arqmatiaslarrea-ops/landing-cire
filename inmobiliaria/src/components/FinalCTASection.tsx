@@ -1,4 +1,5 @@
 import { ArrowRight, Clock, Shield, CheckCircle } from "lucide-react";
+import { track } from "@/lib/tracking";
 
 const FinalCTASection = () => {
   return (
@@ -22,7 +23,7 @@ const FinalCTASection = () => {
           </h2>
 
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Analizamos tu caso y en menos de una semana sabremos si somos tus compradores.
+            Analizamos tu caso y en 48 hs hábiles sabremos si somos tus compradores.
             Sin compromiso, sin visitas innecesarias, sin falsas expectativas.
           </p>
 
@@ -31,7 +32,7 @@ const FinalCTASection = () => {
             {[
               { icon: Clock, text: "Respuesta en 48hs" },
               { icon: Shield, text: "Sin compromiso" },
-              { icon: CheckCircle, text: "Oferta en 1 semana" },
+              { icon: CheckCircle, text: "Oferta en 48 hs" },
             ].map((item, i) => (
               <div key={i} className="flex items-center gap-2 text-foreground">
                 <item.icon className="w-5 h-5 text-primary" />
@@ -46,6 +47,7 @@ const FinalCTASection = () => {
               href="#hero"
               onClick={(e) => {
                 e.preventDefault();
+                track("cta_click", { location: "final_cta", cta_text: "Consultar mi caso ahora" });
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               className="inline-flex items-center gap-3 gradient-cta text-primary-foreground font-bold text-lg px-10 py-5 rounded-xl shadow-button hover:opacity-90 transition-all duration-300 animate-pulse-glow"

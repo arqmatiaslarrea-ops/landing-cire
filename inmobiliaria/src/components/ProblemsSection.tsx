@@ -16,14 +16,8 @@ const problems = [
   {
     icon: Scale,
     title: "Tiene problemas legales",
-    description: "Ocupantes, deudas, usufructo, embargos parciales. Analizamos casos complejos y estructuramos soluciones legales flexibles.",
+    description: "Deudas, usufructo, embargos parciales. Analizamos casos complejos y estructuramos soluciones legales flexibles.",
     symptoms: ["Operaciones caídas", "Abogados sin solución", "Años sin poder vender"],
-  },
-  {
-    icon: TrendingDown,
-    title: "Una inversión que no funcionó",
-    description: "Compraste para alquilar o revender y el negocio no cerró. Te damos una salida rápida, realista y sin exposición.",
-    symptoms: ["Rentabilidad baja", "Cansado de renegar", "Quiero cerrar este capítulo"],
   },
 ];
 

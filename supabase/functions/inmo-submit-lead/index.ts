@@ -8,6 +8,22 @@ function limited(ip: string) {
   if (r.n >= 5) return true; r.n++; return false;
 }
 const s = (v: unknown) => (v == null ? "" : String(v).trim().replace(/[<>]/g, "").slice(0, 1000));
+// Atribución opcional enviada por el navegador (UTMs, click ids, referrer). Si no llega, no rompe nada.
+const t = (v: unknown, max = 300) => s(v).slice(0, max) || null;
+function atribucion(a: any) {
+  if (!a || typeof a !== "object") return {};
+  const touch = a.last && typeof a.last === "object" ? a.last : a.first || {};
+  const limpio = (x: any) => (x && typeof x === "object"
+    ? Object.fromEntries(Object.entries(x).slice(0, 15).map(([k, v]) => [s(k).slice(0, 40), t(v)]))
+    : null);
+  return {
+    utm_source: t(touch.utm_source), utm_medium: t(touch.utm_medium), utm_campaign: t(touch.utm_campaign),
+    utm_content: t(touch.utm_content), utm_term: t(touch.utm_term),
+    gclid: t(touch.gclid), fbclid: t(touch.fbclid),
+    referrer: t(touch.referrer, 500), landing_page: t(touch.landing_page, 500),
+    atribucion: { first: limpio(a.first), last: limpio(a.last) },
+  };
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -26,6 +42,7 @@ Deno.serve(async (req) => {
       paga_expensas: s(d.hasExpenses) || null, tamanio_m2: s(d.propertySize) || null,
       info_adicional: s(d.additionalInfo) || null,
       consent_whatsapp: /^s[ií]$/i.test(s(d.consentWhatsapp)),
+      ...atribucion(d.attribution),
     }).select("id").single();
     if (error) { console.error("insert error", error); return json({ error: "No pudimos guardar tus datos. Intentá nuevamente." }, 500); }
     return json({ success: true, id: data.id });
