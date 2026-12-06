@@ -32,7 +32,7 @@ const BarraMovil = () => {
       <a
         href="#formulario"
         tabIndex={visible ? 0 : -1}
-        className="recorte block bg-primary py-3.5 text-center font-bold text-primary-foreground"
+        className="boton boton-primario"
       >
         Pedir mi oferta
       </a>

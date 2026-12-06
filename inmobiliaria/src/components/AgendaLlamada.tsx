@@ -135,7 +135,7 @@ export default function AgendaLlamada({ leadId, origenLead, telefono, email, not
             ))}
           </div>
 
-          <Button onClick={confirmar} disabled={!horaSel || enviando} className="w-full gradient-primary text-primary-foreground font-bold py-6 text-lg whitespace-normal h-auto">
+          <Button onClick={confirmar} disabled={!horaSel || enviando} className="w-full bg-primary text-primary-foreground font-bold py-6 text-lg whitespace-normal h-auto">
             {enviando ? "Agendando…" : horaSel ? `Confirmar ${(dia?.etiqueta || "").split(",")[0]} ${dia?.horarios.find((h) => h.inicio === horaSel)?.hora}` : "Elegí un horario"}
           </Button>
           <p className="text-xs text-muted-foreground text-center mt-3">Horario de Buenos Aires. Te llega la confirmación con la invitación al calendario.</p>

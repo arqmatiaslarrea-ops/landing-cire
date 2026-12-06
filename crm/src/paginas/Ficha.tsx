@@ -9,7 +9,7 @@ import Descubrimiento from "../componentes/Descubrimiento";
 import Temperatura, { hace } from "../componentes/Temperatura";
 
 // Datos que trajo el formulario o la planilla vieja, con nombres legibles. Lo que ya está en el bloque Inmueble no se repite.
-const EN_INMUEBLE = new Set(["direccion", "barrio", "tamanio_m2", "precio_pretendido", "tipo_propiedad", "ambientes", "situacion", "urgencia"]);
+const EN_INMUEBLE = new Set(["direccion", "barrio", "tamanio_m2", "precio_pretendido", "tipo_propiedad", "ambientes", "situacion", "urgencia", "titularidad", "cantidad_duenos", "acuerdo_duenos", "avanza_30_45", "restriccion_tiempo", "afectaciones", "publicada", "link_publicacion", "calificacion", "calificacion_motivos", "codigo_ref", "angulo", "fuente_datos"]);
 const NOMBRES_DATO: Record<string, string> = { paga_expensas: "Paga expensas", info_adicional: "Info adicional", expectativa_precio: "Expectativa de precio", capital: "Capital disponible", experiencia: "Experiencia", zonas: "Zonas de interés", ticket: "Ticket" };
 const vacio = (v: unknown) => v === null || v === undefined || v === "" || /^(no especificado|null|undefined|-)$/i.test(String(v).trim());
 function datosPerfil(perfil: string, datos: Record<string, unknown> | null) {

@@ -1,62 +1,36 @@
-// Proceso: es una secuencia real, por eso va numerado. La oferta se da después de la visita.
+// Proceso: es una secuencia real, por eso va numerado. Cada tramo se dibuja como una cota de plano con su plazo.
 const pasos = [
-  {
-    plazo: "2 minutos",
-    titulo: "Completás el formulario",
-    texto: "Datos básicos de la propiedad y de tu situación. Sin compromiso.",
-  },
-  {
-    plazo: "30 minutos",
-    titulo: "Llamada de descubrimiento",
-    texto: "Te hacemos unas preguntas para entender tu caso: cómo está la propiedad, qué documentación tenés y cuáles son tus tiempos.",
-  },
-  {
-    plazo: "A coordinar",
-    titulo: "Visitamos la propiedad",
-    texto: "Si el caso encaja, coordinamos una visita para verla con criterio de arquitecto.",
-  },
-  {
-    plazo: "48 horas",
-    titulo: "Recibís la oferta",
-    texto: "Si la propiedad cumple nuestro criterio de compra, te damos una oferta por escrito y en dólares dentro de las 48 horas posteriores a la visita.",
-  },
-  {
-    plazo: "90 días o menos*",
-    titulo: "Cerramos",
-    texto: "Nuestro equipo se ocupa de la documentación y escrituramos. Vos no tenés que arreglar ni ordenar nada.",
-  },
+  { plazo: "3 min", titulo: "Completás la ficha", texto: "Datos de la propiedad, quién vende y tus tiempos. Sin compromiso." },
+  { plazo: "En el momento", titulo: "Seguimos por WhatsApp", texto: "Te respondemos al instante y coordinamos una llamada corta con quien toma tu caso." },
+  { plazo: "A coordinar", titulo: "Visitamos la propiedad", texto: "Si el caso encaja, la vemos con criterio de arquitecto: estado, obra y documentación." },
+  { plazo: "48 h", titulo: "Recibís la oferta", texto: "Si cumple nuestro criterio de compra, por escrito y en dólares, dentro de las 48 horas posteriores a la visita." },
+  { plazo: "90 días o menos*", titulo: "Escrituramos", texto: "Nos ocupamos de la documentación. Vos no tenés que arreglar ni ordenar nada." },
 ];
 
 const ProcessSection = () => {
   return (
-    <section
-      className="trama bg-background-darker py-20 md:py-28"
-      style={{
-        "--trama-img": "url('/marca/bloque-naranja.svg')",
-        "--trama-size": "70px 143px",
-        "--trama-op": "0.05",
-        "--trama-mask": "linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent)",
-      } as React.CSSProperties}
-    >
+    <section className="bg-background-darker py-20 md:py-28">
       <div className="container">
-        <div className="max-w-3xl mb-12 md:mb-16">
-          <p className="etiqueta text-primary">Cómo trabajamos</p>
-          <h2 className="mt-3 text-4xl md:text-5xl text-foreground text-balance">Cinco pasos, plazos por escrito</h2>
-        </div>
+        <h2 className="text-4xl md:text-5xl text-foreground text-balance max-w-3xl">Cinco pasos, plazos por escrito</h2>
 
-        <ol className="grid sm:grid-cols-2 lg:grid-cols-5 gap-x-8 gap-y-12">
+        <ol className="mt-14 grid lg:grid-cols-5 gap-x-6 gap-y-10">
           {pasos.map((p, i) => (
-            <li key={p.titulo}>
-              <span className="numero-mono block text-5xl text-primary">{String(i + 1).padStart(2, "0")}</span>
-              <span aria-hidden="true" className="block h-0.5 w-10 bg-primary my-5" />
-              <p className="etiqueta text-muted-foreground">{p.plazo}</p>
-              <h3 className="mt-2 text-xl font-extrabold text-foreground">{p.titulo}</h3>
-              <p className="mt-3 text-muted-foreground leading-relaxed">{p.texto}</p>
+            <li key={p.titulo} className="grid grid-cols-[2.5rem_1fr] lg:block gap-x-4">
+              <span className="dato text-2xl text-primary lg:block">{i + 1}</span>
+              <div>
+                <div className="hidden lg:block text-primary mt-4">
+                  <div className="cota" aria-hidden="true" />
+                  <p className="dato mt-2 text-center">{p.plazo}</p>
+                </div>
+                <p className="lg:hidden dato text-primary">{p.plazo}</p>
+                <h3 className="mt-1 lg:mt-6 text-xl font-extrabold text-foreground">{p.titulo}</h3>
+                <p className="mt-2 text-muted-foreground leading-relaxed">{p.texto}</p>
+              </div>
             </li>
           ))}
         </ol>
         <p className="mt-12 text-xs text-muted-foreground">
-          * Cierre garantizado en 90 días o menos desde que aceptás la oferta, con la documentación en regla.
+          * Desde que aceptás la oferta, con la documentación en regla.
         </p>
       </div>
     </section>

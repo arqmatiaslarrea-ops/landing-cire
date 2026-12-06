@@ -1,120 +1,90 @@
-import { useState } from "react";
 import LeadForm from "./LeadForm";
+import { hero } from "@/data/seo";
+import { mensajeDirecto, urlWhatsApp } from "@/data/formulario";
+import { track } from "@/lib/tracking";
 
-// Situaciones: los valores coinciden con el primer paso del formulario (problemType)
-const situaciones = [
-  { valor: "herencia", texto: "Heredé una propiedad" },
-  { valor: "deterioro", texto: "Necesita mucha obra" },
-  { valor: "legal", texto: "Tiene deudas o embargos" },
-  { valor: "urgencia", texto: "Necesito vender rápido" },
-  { valor: "otro", texto: "Otra situación" },
+// Hero: el formulario es la pieza principal. A la izquierda, la promesa y los plazos dibujados como cotas de plano.
+const tramos = [
+  { desde: "Visita", medida: "48 h", hasta: "Oferta por escrito y en dólares" },
+  { desde: "Aceptás", medida: "90 días o menos*", hasta: "Escritura y cobro" },
 ];
 
-const ficha = [
-  { campo: "Oferta", valor: "48 hs tras la visita" },
-  { campo: "Cierre", valor: "90 días o menos*" },
-  { campo: "Estado", valor: "Como está" },
-  { campo: "Zona", valor: "Solo CABA" },
-];
-
-const HeroSection = () => {
-  const [situacion, setSituacion] = useState("");
-
-  const elegir = (valor: string) => {
-    setSituacion(valor);
-    document.getElementById("formulario")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
+const HeroSection = ({ situacion = "" }: { situacion?: string }) => {
   return (
-    <section
-      className="trama bg-background min-h-screen py-8 md:py-12"
-      style={{
-        "--trama-img": "url('/marca/doble-c-blanco.svg')",
-        "--trama-size": "150px",
-        "--trama-op": "0.05",
-        "--trama-mask": "radial-gradient(ellipse 70% 80% at 100% 0%, #000 20%, transparent 75%)",
-      } as React.CSSProperties}
-    >
+    <section className="bg-background">
       <div className="container">
-        <header className="flex items-center justify-between gap-4 pb-10 md:pb-16">
-          <img src="/cire-logo.png" alt="CIRE" className="h-16 w-16 md:h-20 md:w-20" />
-          <a href="#formulario" className="etiqueta text-foreground hover:text-primary transition-colors">
-            Pedir mi oferta
+        <header className="flex items-center justify-between gap-4 py-6 md:py-8">
+          <a href="/" aria-label="CIRE, inicio">
+            <img src="/cire-logo.png" alt="CIRE" width={64} height={64} className="h-14 w-14 md:h-16 md:w-16" />
           </a>
+          <nav className="flex items-center gap-6 text-sm font-semibold">
+            <a
+              href={urlWhatsApp(mensajeDirecto())}
+              target="_blank" rel="noopener noreferrer"
+              onClick={() => track("whatsapp_click", { location: "header" })}
+              className="hidden sm:inline text-foreground/80 hover:text-foreground underline-offset-4 hover:underline"
+            >
+              Escribinos por WhatsApp
+            </a>
+            <a href="#formulario" className="recorte-chico bg-primary px-4 py-2.5 text-primary-foreground hover:bg-[#E8440C]">
+              Pedir mi oferta
+            </a>
+          </nav>
         </header>
 
-        <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 items-start">
-          <div className="space-y-9">
-            <div className="flex items-center gap-3">
-              <img src="/marca/isotipo-naranja.svg" alt="" aria-hidden="true" className="h-9 w-auto lg:hidden" />
-              <p className="etiqueta text-primary">Compra directa · Arq. Matías Larrea</p>
-            </div>
-
+        <div className="grid lg:grid-cols-[1fr_31rem] lg:grid-rows-[auto_1fr] gap-x-16 gap-y-10 items-start pt-6 pb-20 md:pt-10 md:pb-28">
+          <div className="lg:pt-6 lg:col-start-1 lg:row-start-1">
             <h1 className="text-foreground">
-              <span className="block text-[2.6rem] sm:text-6xl lg:text-7xl">Vendé tu propiedad</span>
-              <span className="block mt-4 text-[1.45rem] sm:text-3xl lg:text-[2.3rem] text-primary leading-tight">
-                <span className="inline-block">Rápido.</span> <span className="inline-block">Sin comisiones.</span> <span className="inline-block">Sin vueltas.</span>
+              <span className="block text-[3rem] leading-[0.95] sm:text-7xl lg:text-[5.6rem]">Vendé tu propiedad</span>
+              <span className="mt-5 block normal-case tracking-tight font-semibold text-[1.35rem] sm:text-3xl lg:text-[2.1rem] leading-tight text-foreground/70">
+                Rápido, sin comisiones y sin vueltas.
               </span>
             </h1>
-
-            <p className="text-lg md:text-xl text-foreground/85 max-w-xl leading-relaxed">
-              Herencia, deudas, embargos, mucha obra o urgencia: compramos departamentos, PH y casas en CABA, como están. Si la propiedad cumple nuestro criterio de compra, te damos una oferta por escrito y en dólares 48 horas después de visitarla.
-            </p>
-
-            <div className="space-y-3">
-              <p className="etiqueta text-muted-foreground">¿Cuál es tu situación?</p>
-              <div className="flex flex-wrap gap-2">
-                {situaciones.map((s) => (
-                  <button
-                    key={s.valor}
-                    type="button"
-                    onClick={() => elegir(s.valor)}
-                    aria-pressed={situacion === s.valor}
-                    className={`border px-4 py-2.5 text-[0.95rem] transition-colors ${
-                      situacion === s.valor
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border text-foreground hover:border-foreground"
-                    }`}
-                  >
-                    {s.texto}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Ficha técnica: el elemento de marca de la landing */}
-            <div className="border border-border max-w-xl">
-              <dl className="grid grid-cols-2 sm:grid-cols-4">
-                {ficha.map((f, i) => (
-                  <div
-                    key={f.campo}
-                    className={`p-4 ${i % 2 === 1 ? "border-l" : ""} ${i > 1 ? "border-t sm:border-t-0" : ""} ${i > 0 ? "sm:border-l" : ""} border-border`}
-                  >
-                    <dt className="etiqueta text-muted-foreground">{f.campo}</dt>
-                    <dd className="mt-1 font-bold text-foreground">{f.valor}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-            <p className="text-xs text-muted-foreground max-w-xl">
-              * Cierre garantizado en 90 días o menos desde que aceptás la oferta, con la documentación en regla.
-            </p>
           </div>
 
-          <div id="formulario" className="relative lg:sticky lg:top-6 w-full max-w-[34rem] mx-auto lg:mx-0 scroll-mt-6">
-            {/* Isotipo (la llave de CIRE) anclado al panel, como en el kit de sitio de la marca */}
-            <img
-              src="/marca/isotipo-naranja.svg"
-              alt=""
-              aria-hidden="true"
-              className="hidden lg:block absolute -left-7 -bottom-9 w-11 z-10"
-            />
-            <div className="recorte bg-background-dark p-5 md:p-7">
-              <p className="etiqueta text-primary">Pedí tu oferta</p>
-              <p className="mt-1 mb-5 text-sm text-muted-foreground">
-                Tres pasos, dos minutos. Te contactamos para entender tu caso.
+          <div className="lg:col-start-1 lg:row-start-2 order-last lg:order-none">
+
+            <p className="max-w-[34rem] text-lg md:text-xl text-foreground/85 leading-relaxed text-pretty">
+              {hero.sub}
+            </p>
+
+            {/* Plazos dibujados como cotas: el elemento firma de la página */}
+            <div className="mt-12 max-w-[34rem] space-y-7 text-primary" aria-label="Plazos">
+              {tramos.map((t) => (
+                <div key={t.medida}>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="text-sm text-foreground/70">{t.desde}</span>
+                    <span className="dato text-[0.95rem] text-primary">{t.medida}</span>
+                    <span className="text-sm text-foreground text-right">{t.hasta}</span>
+                  </div>
+                  <div className="cota mt-2.5" aria-hidden="true" />
+                </div>
+              ))}
+            </div>
+            <p className="mt-5 max-w-[34rem] text-xs text-muted-foreground">
+              * Desde que aceptás la oferta, con la documentación en regla. Solo propiedades en CABA, como están.
+            </p>
+
+            <div className="mt-12 flex items-center gap-4 border-t border-border pt-6 max-w-[34rem]">
+              <img src="/marca/firma.png" alt="" aria-hidden="true" className="h-9 w-auto invert opacity-80" />
+              <p className="text-sm text-foreground/75 leading-snug">
+                Arq. Matías Larrea. Compra directa: hablás con quien compra y mira la propiedad como arquitecto.
               </p>
-              <LeadForm situacion={situacion} />
+            </div>
+          </div>
+
+          <div id="formulario" className="scroll-mt-4 w-full max-w-[34rem] mx-auto lg:mx-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+            <div className="recorte bg-background-dark">
+              <div className="flex items-baseline justify-between gap-4 border-b border-border px-5 md:px-7 py-4">
+                <h2 className="!normal-case !tracking-normal text-lg font-extrabold">Pedí tu oferta</h2>
+                <span className="dato text-muted-foreground">Sin cargo · 3 min</span>
+              </div>
+              <div className="px-5 md:px-7 pt-5 pb-6 md:pb-7">
+                <p className="mb-6 text-sm text-muted-foreground leading-relaxed">
+                  Cinco pasos cortos. Lo que contestás acá no te lo volvemos a preguntar: nos sirve para decirte rápido si podemos comprar.
+                </p>
+                <LeadForm situacion={situacion} />
+              </div>
             </div>
           </div>
         </div>
