@@ -1,44 +1,36 @@
-// Quién está detrás: una persona con nombre, un equipo y un caso real (sin datos identificables).
-// Caso de Belgrano: banco de historias verificadas (cerebro/36). Usarlo en público: a confirmar por Mati.
+import Comparador from "./Comparador";
+
+// Prueba: una obra nuestra, antes y después, y quién está detrás. Sin números que no podamos respaldar.
+// Fotos: obra supervisada por Rocío (Drive, abril 2026). Identificar la propiedad en el pie: a confirmar por Mati [V].
 const equipo = [
-  { titulo: "Un arquitecto que compra", texto: "Mati visita cada propiedad y presupuesta la obra completa. Por eso puede ofertar aunque la propiedad esté en mal estado." },
-  { titulo: "Un equipo de abogados", texto: "Se ocupa de sucesiones, embargos y deudas para que la venta pueda salir. No tenés que resolverlo antes." },
-  { titulo: "Un comercial que te acompaña", texto: "Es tu contacto desde la primera llamada hasta la escritura: te dice qué falta y en qué etapa está tu caso." },
+  { titulo: "Un arquitecto que compra", texto: "Mati visita cada propiedad y presupuesta la obra completa. Por eso puede ofertar aunque esté en mal estado." },
+  { titulo: "Abogados en el equipo", texto: "Sucesiones, embargos y deudas se resuelven dentro de la operación. No tenés que llegar con todo ordenado." },
+  { titulo: "Una sola persona a cargo", texto: "Tu contacto desde la primera llamada hasta la escritura: te dice qué falta y en qué etapa está tu caso." },
 ];
 
 const DifferentialsSection = () => {
   return (
     <section className="bg-background py-20 md:py-28">
-      <div className="container">
-        <div>
-          <div>
-            <h2 className="text-4xl md:text-5xl text-foreground text-balance">Quién compra tu propiedad</h2>
-            <p className="mt-6 text-lg md:text-xl text-foreground/85 leading-relaxed max-w-2xl">
-              CIRE es la empresa de Matías Larrea, arquitecto y desarrollador inmobiliario. Compramos propiedades con problemas, las reciclamos y las volvemos a vender. Por eso nos conviene comprar rápido y sin vueltas.
-            </p>
-          </div>
+      <div className="container grid lg:grid-cols-[1fr_1.05fr] gap-12 lg:gap-20 items-center">
+        <div className="order-2 lg:order-1">
+          <h2 className="text-4xl md:text-6xl text-foreground text-balance leading-[0.95]">Compramos así. La dejamos así.</h2>
+          <p className="mt-6 text-lg md:text-xl text-foreground/85 leading-relaxed max-w-xl">
+            CIRE es la empresa del arquitecto Matías Larrea. Compramos propiedades con problemas, hacemos la obra y las volvemos a vender. Por eso nos conviene comprar rápido y como están.
+          </p>
+          <dl className="mt-10 border-t border-border">
+            {equipo.map((e) => (
+              <div key={e.titulo} className="grid sm:grid-cols-[13rem_1fr] gap-x-6 gap-y-1 border-b border-border py-5">
+                <dt className="text-lg font-extrabold text-foreground">{e.titulo}</dt>
+                <dd className="text-muted-foreground leading-relaxed">{e.texto}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-
-        <div className="mt-14 grid md:grid-cols-3 border-t border-border">
-          {equipo.map((e, i) => (
-            <div key={e.titulo} className={`pt-8 pb-2 md:pr-8 ${i > 0 ? "md:pl-8 md:border-l border-border" : ""}`}>
-              <h3 className="text-xl font-extrabold text-foreground">{e.titulo}</h3>
-              <p className="mt-3 text-muted-foreground leading-relaxed">{e.texto}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Caso real */}
-        <figure className="mt-16 recorte bg-background-dark p-7 md:p-10 grid md:grid-cols-[auto_1fr] gap-6 md:gap-10 items-start">
-          <p className="dato text-primary whitespace-nowrap">Caso real en Belgrano</p>
-          <blockquote>
-            <p className="text-xl md:text-2xl font-bold text-foreground leading-snug text-balance">
-              Había sido una pensión: cuatro baños, cinco cocinas y una columna cortada escondida detrás de una pared. La compramos como estaba y la reciclamos entera.
-            </p>
-            <figcaption className="mt-4 text-sm text-muted-foreground">
-              Lo que para otro comprador es un problema, para nosotros es una obra que sabemos presupuestar.
-            </figcaption>
-          </blockquote>
+        <figure className="order-1 lg:order-2">
+          <Comparador antes="/casos/antes.jpg" despues="/casos/despues.jpg" alt="Planta baja de un PH reciclado por CIRE" />
+          <figcaption className="mt-3 text-sm text-muted-foreground">
+            Planta baja de un PH en CABA, durante la obra y terminada. Deslizá para comparar.
+          </figcaption>
         </figure>
       </div>
     </section>

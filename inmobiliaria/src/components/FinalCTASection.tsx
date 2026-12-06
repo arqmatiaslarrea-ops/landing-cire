@@ -1,29 +1,18 @@
 import { mensajeDirecto, urlWhatsApp } from "@/data/formulario";
 import { track } from "@/lib/tracking";
+import Croquis from "./Croquis";
 
-// Cierre en naranja pleno con foto en duotono y textura de hormigón negra:
-// el Design System lo reserva para los momentos de entrega.
+// Cierre en naranja pleno. El croquis vuelve en negro: la misma propiedad, ahora es tu turno de contarla.
 const FinalCTASection = () => {
   return (
     <section className="relative isolate overflow-hidden bg-[#FF551A] py-20 md:py-28">
-      <img
-        src="/marca/papeles.jpg"
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-y-0 right-0 -z-10 h-full w-full md:w-[55%] object-cover object-[50%_75%] mix-blend-multiply opacity-25 md:opacity-70"
-        style={{ WebkitMaskImage: "linear-gradient(to right, transparent, #000 45%)", maskImage: "linear-gradient(to right, transparent, #000 45%)" }}
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 opacity-10 bg-[url('/marca/textura-hormigon-negra.svg')] bg-[length:900px]"
-      />
-      <div className="container">
-        <div className="max-w-2xl">
-          <h2 className=" text-4xl md:text-6xl text-[#1C1C1C] text-balance">
-            Contanos tu caso. Te decimos si podemos comprar.
+      <div className="container grid lg:grid-cols-[1.1fr_0.9fr] gap-12 items-center">
+        <div>
+          <h2 className="titular-hero !text-[clamp(2.6rem,6vw,5.2rem)] text-[#1C1C1C]">
+            Contanos tu caso.
           </h2>
-          <p className="mt-6 text-lg md:text-xl text-[#1C1C1C] leading-relaxed">
-            Si la propiedad cumple nuestro criterio de compra, la visitamos y te damos la oferta en 48 horas. Si no, te lo decimos rápido y claro.
+          <p className="mt-6 max-w-xl text-lg md:text-xl text-[#1C1C1C] leading-relaxed">
+            En tres minutos sabés si podemos comprar. Si no, te lo decimos rápido y claro.
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
             <a
@@ -42,6 +31,7 @@ const FinalCTASection = () => {
             </a>
           </div>
         </div>
+        <Croquis tono="naranja" className="w-full max-w-[34rem] justify-self-center opacity-90" />
       </div>
     </section>
   );
