@@ -1,68 +1,52 @@
-// Situaciones: cada fila lleva a la ficha con la situación ya marcada.
-const casos = [
-  {
-    valor: "herencia",
-    titulo: "Heredaste y no sabés por dónde empezar",
-    pasa: "Una sucesión que no avanza, herederos que no se ponen de acuerdo, trámites que se acumulan.",
-    hacemos: "Compramos en el estado actual. Nuestro equipo de abogados se ocupa de los trámites para que la venta salga.",
-  },
-  {
-    valor: "familia",
-    titulo: "Es la casa de tus viejos",
-    pasa: "Ya no la pueden mantener, necesita obra o tiene deudas, y sos vos quien se está ocupando.",
-    hacemos: "Podés hacer la consulta vos. Vemos el caso, te decimos si podemos comprar y cómo sumar a tus padres cuando haga falta.",
-  },
-  {
-    valor: "deterioro",
-    titulo: "Necesita mucha obra",
-    pasa: "Humedades, instalaciones viejas, deterioro general. Te piden arreglar antes de vender o bajar el precio.",
-    hacemos: "La compramos como está. Somos arquitectos: presupuestamos la obra completa y no descontamos defecto por defecto.",
-  },
-  {
-    valor: "legal",
-    titulo: "Hay deudas o un embargo",
-    pasa: "Expensas, ABL o servicios atrasados, o un embargo que traba la venta.",
-    hacemos: "Nuestros abogados analizan el caso y arman la operación para resolverlo. Compramos embargadas; no compramos ocupadas.",
-  },
-  {
-    valor: "urgencia",
-    titulo: "Tenés que vender en poco tiempo",
-    pasa: "Necesitás el dinero o cerrar el tema ya, y una venta tradicional puede llevar meses sin fecha cierta.",
-    hacemos: "Visitamos, y si cumple nuestro criterio, la oferta llega por escrito en 48 horas, con cierre en 90 días o menos desde que la aceptás.",
-  },
-];
+import { PERFILES } from "@/data/perfiles";
 
+// Perfiles: la persona se reconoce por el título, ve su dolor dicho con sus palabras, nuestra respuesta
+// en una palabra y, al lado, las dos preguntas que más nos hacen en su situación.
 const ProblemsSection = ({ onElegir }: { onElegir: (valor: string) => void }) => {
   return (
-    <section className="seccion-clara py-20 md:py-28">
-      <div className="container grid lg:grid-cols-[0.8fr_1.2fr] gap-12 lg:gap-20 items-start">
-        <div className="lg:sticky lg:top-10">
-          <h2 className="text-4xl md:text-5xl text-[#1C1C1C] text-balance">Cada problema tiene una salida</h2>
-          <p className="mt-6 text-lg text-[#444] leading-relaxed max-w-md">
-            Trabajamos como en una obra: primero relevamos la situación, después proponemos. Estos son los casos que más vemos.
+    <section className="seccion-clara py-20 md:py-28" id="casos">
+      <div className="container">
+        <div className="max-w-3xl">
+          <h2 className="text-4xl md:text-6xl text-[#1C1C1C] text-balance leading-[0.95]">¿Cuál es tu caso?</h2>
+          <p className="mt-6 text-lg md:text-xl text-[#444] leading-relaxed">
+            Casi todas las personas que nos escriben están en una de estas cinco situaciones. Elegí la tuya.
           </p>
         </div>
 
-        <ul className="border-t border-[#1C1C1C]">
-          {casos.map((c) => (
-            <li key={c.valor} className="border-b border-[#1C1C1C]/20 py-8">
-              <div className="flex items-start justify-between gap-6">
-                <h3 className="text-2xl md:text-[1.7rem] font-extrabold text-[#1C1C1C] leading-tight text-balance">{c.titulo}</h3>
+        <div className="mt-14 border-t-2 border-[#1C1C1C]">
+          {PERFILES.map((p) => (
+            <article key={p.id} className="perfil grid lg:grid-cols-[1fr_0.85fr_1.25fr] gap-x-12 gap-y-6 border-b border-[#1C1C1C]/20 py-10">
+              <div>
+                <h3 className="text-[1.9rem] md:text-[2.3rem] font-extrabold text-[#1C1C1C] leading-[1.02] tracking-tight text-balance">{p.arquetipo}</h3>
+                <p className="mt-4 text-[#555] leading-relaxed">{p.dolor}</p>
+              </div>
+
+              <div>
+                <p className="palabra-solucion text-[#C73D08]">{p.palabra}.</p>
+                <p className="mt-3 text-[#1C1C1C] font-medium leading-relaxed">{p.solucion}</p>
                 <button
                   type="button"
-                  onClick={() => onElegir(c.valor)}
-                  className="shrink-0 mt-1 text-sm font-bold text-[#C73D08] underline underline-offset-4 decoration-[#C73D08]/40 hover:decoration-[#C73D08]"
+                  onClick={() => onElegir(p.id)}
+                  className="recorte-chico mt-5 bg-[#1C1C1C] px-5 py-3 font-bold text-[#EFEFEF] hover:bg-[#333]"
                 >
                   Es mi caso
                 </button>
               </div>
-              <div className="mt-5 grid sm:grid-cols-2 gap-x-10 gap-y-4">
-                <p className="text-[#555] leading-relaxed">{c.pasa}</p>
-                <p className="text-[#1C1C1C] font-medium leading-relaxed">{c.hacemos}</p>
+
+              <div className="space-y-2">
+                {p.faqs.slice(0, 2).map((f) => (
+                  <details key={f.question} className="faq-perfil group bg-white">
+                    <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 font-bold text-[#1C1C1C]">
+                      <span>{f.question}</span>
+                      <span aria-hidden="true" className="mt-0.5 shrink-0 text-xl leading-none text-[#C73D08] transition-transform group-open:rotate-45">+</span>
+                    </summary>
+                    <p className="px-5 pb-5 text-[#444] leading-relaxed">{f.answer}</p>
+                  </details>
+                ))}
               </div>
-            </li>
+            </article>
           ))}
-        </ul>
+        </div>
       </div>
     </section>
   );

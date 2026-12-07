@@ -1,9 +1,13 @@
 import LeadForm from "./LeadForm";
-import Croquis from "./Croquis";
-import { mensajeDirecto, urlWhatsApp } from "@/data/formulario";
+import { INSTAGRAM, mensajeDirecto, urlWhatsApp } from "@/data/formulario";
 import { track } from "@/lib/tracking";
 
-// Hero: una promesa en grande, tres datos y el croquis de relevamiento. El formulario es la acción.
+// Hero: H1 corto y grande, la oferta en el H2, quiénes somos en el H3 y los tres diferenciales.
+const DIFERENCIALES = [
+  { titulo: "Ofertas en 48 h", sub: "Después de visitar la propiedad" },
+  { titulo: "Visitas sin cargo", sub: "Y sin compromiso" },
+  { titulo: "Sin comisiones inmobiliarias", sub: "Compramos en forma directa" },
+];
 const HeroSection = ({ situacion = "" }: { situacion?: string }) => {
   return (
     <section className="hero relative overflow-hidden bg-background">
@@ -29,23 +33,32 @@ const HeroSection = ({ situacion = "" }: { situacion?: string }) => {
 
         <div className="grid lg:grid-cols-[1fr_30rem] lg:grid-rows-[auto_1fr] gap-x-14 gap-y-10 items-start pt-4 pb-20 md:pt-8 md:pb-24">
           <div className="lg:col-start-1 lg:row-start-1">
-            <h1 className="titular-hero text-foreground">
-              <span className="block">Vendé tu</span>
-              <span className="block">propiedad</span>
-              <span className="block text-primary">como está.</span>
-            </h1>
-            <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-lg md:text-xl font-semibold text-foreground">
-              <li className="flex items-center gap-2.5"><span aria-hidden="true" className="h-2 w-2 bg-primary" />Sin comisiones</li>
-              <li className="flex items-center gap-2.5"><span aria-hidden="true" className="h-2 w-2 bg-primary" />Oferta en 48 h tras la visita</li>
-              <li className="flex items-center gap-2.5"><span aria-hidden="true" className="h-2 w-2 bg-primary" />Solo CABA</li>
-            </ul>
+            <h1 className="titular-hero text-foreground">Vendé tu propiedad</h1>
+            <h2 className="mt-6 !normal-case !tracking-tight text-[1.6rem] sm:text-3xl lg:text-[2.35rem] font-extrabold leading-[1.1] text-primary text-balance max-w-[36rem]">
+              Hacemos ofertas de compra en 48 h, sin comisiones inmobiliarias.
+            </h2>
           </div>
 
           <div className="lg:col-start-1 lg:row-start-2 order-last lg:order-none">
-            <Croquis className="w-full max-w-[40rem]" />
-            <p className="mt-2 text-sm text-muted-foreground max-w-[34rem]">
-              Así relevamos una propiedad en la primera visita. Lo que para otro comprador es un motivo para bajar la oferta o irse, para nosotros es obra y trámites que ya sabemos resolver.
-            </p>
+            <h3 className="text-lg md:text-xl font-normal text-foreground/85 leading-relaxed max-w-[36rem]">
+              <strong className="font-bold text-foreground">CIRE (Círculo de Inversión en Real Estate)</strong> es una empresa de flipping en CABA. Compramos propiedades y les damos nueva vida. Contamos con un equipo inversor que nos acompaña para comprar propiedades con problemas y con historia. Queremos conocer la tuya.
+            </h3>
+            <ul className="mt-10 grid sm:grid-cols-3 gap-px bg-border max-w-[40rem]">
+              {DIFERENCIALES.map((d) => (
+                <li key={d.titulo} className="bg-background p-5 sm:first:pl-0">
+                  <p className="text-xl font-extrabold leading-tight text-foreground">{d.titulo}</p>
+                  <p className="mt-1.5 text-sm text-muted-foreground">{d.sub}</p>
+                </li>
+              ))}
+            </ul>
+            <a
+              href={INSTAGRAM} target="_blank" rel="noopener noreferrer"
+              onClick={() => track("instagram_click", { location: "hero" })}
+              className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-foreground/80 hover:text-primary"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" /></svg>
+              Mirá nuestras obras en @cire_ar
+            </a>
           </div>
 
           <div id="formulario" className="scroll-mt-4 w-full max-w-[34rem] mx-auto lg:mx-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
