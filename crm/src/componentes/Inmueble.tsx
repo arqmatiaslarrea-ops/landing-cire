@@ -25,7 +25,8 @@ export default function Inmueble({ contactId, datos, puede, alGuardar }: { conta
     setEditando(null);
     if (!error) alGuardar();
   };
-  const mapa = datos.direccion ? `https://www.google.com/maps/search/${encodeURIComponent(`${datos.direccion}, ${datos.barrio || ""}`)}` : null;
+  const lugar = datos.direccion ? `${datos.direccion}${datos.barrio ? `, ${datos.barrio}` : ""}, Ciudad Autónoma de Buenos Aires, Argentina` : null;
+  const mapa = lugar ? `https://www.google.com/maps/search/${encodeURIComponent(lugar)}` : null;
 
   return (
     <div className="tarjeta inmueble">
@@ -47,6 +48,10 @@ export default function Inmueble({ contactId, datos, puede, alGuardar }: { conta
           </div>
         ))}
       </div>
+      {lugar && (
+        <iframe className="mapa" title={`Mapa de ${datos.direccion}`} loading="lazy" referrerPolicy="no-referrer-when-downgrade"
+          src={`https://maps.google.com/maps?q=${encodeURIComponent(lugar)}&z=16&output=embed`} />
+      )}
     </div>
   );
 }

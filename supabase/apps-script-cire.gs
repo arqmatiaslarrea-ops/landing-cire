@@ -6,7 +6,9 @@
  *    Desde ahí, cada 10 minutos manda al CRM las reuniones con invitados externos y los leads nuevos de Meta.
  * 3. "Implementar" → "Nueva implementación" → tipo "Aplicación web".
  *    Ejecutar como: Yo. Quién tiene acceso: Cualquier usuario. → "Implementar".
- *    Copiá la URL que termina en /exec y pasásela a Claude: con eso el botón "Generar oferta" del CRM arma el documento.
+ *    Copiá la URL que termina en /exec y pasásela a Claude: con eso el botón "Generar oferta" del CRM arma el documento
+ *    y los archivos de las fichas (fotos, escrituras, reglamentos) se copian a Drive en "CIRE CRM - Archivos".
+ * Si ya lo tenías instalado: pegá esta versión, guardá y en "Implementar" → "Gestionar implementaciones" → editar → "Nueva versión".
  */
 const URL_CRM = "https://dhbyfrjkeecuvlkqlbne.supabase.co/functions/v1/crm-agenda";
 const TOKEN = "PEGAR_TOKEN"; // te lo pasa Claude por chat; no lo subas a ningún repositorio
@@ -72,6 +74,7 @@ function doPost(e) {
   const b = JSON.parse(e.postData.contents || "{}");
   const salida = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   if (b.token !== TOKEN) return salida({ error: "no autorizado" });
+  if (b.accion === "archivo") return salida(guardarArchivo(b));
   if (b.accion !== "oferta") return salida({ error: "acción desconocida" });
   const copia = DriveApp.getFileById(PLANTILLA_OFERTA).makeCopy(b.titulo || "Oferta de compra", DriveApp.getFolderById(CARPETA_OFERTAS));
   const doc = DocumentApp.openById(copia.getId());
@@ -79,6 +82,19 @@ function doPost(e) {
   Object.keys(b.campos || {}).forEach((k) => cuerpo.replaceText("\\{\\{" + k + "\\}\\}", String(b.campos[k])));
   doc.saveAndClose();
   return salida({ id: copia.getId(), url: copia.getUrl() });
+}
+
+// Guarda un archivo del CRM en Drive. La ruta es siempre la misma, para todas las unidades:
+// CIRE CRM - Archivos / Unidad / Embudo / Año / Operación / Categoría (01 Documentación legal, 02 Fotos y videos, …)
+function guardarArchivo(b) {
+  let carpeta = DriveApp.getRootFolder();
+  (b.carpeta || []).forEach((nombre) => {
+    const it = carpeta.getFoldersByName(String(nombre));
+    carpeta = it.hasNext() ? it.next() : carpeta.createFolder(String(nombre));
+  });
+  const blob = Utilities.newBlob(Utilities.base64Decode(b.datos), b.mime || "application/octet-stream", b.nombre || "archivo");
+  const f = carpeta.createFile(blob);
+  return { id: f.getId(), url: f.getUrl(), carpeta: carpeta.getUrl() };
 }
 
 function instalar() {

@@ -1,6 +1,7 @@
 import Descartar from "../componentes/Descartar";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { loaccDe, NOMBRE_LOACC } from "../componentes/ficha/acciones";
 import { EMBUDOS, PROXIMO_HITO, UNIDADES, supabase, traerTodo } from "../config";
 import { puedeOperar, useMarca, useYo } from "../main";
 import Temperatura, { hace, nivelTemp } from "../componentes/Temperatura";
@@ -8,6 +9,7 @@ import Registro, { type ContextoRegistro } from "../componentes/Registro";
 
 export default function Embudos() {
   const yo = useYo();
+  const navegar = useNavigate();
   const [limite, setLimite] = useState<Record<string, number>>({});
   const [params] = useSearchParams();
   const inicial = (params.get("embudo") && EMBUDOS.some((e) => e.id === params.get("embudo")) ? params.get("embudo")! : null) || EMBUDOS.find((e) => puedeOperar(yo, e.unidad))?.id || EMBUDOS[0].id;
@@ -28,7 +30,7 @@ export default function Embudos() {
   const [meta, setMeta] = useState<Record<string, any>>({});
   const cargar = async () => {
     const { data } = await traerTodo(() => supabase.from("crm_vista_relaciones").select("*").order("id").eq("embudo", embudoId));
-    setRels(data || []);
+    setRels((data || []).filter((r: any) => !r.interno)); // los contactos internos (pruebas propias) no son leads
     if (embudoId === "compradores") {
       const filas: any[] = [];
       for (let d = 0; ; d += 1000) {
@@ -98,11 +100,19 @@ export default function Embudos() {
                 const m = esComprador ? meta[r.id] : null;
                 return (
                   <div key={r.id} className={`carta ${nivelTemp(r.temperatura)} ${estanc ? "estancada" : ""}`} draggable={puede}
-                    onDragStart={() => setArrastrando(r.id)} onDragEnd={() => setArrastrando(null)}>
+                    onDragStart={() => setArrastrando(r.id)} onDragEnd={() => setArrastrando(null)}
+                    onClick={(e) => { if (!(e.target as HTMLElement).closest("button,select,a,input")) navegar(`/contactos/${r.contact_id}?rel=${r.id}`); }}
+                    title="Abrir la ficha">
                     <div className="carta-cab">
-                      <Link to={`/contactos/${r.contact_id}`} className="carta-nombre">{r.nombre}</Link>
+                      <Link to={`/contactos/${r.contact_id}?rel=${r.id}`} className="carta-nombre">{r.nombre}</Link>
                       {esComprador ? (puntaje(r) >= 4 ? <span className="chip listo">Listo</span> : null) : <Temperatura t={r.temperatura} />}
                     </div>
+                    {(() => {
+                      const l = loaccDe(embudoId, r.etapa, r.loacc_registrado);
+                      if (!l) return null;
+                      const orden = ["L", "O", "A", "C1", "C2"];
+                      return <div className="carta-loacc" title={`LOACC: ${NOMBRE_LOACC[l]}`}>{orden.map((k) => <span key={k} className={k === l ? "actual" : orden.indexOf(k) < orden.indexOf(l) ? "hecho" : ""}>{k}</span>)}</div>;
+                    })()}
                     {esComprador ? (
                       <>
                         {m && <div className="carta-inm">Consultó por {INM[m.inmueble] || m.inmueble}</div>}
@@ -132,6 +142,7 @@ export default function Embudos() {
                     </div>
                     {puede && (
                       <div className="carta-acc">
+                        <Link to={`/contactos/${r.contact_id}?rel=${r.id}`}><button className="chico">Ficha</button></Link>
                         <button className="chico" onClick={() => setRegistro({ contactId: r.contact_id, nombre: r.nombre, telefono: r.telefono, relaciones: [{ id: r.id, unidad: r.unidad, embudo: r.embudo }] })}>Registrar</button>
                         <select className="chico" aria-label="Mover a otra etapa" value={r.etapa} onChange={(e) => mover(r.id, e.target.value)}>
                           {etapas.map((x) => <option key={x.id} value={x.id}>{x.id === r.etapa ? "Mover a…" : x.nombre}</option>)}
