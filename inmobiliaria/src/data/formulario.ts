@@ -107,7 +107,7 @@ export const calificar = (d: Datos): "califica" | "revisar" | "no_califica" => {
   if (d.neighborhood === FUERA_DE_CABA || d.afectaciones.includes("ocupada") || d.ownership === "heredero_sin_declaratoria") return "no_califica";
   if (
     d.ownership === "familiar" || d.ownership === "otro" || ["no", "no_se"].includes(d.ownersAgree) ||
-    d.closeIn45 !== "si" || d.priceExpectation === "maximo" || d.afectaciones.includes("juicio")
+    (d.urgency === "urgente" && d.closeIn45 !== "si") || d.priceExpectation === "maximo" || d.afectaciones.includes("juicio")
   ) return "revisar";
   return "califica";
 };
@@ -152,7 +152,8 @@ export const mensajeFicha = (d: Datos, ref: string | null, angulo: string) => {
   ].filter(Boolean).join(" · ");
   const afect = d.afectaciones.map((a) => etiqueta(AFECTACIONES, a)).join(", ") || nd;
   const publicada = d.listed === "si" ? `Sí${d.listingUrl.trim() ? ` (${d.listingUrl.trim()})` : ""}` : d.listed === "no" ? "No" : nd;
-  const plazo = d.closeIn45 ? `${etiqueta(PLAZOS, d.closeIn45)}${d.timeRestriction.trim() ? ` (${d.timeRestriction.trim()})` : ""}` : nd;
+  const plazo = d.urgency !== "urgente" ? "No aplica (plazo estándar de 90 días)"
+    : d.closeIn45 ? `${etiqueta(PLAZOS, d.closeIn45)}${d.timeRestriction.trim() ? ` (${d.timeRestriction.trim()})` : ""}` : nd;
   return [
     `Hola CIRE, ¿cómo están? Soy ${d.name.trim()}.`,
     "Quisiera que analicen si les interesa comprar mi propiedad.",

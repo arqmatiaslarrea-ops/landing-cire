@@ -88,6 +88,12 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
     setD((p) => ({ ...p, [k]: v }));
   };
 
+  // Si deja de ser urgente, se borra la respuesta de 30-45 días (no aplica: plazo estándar de 90)
+  const elegirUrgencia = (v: string) => {
+    set("urgency", v);
+    if (v !== "urgente") setD((p) => ({ ...p, closeIn45: "", timeRestriction: "" }));
+  };
+
   const toggleAfectacion = (v: string) => {
     setD((p) => {
       let a = p.afectaciones.includes(v) ? p.afectaciones.filter((x) => x !== v) : [...p.afectaciones, v];
@@ -125,8 +131,8 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
     ].filter(Boolean) as string[],
     [
       !d.urgency && "para cuándo necesitás vender",
-      !d.closeIn45 && "si avanzarías en 30 a 45 días",
-      d.closeIn45 === "con_restriccion" && !d.timeRestriction.trim() && "cuál es la restricción",
+      d.urgency === "urgente" && !d.closeIn45 && "si avanzarías en 30 a 45 días",
+      d.urgency === "urgente" && d.closeIn45 === "con_restriccion" && !d.timeRestriction.trim() && "cuál es la restricción",
       !d.priceExpectation && "qué esperás del precio",
     ].filter(Boolean) as string[],
     [
@@ -455,9 +461,11 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
             <div role="radiogroup" aria-labelledby="p-urgencia">
               <Pregunta id="p-urgencia" titulo="¿Para cuándo necesitás vender?" />
               <div className="grid gap-2">
-                {URGENCIAS.map((u) => <Opcion key={u.valor} activo={d.urgency === u.valor} onClick={() => set("urgency", u.valor)}>{u.texto}</Opcion>)}
+                {URGENCIAS.map((u) => <Opcion key={u.valor} activo={d.urgency === u.valor} onClick={() => elegirUrgencia(u.valor)}>{u.texto}</Opcion>)}
               </div>
             </div>
+            {/* Solo si es urgente: si no, el plazo es el estándar de 90 días (Mati, 06/12) */}
+            {d.urgency === "urgente" && (
             <div role="radiogroup" aria-labelledby="p-plazo">
               <Pregunta id="p-plazo" titulo="Si llegamos a un valor de común acuerdo, ¿podrías avanzar en los próximos 30 a 45 días?" />
               <div className="grid gap-2">
@@ -472,6 +480,10 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
                 </div>
               )}
             </div>
+            )}
+            {d.urgency && d.urgency !== "urgente" && (
+              <p className="text-sm text-muted-foreground -mt-2">Perfecto. En ese caso trabajamos con el plazo estándar: escritura en hasta 90 días desde que aceptás la oferta.</p>
+            )}
             <div role="radiogroup" aria-labelledby="p-precio">
               <Pregunta id="p-precio" titulo="¿Qué esperás del precio?" />
               <div className="grid gap-2">
