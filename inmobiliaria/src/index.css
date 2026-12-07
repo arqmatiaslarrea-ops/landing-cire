@@ -236,23 +236,13 @@
   @media (prefers-reduced-motion: reduce) { .croquis-trazo, .croquis-marca { animation: none; } }
 
   /* Casa con problemas y la llave de CIRE */
-  /* Escena de cierre (CasaLlave): loops que acompañan al scroll */
-  .cl-gotas path { transform-box: view-box; animation: cl-gota 1.6s cubic-bezier(.55,0,1,.45) infinite; }
-  .cl-gotas path:nth-child(2) { animation-delay: .53s; }
-  .cl-gotas path:nth-child(3) { animation-delay: 1.06s; }
-  @keyframes cl-gota { 0% { transform: translateY(0) scale(.6); opacity: 0; } 10% { opacity: 1; transform: translateY(0) scale(1); } 92% { opacity: 1; } 100% { transform: translateY(190px); opacity: 0; } }
-  .cl-tiembla { animation: cl-tiembla 2.4s ease-in-out infinite; }
-  @keyframes cl-tiembla { 0%, 70%, 100% { transform: rotate(0); } 74% { transform: rotate(-4deg); } 78% { transform: rotate(3.5deg); } 82% { transform: rotate(-2.5deg); } 86% { transform: rotate(1.5deg); } }
-  .cl-humo circle { opacity: 0; transform-box: fill-box; transform-origin: center; }
-  .cl-humo--vivo circle { animation: cl-humo 3.6s ease-out infinite; }
-  .cl-humo--vivo circle:nth-child(2) { animation-delay: 1.2s; }
-  .cl-humo--vivo circle:nth-child(3) { animation-delay: 2.4s; }
-  @keyframes cl-humo { 0% { opacity: 0; transform: translate(0, 18px) scale(.4); } 25% { opacity: .85; } 100% { opacity: 0; transform: translate(14px, -46px) scale(1.5); } }
+  /* Escena de cierre (CierreLlave): textos que se tachan y la respuesta que aparece */
   .cl-tachable { position: relative; display: inline; background: linear-gradient(#1C1C1C, #1C1C1C) no-repeat 0 55% / 0% .09em; transition: background-size .6s cubic-bezier(.6,0,.3,1), opacity .6s; }
   .cl-tachado { background-size: 100% .09em; opacity: .45; }
   .cl-respuesta { color: #FFF4EA; opacity: 0; transform: translateY(.35em); transition: opacity .6s .25s, transform .6s .25s cubic-bezier(.2,.8,.2,1); }
   .cl-respuesta--visible { opacity: 1; transform: none; }
-  @media (prefers-reduced-motion: reduce) { .cl-gotas path, .cl-tiembla, .cl-humo--vivo circle { animation: none; } .cl-respuesta, .cl-tachable { transition: none; } }
+  .cl-tachable--claro { background-image: linear-gradient(#EFEFEF, #EFEFEF); }
+  @media (prefers-reduced-motion: reduce) { .cl-respuesta, .cl-tachable { transition: none; } }
 
   /* Antes y después: el divisor se arrastra */
   .comparador { position: relative; overflow: hidden; user-select: none; touch-action: pan-y; }

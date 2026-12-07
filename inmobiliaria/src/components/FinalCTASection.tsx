@@ -1,6 +1,6 @@
-import CasaLlave from "./CasaLlave";
+import CierreLlave from "./CierreLlave";
 
-// Cierre: la escena de la casa con problemas y la llave de CIRE, que avanza con el scroll.
-const FinalCTASection = () => <CasaLlave />;
+// Cierre: la llave de CIRE abre la propiedad (escena que avanza con el scroll).
+const FinalCTASection = () => <CierreLlave />;
 
 export default FinalCTASection;

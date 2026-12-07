@@ -1,5 +1,6 @@
 import Comparador from "./Comparador";
-import { INSTAGRAM } from "@/data/formulario";
+import { INSTAGRAM, urlWhatsApp } from "@/data/formulario";
+import { track } from "@/lib/tracking";
 
 // Prueba de experiencia: tres obras propias, antes y después, y quién está detrás.
 // Fotos: obras propias. La 2 es la cocina de Vidal (Drive, "Antes y después Vidal/Cocina", pedido de Mati 06/12).
@@ -10,12 +11,14 @@ const CASOS = [
   { n: 3, alt: "Comedor bajo claraboya", pie: "Comedor con claraboya" },
 ];
 
-// Quién compra: Mati en primera persona del plural de la empresa, con sus credenciales (datos dados por Mati, 06/12).
-const credenciales = [
-  { titulo: "+USD 1 millón", texto: "levantados en capital de fondeo para comprar propiedades. Por eso podemos ofertar en dólares y cumplir los plazos." },
-  { titulo: "Posgrado", texto: "en desarrollo de proyectos inmobiliarios. Cada compra se analiza con números, no a ojo." },
-  { titulo: "Arquitecto en cada visita", texto: "Mati recorre la propiedad, presupuesta la obra completa y firma cada oferta." },
-  { titulo: "Abogados en el equipo", texto: "Sucesiones, embargos y deudas se resuelven dentro de la operación." },
+// Quién compra: Mati en primera persona, cercano, con hitos verificados (cerebro/36 y datos dados por Mati, 06/12).
+const hitos = [
+  { titulo: "Nieto de un capataz", texto: "Soy el primer arquitecto de mi familia." },
+  { titulo: "Posgrado en desarrollo inmobiliario", texto: "Cada compra la analizo con números: valor de venta, obra, plazos y riesgo." },
+  { titulo: "Mi primer flip, en Belgrano", texto: "Lo compré, lo remodelé y se vendió en una semana. Con ese negocio dejé la relación de dependencia." },
+  { titulo: "Una pensión que volvió a ser casa", texto: "En Belgrano compramos una pensión con 4 baños y 5 cocinas y la convertimos en un PH dúplex para una familia." },
+  { titulo: "+USD 1 millón de fondeo", texto: "Levanté más de un millón de dólares con inversores para comprar propiedades. Por eso puedo ofertar en dólares y cumplir los plazos." },
+  { titulo: "Hoy, en Villa Devoto", texto: "Estoy convirtiendo un PH en un tríplex. Y busco la próxima propiedad: puede ser la tuya." },
 ];
 
 const DifferentialsSection = () => {
@@ -39,25 +42,35 @@ const DifferentialsSection = () => {
           ))}
         </div>
 
-        <div className="mt-24 grid lg:grid-cols-[1fr_1fr] gap-10 lg:gap-20 items-start">
-          <div>
+        <div className="mt-24 grid lg:grid-cols-[1fr_1.05fr] gap-12 lg:gap-20 items-start">
+          <div className="lg:sticky lg:top-10">
             <p className="text-lg font-semibold text-primary">Quién compra tu propiedad</p>
-            <h3 className="mt-3 text-[2.4rem] md:text-[3.4rem] font-extrabold text-foreground leading-[0.98] tracking-tight text-balance">
-              Arq. Matías Ignacio Larrea
+            <h3 className="mt-3 text-[2.3rem] md:text-[3.2rem] font-extrabold text-foreground leading-[0.98] tracking-tight text-balance">
+              Soy Mati Larrea. Tu propiedad la compro yo.
             </h3>
             <div className="brillo mt-7 max-w-[22rem]" aria-hidden="true" />
-            <p className="mt-7 text-lg text-foreground/85 leading-relaxed max-w-xl">
-              Fundador de CIRE. Arquitecto con posgrado en desarrollo de proyectos inmobiliarios. Compra propiedades con problemas, las remodela y las vuelve a vender. Por eso le conviene comprar rápido y como están, y por eso cada oferta tiene un número detrás.
-            </p>
+            <div className="mt-7 space-y-4 text-lg text-foreground/85 leading-relaxed max-w-xl">
+              <p>Soy arquitecto y desarrollador inmobiliario. Compro propiedades con problemas en la Ciudad de Buenos Aires, las pongo en valor y las vuelvo a vender.</p>
+              <p>No vas a hablar con un call center: voy yo a cada visita, hago los números con vos y firmo cada oferta. Si no te puedo comprar, te lo digo y te cuento qué haría yo en tu lugar.</p>
+              <p>Para las sucesiones, los embargos y las deudas trabajo con abogados, así no tenés que llegar con todo resuelto.</p>
+            </div>
+            <a
+              href={urlWhatsApp("Hola Mati, quiero contarte el caso de mi propiedad.")} target="_blank" rel="noopener noreferrer"
+              onClick={() => track("whatsapp_click", { location: "quien_compra" })}
+              className="boton boton-wa mt-8 max-w-xs"
+            >
+              Escribime por WhatsApp
+            </a>
           </div>
-          <dl className="border-t border-border">
-            {credenciales.map((e) => (
-              <div key={e.titulo} className="grid sm:grid-cols-[13rem_1fr] gap-x-6 gap-y-1 border-b border-border py-5">
-                <dt className="text-xl font-extrabold text-foreground leading-tight">{e.titulo}</dt>
-                <dd className="text-muted-foreground leading-relaxed">{e.texto}</dd>
-              </div>
+          <ol className="relative border-l border-[#3A3A3A] ml-2">
+            {hitos.map((h, i) => (
+              <li key={h.titulo} className="relative pl-8 pb-9 last:pb-0">
+                <span aria-hidden="true" className={`absolute -left-[7px] top-1.5 h-3.5 w-3.5 ${i === hitos.length - 1 ? "bg-primary" : "bg-[#1C1C1C] border-2 border-primary"}`} />
+                <p className="text-xl md:text-2xl font-extrabold text-foreground leading-tight">{h.titulo}</p>
+                <p className="mt-2 text-muted-foreground leading-relaxed max-w-lg">{h.texto}</p>
+              </li>
             ))}
-          </dl>
+          </ol>
         </div>
       </div>
     </section>
