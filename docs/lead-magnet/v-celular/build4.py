@@ -20,7 +20,7 @@ guias={
 }
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':378,'height':800})
+        b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':416,'height':800})
         for k,(titulo,ct,wa,camp,nombre) in guias.items():
             body=open(B+f'src/{k}.html').read()
             c=cierre.replace('{{CIERRE_TITULO}}',ct).replace('{{WA}}',urllib.parse.quote(wa)).replace('{{CAMPANA}}',camp)
@@ -34,7 +34,7 @@ async def main():
                 # mostrar solo la página i y medir su alto exacto
                 h=await pg.evaluate(f"""(()=>{{const ps=[...document.querySelectorAll('.pag')];ps.forEach((p,j)=>p.style.display=j=={i}?'flex':'none');return Math.ceil(ps[{i}].getBoundingClientRect().height);}})()""")
                 altos.append(round(h*25.4/96))
-                pdf=await pg.pdf(width='100mm', height=f'{h+1}px', print_background=True)
+                pdf=await pg.pdf(width='110mm', height=f'{h+1}px', print_background=True)
                 for pagina in PdfReader(io.BytesIO(pdf)).pages[:1]: w.add_page(pagina)
                 await pg.screenshot(path=B+f'out/{nombre}-{i+1}.png', full_page=True)
             await pg.evaluate("document.querySelectorAll('.pag').forEach(p=>p.style.display='flex')")
