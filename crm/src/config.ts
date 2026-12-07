@@ -136,7 +136,7 @@ export const PROXIMO_HITO: Record<string, Record<string, string>> = {
     oferta_enviada: "Seguimiento a las 24 h: ¿qué le pareció el número?",
     negociacion: "Definir contraoferta dentro de la oferta máxima",
     papeles: "Completar el perfil y la lista de documentos para la escribanía",
-    reserva: "Fecha de escritura, fondos y cuenta regresiva con el vendedor",
+    reserva: "Fecha de escritura, entrega a la escribanía y cuenta regresiva con el vendedor",
   },
   compradores: {
     nuevo: "WhatsApp con fotos y video del inmueble, en menos de 5 minutos",
