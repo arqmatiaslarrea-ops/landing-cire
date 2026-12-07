@@ -4,7 +4,7 @@ import AgendaLlamada from "@/components/AgendaLlamada";
 import { track, getAttribution } from "@/lib/tracking";
 import {
   AFECTACIONES, AMBIENTES, BARRIOS, DATOS_VACIOS, FUERA_DE_CABA, PLAZOS, PRECIOS, RELACIONES, SITUACIONES, TIPOS,
-  calificar, leerAngulo, urlWhatsApp, type Datos,
+  calificar, leerAngulo, urlWhatsApp, mensajeFicha, URGENCIAS, type Datos,
 } from "@/data/formulario";
 
 // Formulario v2 (06/12/2026): con fricción a propósito. Filtra y califica antes de que hable una persona.
@@ -124,6 +124,7 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
       !linkOk && "el link de la publicación",
     ].filter(Boolean) as string[],
     [
+      !d.urgency && "para cuándo necesitás vender",
       !d.closeIn45 && "si avanzarías en 30 a 45 días",
       d.closeIn45 === "con_restriccion" && !d.timeRestriction.trim() && "cuál es la restricción",
       !d.priceExpectation && "qué esperás del precio",
@@ -152,13 +153,13 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
   // ---------- envío ----------
   const etiquetaPrecio = PRECIOS.find((p) => p.valor === d.priceExpectation)?.etiqueta || d.priceExpectation;
   const etiquetaSituacion = SITUACIONES.find((s) => s.valor === d.problemType)?.texto || d.problemType;
-  const urgenciaCompat = d.closeIn45 === "si" ? "Urgente (menos de 2 meses)" : d.closeIn45 === "con_restriccion" ? "Pronto (2-6 meses)" : "Flexible";
+  const urgenciaCompat = URGENCIAS.find((u) => u.valor === d.urgency)?.texto || "";
 
   const payload = () => ({
     formVersion: "v2",
     name: d.name.trim(), email: d.email.trim(), phone: d.phone.trim(),
     propertyAddress: d.propertyAddress.trim(), neighborhood: d.neighborhood,
-    propertyType: d.propertyType, roomsCount: d.roomsCount, propertySize: d.propertySize.trim(),
+    propertyType: d.propertyType, roomsCount: d.roomsCount, propertySize: d.propertySize.trim(), hasExpenses: d.hasExpenses.trim(),
     problemType: etiquetaSituacion, urgency: urgenciaCompat,
     priceExpectation: etiquetaPrecio, expectedPrice: d.expectedPrice.trim(),
     additionalInfo: d.additionalInfo.trim(),
@@ -225,9 +226,7 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
   const abrirWhatsApp = () => {
     accion();
     track("whatsapp_click", { location: "post_form", lead_id: leadId });
-    const lugar = [d.propertyAddress.trim(), d.neighborhood].filter(Boolean).join(", ");
-    const texto = `Hola CIRE, soy ${d.name.trim()}. Completé la ficha${ref ? ` ${ref}` : ""} por la propiedad de ${lugar}.${angulo.current ? ` (${angulo.current})` : ""}`;
-    window.open(urlWhatsApp(texto), "_blank", "noopener,noreferrer");
+    window.open(urlWhatsApp(mensajeFicha(d, ref, angulo.current)), "_blank", "noopener,noreferrer");
   };
 
   // ---------- pantallas finales ----------
@@ -360,6 +359,10 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
                       value={d.propertySize} onChange={(e) => set("propertySize", e.target.value.replace(/[^\d.,]/g, ""))} />
                   </Campo>
                 </div>
+                <Campo id="expensas" label="¿Paga expensas? ¿Cuánto?" opcional>
+                  <input id="expensas" className="campo" placeholder="Ej.: Sí, $50.000 por mes"
+                    value={d.hasExpenses} onChange={(e) => set("hasExpenses", e.target.value)} />
+                </Campo>
               </>
             )}
           </>
@@ -449,6 +452,12 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
 
         {paso === 3 && (
           <>
+            <div role="radiogroup" aria-labelledby="p-urgencia">
+              <Pregunta id="p-urgencia" titulo="¿Para cuándo necesitás vender?" />
+              <div className="grid gap-2">
+                {URGENCIAS.map((u) => <Opcion key={u.valor} activo={d.urgency === u.valor} onClick={() => set("urgency", u.valor)}>{u.texto}</Opcion>)}
+              </div>
+            </div>
             <div role="radiogroup" aria-labelledby="p-plazo">
               <Pregunta id="p-plazo" titulo="Si llegamos a un valor de común acuerdo, ¿podrías avanzar en los próximos 30 a 45 días?" />
               <div className="grid gap-2">

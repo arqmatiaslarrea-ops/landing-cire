@@ -2,12 +2,15 @@ import LeadForm from "./LeadForm";
 import { INSTAGRAM, mensajeDirecto, urlWhatsApp } from "@/data/formulario";
 import { track } from "@/lib/tracking";
 
-// Hero: H1 corto y grande, la oferta en el H2, quiénes somos en el H3 y los tres diferenciales.
-const DIFERENCIALES = [
-  { titulo: "Ofertas en 48 h", sub: "Después de visitar la propiedad" },
-  { titulo: "Visitas sin cargo", sub: "Y sin compromiso" },
-  { titulo: "Sin comisiones inmobiliarias", sub: "Compramos en forma directa" },
+// Hero: H1 corto, la oferta en el H2, quiénes somos en el H3 y la oferta presentada como un ticket.
+const OFERTA = [
+  { item: "Oferta de compra", valor: "48 h" },
+  { item: "Visita a tu propiedad", valor: "Sin cargo" },
+  { item: "Comisión inmobiliaria", valor: "0 %" },
 ];
+const IconoInstagram = () => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
+);
 const HeroSection = ({ situacion = "" }: { situacion?: string }) => {
   return (
     <section className="hero relative overflow-hidden bg-background">
@@ -16,7 +19,14 @@ const HeroSection = ({ situacion = "" }: { situacion?: string }) => {
           <a href="/" aria-label="CIRE, inicio">
             <img src="/cire-logo.png" alt="CIRE" width={64} height={64} className="h-14 w-14 md:h-16 md:w-16" />
           </a>
-          <nav className="flex items-center gap-6 text-sm font-semibold">
+          <nav className="flex items-center gap-4 sm:gap-6 text-sm font-semibold">
+            <a
+              href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label="Instagram de CIRE: @cire_ar (se abre en otra pestaña)" title="@cire_ar"
+              onClick={() => track("instagram_click", { location: "header" })}
+              className="grid h-10 w-10 place-items-center border border-[#3A3A3A] text-foreground/60 hover:border-primary hover:text-primary transition-colors"
+            >
+              <IconoInstagram />
+            </a>
             <a
               href={urlWhatsApp(mensajeDirecto())}
               target="_blank" rel="noopener noreferrer"
@@ -31,34 +41,32 @@ const HeroSection = ({ situacion = "" }: { situacion?: string }) => {
           </nav>
         </header>
 
-        <div className="grid lg:grid-cols-[1fr_30rem] lg:grid-rows-[auto_1fr] gap-x-14 gap-y-10 items-start pt-4 pb-20 md:pt-8 md:pb-24">
+        <div className="grid lg:grid-cols-[1fr_30rem] lg:grid-rows-[auto_1fr] gap-x-14 gap-y-9 items-start pt-2 pb-16 md:pt-6 md:pb-20">
           <div className="lg:col-start-1 lg:row-start-1">
-            <h1 className="titular-hero text-foreground">Vendé tu propiedad</h1>
-            <h2 className="mt-6 !normal-case !tracking-tight text-[1.6rem] sm:text-3xl lg:text-[2.35rem] font-extrabold leading-[1.1] text-primary text-balance max-w-[36rem]">
-              Hacemos ofertas de compra en 48 h, sin comisiones inmobiliarias.
+            <h1 className="titular-hero titular-hero--compacto text-foreground">Vendé tu propiedad</h1>
+            <h2 className="mt-5 !normal-case !tracking-tight text-[1.35rem] sm:text-2xl lg:text-[1.75rem] font-extrabold leading-[1.15] text-primary text-balance max-w-[34rem]">
+              Hacemos ofertas de compra en 48&nbsp;h, sin comisiones inmobiliarias.
             </h2>
           </div>
 
           <div className="lg:col-start-1 lg:row-start-2 order-last lg:order-none">
-            <h3 className="text-lg md:text-xl font-normal text-foreground/85 leading-relaxed max-w-[36rem]">
+            <h3 className="text-base md:text-lg font-normal text-foreground/85 leading-relaxed max-w-[36rem]">
               <strong className="font-bold text-foreground">CIRE (Círculo de Inversión en Real Estate)</strong> es una empresa de flipping en CABA. Compramos propiedades y les damos nueva vida. Contamos con un equipo inversor que nos acompaña para comprar propiedades con problemas y con historia. Queremos conocer la tuya.
             </h3>
-            <ul className="mt-10 grid sm:grid-cols-3 gap-px bg-border max-w-[40rem]">
-              {DIFERENCIALES.map((d) => (
-                <li key={d.titulo} className="bg-background p-5 sm:first:pl-0">
-                  <p className="text-xl font-extrabold leading-tight text-foreground">{d.titulo}</p>
-                  <p className="mt-1.5 text-sm text-muted-foreground">{d.sub}</p>
-                </li>
-              ))}
-            </ul>
-            <a
-              href={INSTAGRAM} target="_blank" rel="noopener noreferrer"
-              onClick={() => track("instagram_click", { location: "hero" })}
-              className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-foreground/80 hover:text-primary"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" /></svg>
-              Mirá nuestras obras en @cire_ar
-            </a>
+            <div className="ticket mt-9 max-w-[30rem]" aria-label="Nuestra oferta">
+              <div className="brillo" aria-hidden="true" />
+              <p className="px-6 pt-5 pb-4 text-sm font-semibold text-foreground/70">Nuestra oferta, sin letra chica</p>
+              <div className="ticket-corte" aria-hidden="true" />
+              <dl className="px-6 pt-3 pb-5">
+                {OFERTA.map((o) => (
+                  <div key={o.item} className="ticket-fila">
+                    <dt className="text-base text-foreground/90">{o.item}</dt>
+                    <span className="ticket-puntos" aria-hidden="true" />
+                    <dd className="text-2xl md:text-[1.7rem] font-extrabold text-primary leading-none whitespace-nowrap">{o.valor}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           </div>
 
           <div id="formulario" className="scroll-mt-4 w-full max-w-[34rem] mx-auto lg:mx-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
@@ -74,6 +82,7 @@ const HeroSection = ({ situacion = "" }: { situacion?: string }) => {
           </div>
         </div>
       </div>
+      <div className="brillo brillo--largo" aria-hidden="true" />
     </section>
   );
 };

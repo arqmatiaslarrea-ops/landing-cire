@@ -202,6 +202,28 @@
   }
   .palabra-solucion { font-family: 'Inter', sans-serif; font-weight: 800; text-transform: uppercase; font-size: clamp(2.3rem, 4.2vw, 3.5rem); line-height: .92; letter-spacing: -0.03em; }
   .faq-perfil summary::-webkit-details-marker { display: none; }
+  /* Hero más contenido: no se viene encima del formulario */
+  .titular-hero--compacto { font-size: clamp(2.7rem, 5.6vw, 5.4rem); line-height: .9; }
+
+  /* La oferta como ticket: muescas laterales, corte punteado y filas con puntos guía */
+  .ticket { position: relative; background: #242424; box-shadow: inset 0 0 0 1px #383838; }
+  .ticket::before, .ticket::after { content: ""; position: absolute; top: 3.35rem; width: 18px; height: 18px; border-radius: 999px; background: hsl(var(--background)); box-shadow: inset 0 0 0 1px #383838; }
+  .ticket::before { left: -9px; clip-path: inset(0 0 0 50%); }
+  .ticket::after { right: -9px; clip-path: inset(0 50% 0 0); }
+  .ticket-corte { margin: 0 1.5rem; border-top: 1px dashed #4A4A4A; }
+  .ticket-fila { display: flex; align-items: baseline; gap: .75rem; padding: .7rem 0; }
+  .ticket-fila + .ticket-fila { border-top: 1px solid #2F2F2F; }
+  .ticket-puntos { flex: 1; min-width: 1.5rem; border-bottom: 2px dotted #4F4F4F; transform: translateY(-.3rem); }
+
+  /* Brillo: una línea fina con un destello naranja que la recorre. Es la firma gráfica de la página. */
+  .brillo { position: relative; height: 1px; background: #343434; overflow: hidden; }
+  .brillo::after { content: ""; position: absolute; top: -1px; left: -40%; width: 40%; height: 3px;
+    background: linear-gradient(90deg, transparent, #FF551A 35%, #FFD2BD 50%, #FF551A 65%, transparent);
+    filter: drop-shadow(0 0 6px #FF551A); animation: brillo 6.5s cubic-bezier(.6,0,.3,1) infinite; }
+  .brillo--largo::after { width: 22%; left: -22%; animation-duration: 9s; }
+  @keyframes brillo { 0% { transform: translateX(0); } 55%, 100% { transform: translateX(560%); } }
+  @media (prefers-reduced-motion: reduce) { .brillo::after { animation: none; left: 30%; } }
+
   .ficha { background: #262626; box-shadow: 0 0 0 1px #3A3A3A; }
 
   /* Croquis: los muros se dibujan una vez y las marcas aparecen después */
@@ -214,18 +236,23 @@
   @media (prefers-reduced-motion: reduce) { .croquis-trazo, .croquis-marca { animation: none; } }
 
   /* Casa con problemas y la llave de CIRE */
-  .casa-llave .llave { transition: transform 1s cubic-bezier(.5,0,.2,1); }
-  .casa-llave.abierta .llave { transform: translateX(-218px); }
-  .casa-llave .candado { transition: transform .6s ease-in .8s, opacity .6s ease-in .8s; }
-  .casa-llave .candado-arco { transition: transform .3s ease-out .75s; }
-  .casa-llave.abierta .candado-arco { transform: translateY(-9px); }
-  .casa-llave.abierta .candado { transform: translateY(46px) rotate(18deg); opacity: 0; }
-  .casa-llave .tachado { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .4s ease-out; transition-delay: inherit; }
-  .casa-llave .problema { transition: opacity .4s; }
-  .casa-llave.abierta .tachado { stroke-dashoffset: 0; }
-  .casa-llave.abierta .problema-texto { opacity: .7; transition: opacity .4s 1.2s; }
-  .casa-llave.abierta .problema-marca { opacity: .25; transition: opacity .5s 1.4s; }
-  @media (prefers-reduced-motion: reduce) { .casa-llave * { transition: none !important; } }
+  /* Escena de cierre (CasaLlave): loops que acompañan al scroll */
+  .cl-gotas path { transform-box: view-box; animation: cl-gota 1.6s cubic-bezier(.55,0,1,.45) infinite; }
+  .cl-gotas path:nth-child(2) { animation-delay: .53s; }
+  .cl-gotas path:nth-child(3) { animation-delay: 1.06s; }
+  @keyframes cl-gota { 0% { transform: translateY(0) scale(.6); opacity: 0; } 10% { opacity: 1; transform: translateY(0) scale(1); } 92% { opacity: 1; } 100% { transform: translateY(190px); opacity: 0; } }
+  .cl-tiembla { animation: cl-tiembla 2.4s ease-in-out infinite; }
+  @keyframes cl-tiembla { 0%, 70%, 100% { transform: rotate(0); } 74% { transform: rotate(-4deg); } 78% { transform: rotate(3.5deg); } 82% { transform: rotate(-2.5deg); } 86% { transform: rotate(1.5deg); } }
+  .cl-humo circle { opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .cl-humo--vivo circle { animation: cl-humo 3.6s ease-out infinite; }
+  .cl-humo--vivo circle:nth-child(2) { animation-delay: 1.2s; }
+  .cl-humo--vivo circle:nth-child(3) { animation-delay: 2.4s; }
+  @keyframes cl-humo { 0% { opacity: 0; transform: translate(0, 18px) scale(.4); } 25% { opacity: .85; } 100% { opacity: 0; transform: translate(14px, -46px) scale(1.5); } }
+  .cl-tachable { position: relative; display: inline; background: linear-gradient(#1C1C1C, #1C1C1C) no-repeat 0 55% / 0% .09em; transition: background-size .6s cubic-bezier(.6,0,.3,1), opacity .6s; }
+  .cl-tachado { background-size: 100% .09em; opacity: .45; }
+  .cl-respuesta { color: #FFF4EA; opacity: 0; transform: translateY(.35em); transition: opacity .6s .25s, transform .6s .25s cubic-bezier(.2,.8,.2,1); }
+  .cl-respuesta--visible { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .cl-gotas path, .cl-tiembla, .cl-humo--vivo circle { animation: none; } .cl-respuesta, .cl-tachable { transition: none; } }
 
   /* Antes y después: el divisor se arrastra */
   .comparador { position: relative; overflow: hidden; user-select: none; touch-action: pan-y; }

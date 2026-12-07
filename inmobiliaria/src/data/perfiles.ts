@@ -1,4 +1,5 @@
-// Los cinco perfiles de vendedor de CIRE (los mismos ángulos de la pauta: HERENCIA, CASA, ARREGLO, EMBARGO, 48HS).
+// Los cinco perfiles de vendedor de CIRE (ángulos de la pauta: HERENCIA, ARREGLO, EMBARGO, 48HS) más uno informativo
+// sobre documentación (PAPELES), que reemplaza a "Es la casa de mis viejos" (Mati, 06/12: los dolores se repetían).
 // Cada perfil: con qué se identifica la persona, su dolor en sus palabras, la respuesta en una palabra
 // y las preguntas que más se repiten. Las dos primeras de cada perfil se muestran al lado de su título;
 // todas van a la sección de preguntas frecuentes y al JSON-LD.
@@ -13,6 +14,7 @@ export type Perfil = {
   dolor: string;       // lo que le pasa, en sus palabras
   palabra: string;     // la respuesta de CIRE en una palabra
   solucion: string;    // qué hacemos, en una frase
+  documentos?: string[]; // solo el perfil de documentación: checklist en lugar de las preguntas
   faqs: Faq[];
 };
 
@@ -43,27 +45,35 @@ export const PERFILES: Perfil[] = [
     ],
   },
   {
-    id: "familia",
-    angulo: "CASA",
-    arquetipo: "Es la casa de mis viejos",
-    dolor: "Ya no la pueden mantener, necesita obra o tiene deudas, y sos vos el que se está ocupando sin saber por dónde empezar.",
-    palabra: "Acompañamos",
-    solucion: "Podés hacer la consulta vos. Te decimos si podemos comprar y cómo sumar a tus padres cuando haga falta, sin apurar a nadie.",
+    id: "documentacion",
+    angulo: "PAPELES",
+    arquetipo: "¿Qué documentación necesito?",
+    dolor: "No sabés qué papeles pedir, dónde están ni si te falta algo. Y no querés perder tiempo con una venta que después se traba en la escribanía.",
+    palabra: "Ordenamos",
+    solucion: "Revisamos tus papeles en la primera conversación y te decimos qué falta y dónde pedirlo.",
+    documentos: [
+      "Escritura o título de propiedad",
+      "DNI de todos los titulares (y de los cónyuges, si corresponde)",
+      "Si es una herencia: declaratoria de herederos",
+      "Boletas de ABL, AySA y, si tiene, expensas",
+      "Si es departamento o PH: reglamento de copropiedad",
+      "Si tiene embargo o hipoteca: los datos del expediente o del banco",
+    ],
     faqs: [
+      {
+        question: "¿Qué documentos necesito para vender mi propiedad?",
+        answer:
+          "Lo básico es la escritura (o título de propiedad), el DNI de todos los titulares y las últimas boletas de ABL, AySA y expensas. Si es una herencia, la declaratoria de herederos; si es departamento o PH, el reglamento de copropiedad; si tiene embargo o hipoteca, los datos del expediente o del banco. Cada caso puede pedir algo más: lo revisamos en la primera conversación.",
+      },
+      {
+        question: "¿Qué pasa si no encuentro la escritura?",
+        answer:
+          "No frena la primera conversación. Con la dirección y los datos de los titulares se puede pedir información en el Registro de la Propiedad o una copia en la escribanía que la hizo. Te decimos qué pedir y dónde.",
+      },
       {
         question: "¿Puedo empezar yo la venta de la casa de mis padres?",
         answer:
-          "Sí, podés hacer la consulta vos. Para vender tienen que firmar los titulares, así que en la llamada vemos cómo sumarlos a la conversación y qué documentación hace falta. Es un caso que vemos seguido: hijos que se ocupan de la propiedad de sus padres porque necesita obra, tiene deudas o ya no la pueden mantener.",
-      },
-      {
-        question: "¿Mis padres tienen que estar en la llamada?",
-        answer:
-          "En la primera conversación no hace falta. Si el caso avanza, sí: los titulares tienen que estar de acuerdo y firmar. Te recomendamos que en la llamada estén todos los que deciden, así no hay que repetir la información.",
-      },
-      {
-        question: "¿Se puede acordar una fecha de entrega más adelante?",
-        answer:
-          "La fecha de entrega se acuerda en la oferta, junto con el precio y los plazos de pago. Si tus padres necesitan tiempo para mudarse, lo planteamos desde la primera llamada para que quede por escrito.",
+          "Sí, podés hacer la consulta vos. Para vender tienen que firmar los titulares, así que en la llamada vemos cómo sumarlos y qué documentación hace falta. En la primera conversación no hace falta que estén; si el caso avanza, sí.",
       },
     ],
   },
@@ -72,8 +82,8 @@ export const PERFILES: Perfil[] = [
     angulo: "ARREGLO",
     arquetipo: "Necesita mucha obra",
     dolor: "Humedad, instalaciones viejas, deterioro. Te piden que la arregles antes de vender o que bajes el precio, y no tenés ni el tiempo ni la plata.",
-    palabra: "Así",
-    solucion: "La compramos así, como está. Somos arquitectos: presupuestamos la obra completa y no descontamos defecto por defecto.",
+    palabra: "Remodelamos",
+    solucion: "La compramos como está y la obra la hacemos nosotros. Somos arquitectos: presupuestamos la obra completa y no descontamos defecto por defecto.",
     faqs: [
       {
         question: "¿Tengo que hacer reparaciones antes de vender?",
@@ -123,12 +133,12 @@ export const PERFILES: Perfil[] = [
     arquetipo: "Necesito vender rápido",
     dolor: "Una mudanza, un divorcio, una deuda o una oportunidad que no espera. Una venta tradicional puede llevar meses sin fecha cierta.",
     palabra: "Rapidez",
-    solucion: "Te decimos rápido si podemos comprar. Si cumple nuestro criterio, la oferta llega 48 horas después de la visita.",
+    solucion: "Te decimos rápido si podemos comprar. La oferta llega 48 horas después de la visita y, con los papeles en orden, podemos escriturar en menos de 30 días.",
     faqs: [
       {
         question: "¿Cuánto tarda vender una propiedad a CIRE?",
         answer:
-          "Arrancamos por WhatsApp o con una llamada. Si el caso aplica, coordinamos la visita y, si la propiedad cumple nuestro criterio, la oferta llega por escrito y en dólares 48 horas después. Desde que la aceptás, el cierre es en 90 días o menos con la documentación en regla.",
+          "Arrancamos por WhatsApp o con una llamada. Si el caso aplica, coordinamos la visita y, si la propiedad cumple nuestro criterio, la oferta llega por escrito y en dólares 48 horas después. Podemos escriturar en menos de 30 días, pero solo si la documentación está ordenada y el caso lo amerita. El plazo estándar es de 90 días desde que aceptás la oferta: es el tiempo que necesitamos para fondear la compra.",
       },
       {
         question: "¿CIRE paga menos que el precio de mercado?",

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { track } from "@/lib/tracking";
+import { urlWhatsApp } from "@/data/formulario";
 
 // Agenda propia: próximos 3 días hábiles, 3 horarios por día, cruzados con el calendario de Mati.
 // Al confirmar, la llamada queda en el CRM; las invitaciones de calendario y los mails salen en segundo plano
@@ -36,6 +37,7 @@ export default function AgendaLlamada({ leadId, origenLead, nombre, telefono, em
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState("");
   const [listo, setListo] = useState<string | null>(null);
+  const [previa, setPrevia] = useState(false); // ya tenía una llamada: se muestra esa en lugar de trabar la pantalla
 
   const cargar = () => {
     setError("");
@@ -54,6 +56,12 @@ export default function AgendaLlamada({ leadId, origenLead, nombre, telefono, em
     try {
       const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lead_id: leadId, origen_lead: origenLead, inicio: horaSel, nota }) });
       const d = await r.json();
+      if (r.status === 409 && d.ya_agendada && d.etiqueta) {
+        setPrevia(true);
+        setListo(d.etiqueta);
+        onAgendado?.(d.etiqueta);
+        return;
+      }
       if (!r.ok) {
         setError(d.error || "No pudimos agendar. Probá con otro horario.");
         if (d.dias) { setDias(d.dias); setHoraSel(null); }
@@ -73,12 +81,22 @@ export default function AgendaLlamada({ leadId, origenLead, nombre, telefono, em
     const [diaTxt, horaTxt] = capital(listo).split(/,\s*(?=\d{2}:\d{2})/);
     return (
       <div aria-live="polite">
-        <p className="text-sm font-bold text-primary">Llamada agendada</p>
+        <p className="text-sm font-bold text-primary">{previa ? "Ya tenías esta llamada agendada" : "Llamada agendada"}</p>
         <p className="mt-2 text-3xl md:text-[2.1rem] font-extrabold leading-tight text-foreground">{diaTxt}</p>
         {horaTxt && <p className="text-3xl md:text-[2.1rem] font-extrabold leading-tight text-primary">{horaTxt}</p>}
         <p className="mt-3 text-foreground/85">
-          Te llama el Arq. Matías Larrea al {telefono}.{email ? " La invitación ya va camino a tu mail." : ""}
+          Te llama el Arq. Matías Larrea al {telefono}.{!previa && email ? " La invitación ya va camino a tu mail." : ""}
         </p>
+        {previa && (
+          <a
+            href={urlWhatsApp(`Hola CIRE, soy ${nombre}. Tengo una llamada agendada el ${listo.replace(/ h$/, "")} y necesito otro horario.`)}
+            target="_blank" rel="noopener noreferrer"
+            onClick={() => track("whatsapp_click", { location: "agenda_reprogramar" })}
+            className="mt-3 inline-block text-sm font-semibold text-foreground underline underline-offset-4 decoration-primary hover:text-primary"
+          >
+            ¿Necesitás otro horario? Pedilo por WhatsApp
+          </a>
+        )}
 
         {VIDEO && (
           <a

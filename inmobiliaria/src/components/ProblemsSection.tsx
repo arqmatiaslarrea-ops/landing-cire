@@ -9,7 +9,7 @@ const ProblemsSection = ({ onElegir }: { onElegir: (valor: string) => void }) =>
         <div className="max-w-3xl">
           <h2 className="text-4xl md:text-6xl text-[#1C1C1C] text-balance leading-[0.95]">¿Cuál es tu caso?</h2>
           <p className="mt-6 text-lg md:text-xl text-[#444] leading-relaxed">
-            Casi todas las personas que nos escriben están en una de estas cinco situaciones. Elegí la tuya.
+            Casi todas las personas que nos escriben están en una de estas situaciones. Elegí la tuya.
           </p>
         </div>
 
@@ -26,13 +26,27 @@ const ProblemsSection = ({ onElegir }: { onElegir: (valor: string) => void }) =>
                 <p className="mt-3 text-[#1C1C1C] font-medium leading-relaxed">{p.solucion}</p>
                 <button
                   type="button"
-                  onClick={() => onElegir(p.id)}
+                  onClick={() => onElegir(p.documentos ? "otro" : p.id)}
                   className="recorte-chico mt-5 bg-[#1C1C1C] px-5 py-3 font-bold text-[#EFEFEF] hover:bg-[#333]"
                 >
-                  Es mi caso
+                  {p.documentos ? "Quiero que los revisen" : "Es mi caso"}
                 </button>
               </div>
 
+              {p.documentos ? (
+                <div className="bg-white px-5 py-5">
+                  <p className="font-bold text-[#1C1C1C]">Lo que conviene tener a mano</p>
+                  <ul className="mt-3 space-y-2.5">
+                    {p.documentos.map((doc) => (
+                      <li key={doc} className="flex gap-3 text-[#333] leading-snug">
+                        <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-[#C73D08]" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M4 10.5l4 4 8-9" /></svg>
+                        {doc}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-4 text-sm text-[#666]">Si te falta algo, no frena la primera conversación.</p>
+                </div>
+              ) : (
               <div className="space-y-2">
                 {p.faqs.slice(0, 2).map((f) => (
                   <details key={f.question} className="faq-perfil group bg-white">
@@ -44,6 +58,7 @@ const ProblemsSection = ({ onElegir }: { onElegir: (valor: string) => void }) =>
                   </details>
                 ))}
               </div>
+              )}
             </article>
           ))}
         </div>

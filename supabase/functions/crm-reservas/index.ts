@@ -192,7 +192,9 @@ Deno.serve(async (req) => {
 
     // Una sola llamada futura por persona
     const { data: previa } = await sb.from("crm_reuniones").select("inicio").eq("contact_id", cid).in("estado", ["agendada", "confirmada"]).gt("inicio", new Date().toISOString()).limit(1).maybeSingle();
-    if (previa) return json({ error: `Ya tenés una llamada agendada el ${HORA(new Date(previa.inicio))}. Si querés cambiarla, respondé el mail de confirmación.` }, 409);
+    // No se mueve desde la web (cualquiera podría escribir el teléfono de otro): se le muestra la que ya tiene,
+    // con la opción de pedir otro horario por WhatsApp. Antes devolvía solo un error y la pantalla quedaba trabada.
+    if (previa) return json({ ya_agendada: true, inicio: previa.inicio, etiqueta: HORA(new Date(previa.inicio)), error: `Ya tenés una llamada agendada el ${HORA(new Date(previa.inicio))}.` }, 409);
 
     const embudo = unidad === "desarrolladora" ? "inversores" : "vendedores_motivados";
     const { data: rel } = await sb.from("crm_relations").select("id").eq("contact_id", cid).eq("embudo", embudo).maybeSingle();

@@ -27,7 +27,7 @@ const pasos = [
   {
     plazo: "≤ 90 días*",
     titulo: "Escrituramos",
-    texto: "Si avanzamos, firmamos la escritura en 90 días o menos. Nos ocupamos de la documentación.",
+    texto: "El plazo estándar es de 90 días, lo que lleva fondear la compra. Con los papeles en orden y si el caso lo amerita, en menos de 30.",
   },
 ];
 
