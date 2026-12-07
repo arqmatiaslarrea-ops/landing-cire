@@ -18,6 +18,11 @@ export const faqsGenerales: Faq[] = [
       "No. CIRE es comprador directo, no intermediario: no hay comisión inmobiliaria de nuestra parte. El precio que acordamos es el que se paga. Los gastos de escritura y los impuestos de la operación se reparten según lo que establece la ley y se detallan en la oferta.",
   },
   {
+    question: "¿Por qué venderle a CIRE y no publicar con una inmobiliaria?",
+    answer:
+      "Si tu propiedad está en buen estado, con los papeles en orden, y podés esperar, publicar probablemente te convenga. Pero una propiedad con problemas (una herencia, deudas, mucha obra) el mercado la rechaza: el que busca para vivir la descarta y los que terminan ofertando son inversores como nosotros. La diferencia es que, por inmobiliaria, a esa misma oferta le descontás la comisión del intermediario. Comprándonos directo recibís la oferta de un inversor sin comisión, por escrito en 48 horas después de la visita y con fecha de escritura.",
+  },
+  {
     question: "¿La visita tiene costo?",
     answer:
       "No. La visita es sin cargo y sin compromiso. La coordinamos solo para los casos que aplican, después de una primera conversación por WhatsApp o por teléfono.",

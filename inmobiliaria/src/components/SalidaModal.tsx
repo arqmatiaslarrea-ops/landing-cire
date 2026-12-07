@@ -11,7 +11,7 @@ import { track, getAttribution } from "@/lib/tracking";
 // A cambio de nombre y WhatsApp le damos la guía para vendedores; la descarga se habilita al instante.
 
 const YA_ENVIO = "cire_form_submitted";
-// Lead magnet: guía "Cómo vender una propiedad con problemas en CABA" (PDF de 8 páginas en public/guia).
+// Lead magnet: guía "Cómo vender una propiedad con problemas en CABA" (PDF de 3 páginas en formato celular, en public/guia).
 const GUIA = "/guia/CIRE-Guia-vender-propiedad-con-problemas.pdf";
 
 const SalidaModal = () => {
@@ -57,11 +57,13 @@ const SalidaModal = () => {
   return (
     <Dialog open={show} onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-[26rem] max-h-[calc(100svh-2rem)] overflow-y-auto rounded-none border-0 bg-[#262626] p-0 text-foreground">
-        {/* tapa de la guía dibujada con CSS: no depende de ninguna imagen */}
-        <div className="relative overflow-hidden bg-[#1C1C1C] px-6 pt-6 pb-5">
-          <svg aria-hidden="true" viewBox="0 0 501.829 1349.156" className="absolute -right-4 -top-6 h-44 opacity-[0.12]" fill="#EFEFEF"><path d={LLAVE_D} /></svg>
-          <p className="font-mono text-[0.68rem] uppercase tracking-[0.18em] text-primary">Guía gratis · PDF · 3 páginas</p>
-          <p className="mt-2 text-[1.35rem] font-extrabold uppercase leading-[0.95] tracking-tight">Cómo vender una propiedad <span className="text-primary">con problemas</span> en CABA</p>
+        {/* tapa de la guía dibujada con CSS: no depende de ninguna imagen. La llave va entera, en su columna, debajo de la X. */}
+        <div className="flex items-end gap-5 bg-[#1C1C1C] px-6 pt-12 pb-6">
+          <div className="min-w-0 flex-1">
+            <p className="font-mono text-[0.7rem] uppercase tracking-[0.18em] text-primary">Guía gratis · PDF · 3 páginas</p>
+            <p className="mt-2 text-[1.4rem] font-extrabold uppercase leading-[0.95] tracking-tight">Cómo vender una propiedad <span className="text-primary">con problemas</span> en CABA</p>
+          </div>
+          <svg aria-hidden="true" viewBox="0 0 501.829 1349.156" className="h-[5.6rem] w-auto shrink-0" fill="#FF551A"><path d={LLAVE_D} fillRule="evenodd" /></svg>
         </div>
         {ok ? (
           <div className="p-6">
