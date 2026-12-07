@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MOTIVOS_DESCARTE, supabase } from "../config";
 
 // Botón único para descartar (o reactivar) una oportunidad desde cualquier pantalla.
 // Cierra sus tareas, da de baja las secuencias y deja el motivo en el historial.
-export default function Descartar({ relationId, nombre, descartado, alCambiar, chico = true }: { relationId: string; nombre?: string; descartado?: boolean; alCambiar: () => void; chico?: boolean }) {
+export default function Descartar({ relationId, nombre, descartado, alCambiar, chico = true, abrir = 0 }: { relationId: string; nombre?: string; descartado?: boolean; alCambiar: () => void; chico?: boolean; abrir?: number }) {
   const [abierto, setAbierto] = useState(false);
+  useEffect(() => { if (abrir) setAbierto(true); }, [abrir]); // la ficha lo abre desde "Qué hago ahora"
   const [motivo, setMotivo] = useState(MOTIVOS_DESCARTE[0]);
   const [otro, setOtro] = useState("");
   const [error, setError] = useState("");
