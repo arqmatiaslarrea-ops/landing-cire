@@ -1,3 +1,4 @@
+import { permitirReserva } from "./reserva";
 import { useState } from "react";
 import { supabase, waLink } from "../../config";
 import { useYo } from "../../main";
@@ -23,7 +24,8 @@ export default function AccionesSugeridas({ rel, contacto, puede, abrir, alCambi
   if (!puede || rel.estado === "descartado") return null;
 
   const ejecutar = async (a: Accion, fecha?: Date) => {
-    if (a.abrir) return abrir(a.abrir);
+    if (a.abrir && !a.mover && !a.tarea && !a.registrar) return abrir(a.abrir);
+    if (a.mover === "reserva" && !(await permitirReserva(contacto.id, rel.unidad, yo.clave))) return;
     if (a.tarea?.pedirFecha && !fecha) { setPidiendo(a); setCuando(aLocal(manana11())); return; }
     setOcupado(true);
     const primero = contacto.nombre.split(" ")[0];
@@ -67,6 +69,7 @@ export default function AccionesSugeridas({ rel, contacto, puede, abrir, alCambi
     setOcupado(false); setPidiendo(null);
     setHecho(`${a.label}: ${pasos.join(", ")}.`);
     alCambiar();
+    if (a.abrir) abrir(a.abrir);
   };
 
   return (

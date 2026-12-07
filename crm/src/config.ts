@@ -35,6 +35,7 @@ export const EMBUDOS: Embudo[] = [
       { id: "visita", nombre: "Visita" },
       { id: "oferta_enviada", nombre: "Oferta enviada" },
       { id: "negociacion", nombre: "Negociación" },
+      { id: "papeles", nombre: "Aceptada · papeles" },
       { id: "reserva", nombre: "Reserva / contrato" },
       { id: "cerrado", nombre: "Cerrado", cierre: true },
       { id: "derivado_inmobiliaria", nombre: "Derivado a inmobiliaria", cierre: true },
@@ -134,7 +135,8 @@ export const PROXIMO_HITO: Record<string, Record<string, string>> = {
     visita: "Cargar ARV, obra y gastos; generar la oferta",
     oferta_enviada: "Seguimiento a las 24 h: ¿qué le pareció el número?",
     negociacion: "Definir contraoferta dentro de la oferta máxima",
-    reserva: "Escribano, documentación y difusión a inversores",
+    papeles: "Completar el perfil y la lista de documentos para la escribanía",
+    reserva: "Fecha de escritura, fondos y cuenta regresiva con el vendedor",
   },
   compradores: {
     nuevo: "WhatsApp con fotos y video del inmueble, en menos de 5 minutos",

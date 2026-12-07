@@ -49,7 +49,7 @@ const OfertasNegociacion = forwardRef<OfertasRef, Props>(({ contactId, rel, pued
     if (!monto) return;
     const { data, error } = await supabase.from("crm_ofertas").insert({
       fecha: nueva.fecha, direccion: nueva.direccion || null, barrio: barrio || null, monto_usd: monto, validez_dias_habiles: Number(nueva.validez) || 3,
-      contact_id: contactId, propiedad_id: nueva.propiedad_id || null, responsable: yo.clave, estado: "enviada", visitada: true, observaciones: nueva.observaciones || null,
+      contact_id: contactId, propiedad_id: nueva.propiedad_id || null, responsable: yo.clave, estado: "enviada", visitada: !nueva.para_filtrar, para_filtrar: !!nueva.para_filtrar, observaciones: nueva.observaciones || null,
     }).select("id").single();
     if (error) return alert("No se pudo guardar la oferta: " + error.message);
     await supabase.from("crm_oferta_movimientos").insert({ oferta_id: data.id, tipo: "oferta", de: "cire", monto_usd: monto, nota: nueva.observaciones || null, autor: yo.clave });
@@ -81,7 +81,7 @@ const OfertasNegociacion = forwardRef<OfertasRef, Props>(({ contactId, rel, pued
         <h2 style={{ margin: 0 }}>Ofertas y negociación</h2>
         {puede && <button className="chico primario" onClick={abrirNueva}>+ Cargar oferta</button>}
       </div>
-      {!ofertas.length && !nueva && <p className="sub">Todavía no hay ofertas. Se cargan después de la visita: oferta escrita, en USD, dentro de las 48 h.</p>}
+      {!ofertas.length && !nueva && <p className="sub">Todavía no hay ofertas. Oferta escrita, en USD, dentro de las 48 h de la visita; o una oferta para filtrar, sin visita.</p>}
 
       {nueva && (
         <div className="form-oferta">
@@ -97,6 +97,7 @@ const OfertasNegociacion = forwardRef<OfertasRef, Props>(({ contactId, rel, pued
               <label className="campo chico">Dirección<input value={nueva.direccion} onChange={(e) => setNueva({ ...nueva, direccion: e.target.value })} /></label>
             )}
           </div>
+          <label className="fila chico" title="Oferta sin visita, para sacar del medio un lead mal nutrido o cruzado"><input type="checkbox" checked={!!nueva.para_filtrar} onChange={(e) => setNueva({ ...nueva, para_filtrar: e.target.checked })} /> Oferta para filtrar (sin visita)</label>
           <label className="campo chico">Condiciones o comentario<textarea rows={2} value={nueva.observaciones} onChange={(e) => setNueva({ ...nueva, observaciones: e.target.value })} /></label>
           <div className="fila" style={{ justifyContent: "flex-end" }}>
             <button className="enlace" onClick={() => setNueva(null)}>Cancelar</button>
@@ -108,7 +109,7 @@ const OfertasNegociacion = forwardRef<OfertasRef, Props>(({ contactId, rel, pued
       {ofertas.map((o) => (
         <div key={o.id} className="oferta-bloque">
           <div className="fila" style={{ justifyContent: "space-between" }}>
-            <div><strong>{usd(o.monto_usd)}</strong> <span className={`chip ${o.estado}`}>{ESTADO[o.estado] || o.estado}</span>
+            <div><strong>{usd(o.monto_usd)}</strong> <span className={`chip ${o.estado}`}>{ESTADO[o.estado] || o.estado}</span>{o.para_filtrar && <span className="chip" title="Sin visita">Para filtrar</span>}
               <small className="sub"> {o.direccion || ""} · {new Date(o.fecha + "T12:00").toLocaleDateString("es-AR")}{o.vence ? ` · vence ${new Date(o.vence + "T12:00").toLocaleDateString("es-AR")}` : ""}</small></div>
             <div className="fila">
               {o.doc_url && <a className="chico" href={o.doc_url} target="_blank" rel="noreferrer">Documento</a>}

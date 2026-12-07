@@ -12,7 +12,7 @@ export type Accion = {
   tarea?: { titulo: string; tipo: string; enDias?: number; enHoras?: number; pedirFecha?: boolean };
   responsable?: string;           // reasigna la oportunidad
   secuencia?: string;             // inscribe en la secuencia de nutrición
-  abrir?: "registro" | "descubrimiento" | "oferta" | "propiedad" | "descartar";
+  abrir?: "registro" | "descubrimiento" | "oferta" | "propiedad" | "descartar" | "cierre";
 };
 
 const WA_VENDEDOR = "Hola {nombre}, soy {yo} de CIRE. Vi que nos dejaste los datos de tu propiedad. ¿Tenés 5 minutos para que te haga unas preguntas cortas y ver si podemos ayudarte?";
@@ -44,15 +44,21 @@ export const ACCIONES: Record<string, Record<string, Accion[]>> = {
       { id: "visitahecha", label: "Visita hecha", ayuda: "Registra la visita", registrar: { tipo: "visita", resultado: "Visita hecha" } },
     ],
     oferta_enviada: [
+      { id: "acepto0", label: "Aceptó", ayuda: "Pasa a Aceptada · papeles (no hace falta firma) y arma la lista de documentos", mover: "papeles", abrir: "cierre", tarea: { titulo: "Pedir la documentación para la escribanía (una sola entrega)", tipo: "seguimiento", enDias: 1 } },
       { id: "seg24", label: "Seguimiento en 24 h", ayuda: "Tarea: ¿qué le pareció el número?", principal: true, tarea: { titulo: "Seguimiento de la oferta: ¿qué le pareció el número?", tipo: "seguimiento", enDias: 1 } },
       { id: "contra", label: "Registrar respuesta", ayuda: "Contraoferta, aceptación o rechazo", abrir: "oferta" },
     ],
     negociacion: [
       { id: "contra2", label: "Cargar contraoferta", ayuda: "Suma el número al historial de la negociación", principal: true, abrir: "oferta" },
-      { id: "reserva", label: "Aceptó: pasar a reserva", ayuda: "Pasa a Reserva y deja la tarea de escribano y documentación", mover: "reserva", tarea: { titulo: "Escribano, documentación y difusión a inversores", tipo: "revisar", enDias: 1 } },
+      { id: "acepto", label: "Aceptó: revisar papeles", ayuda: "Pasa a Aceptada · papeles, arma la lista de documentos y deja la tarea de pedirlos", mover: "papeles", abrir: "cierre", tarea: { titulo: "Pedir la documentación para la escribanía (una sola entrega)", tipo: "seguimiento", enDias: 1 } },
+    ],
+    papeles: [
+      { id: "cierre", label: "Ver documentos y faltantes", ayuda: "Abre el panel de cierre: perfil, documentos, bloqueantes y cuenta regresiva", principal: true, abrir: "cierre" },
+      { id: "areserva", label: "Pasar a reserva", ayuda: "Se habilita con la documentación presentada; si se firmó fuera del sistema, pide el motivo", mover: "reserva", tarea: { titulo: "Fijar fecha de escritura con el escribano", tipo: "revisar", enDias: 1 } },
     ],
     reserva: [
-      { id: "cerrar", label: "Escriturado: cerrar", ayuda: "Pasa a Cerrado", principal: true, mover: "cerrado" },
+      { id: "cierre2", label: "Cuenta regresiva", ayuda: "Fecha de escritura y mensajes para preparar al vendedor", principal: true, abrir: "cierre" },
+      { id: "cerrar", label: "Escriturado y posesión: cerrar", ayuda: "Se firmó en la escribanía y se entregaron las llaves: pasa a Cerrado", mover: "cerrado" },
     ],
   },
   compradores: {
@@ -81,7 +87,7 @@ export const ACCIONES: Record<string, Record<string, Accion[]>> = {
 // Etapa LOACC (Lead, Oferta, Aceptación/visita, Contrato, Cierre) que corresponde a cada etapa del embudo de vendedores.
 export const LOACC_DE_ETAPA: Record<string, string> = {
   nuevo: "L", contactado: "L", descubrimiento: "L", calificado: "L",
-  visita: "A", oferta_enviada: "O", negociacion: "O", reserva: "C1", cerrado: "C2",
+  visita: "L", oferta_enviada: "O", negociacion: "O", papeles: "A", reserva: "C1", cerrado: "C2",
 };
 const ORDEN = ["L", "O", "A", "C1", "C2"];
 export const loaccDe = (embudo: string, etapa: string, registrado?: string | null) => {
@@ -91,4 +97,4 @@ export const loaccDe = (embudo: string, etapa: string, registrado?: string | nul
   if (!registrado) return deEtapa;
   return ORDEN.indexOf(registrado) > ORDEN.indexOf(deEtapa) ? registrado : deEtapa;
 };
-export const NOMBRE_LOACC: Record<string, string> = { L: "Lead", O: "Oferta", A: "Visita", C1: "Contrato", C2: "Cierre" };
+export const NOMBRE_LOACC: Record<string, string> = { L: "Lead", O: "Oferta", A: "Aceptación", C1: "Contrato", C2: "Cierre" };
