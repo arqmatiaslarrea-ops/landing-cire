@@ -260,7 +260,7 @@ export default function Ficha() {
           </div>
         </div>
 
-        <aside className="col-lateral">
+        <div className="col-lateral">
           <div className="tarjeta">
             <h2 style={{ marginTop: 0 }}>Contacto</h2>
             <dl className="datos compacta">
@@ -348,7 +348,7 @@ export default function Ficha() {
               </div>
             )}
           </div>
-        </aside>
+        </div>
       </div>
 
       {modal === "registro" && rel && <Registro ctx={{ contactId: id!, nombre: c.nombre, telefono: c.telefono, relaciones: [rel, ...rels.filter((r) => r.id !== rel.id)].map((r) => ({ id: r.id, unidad: r.unidad, embudo: r.embudo })) }} alCerrar={(x) => { setModal(""); if (x) cargar(); }} />}
