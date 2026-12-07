@@ -866,3 +866,46 @@ nav a { padding: 6px 11px; }
 .carta-loacc span { font-family: var(--f-mono, "Space Mono", monospace); font-size: 10.5px; padding: 1px 4px; background: #e7e2dc; color: var(--gris-2); }
 .carta-loacc span.hecho { background: #ffd9c9; color: var(--texto); }
 .carta-loacc span.actual { background: var(--naranja); color: #fff; font-weight: 700; }
+
+/* Tarjeta del kanban legible (07/12): acciones en dos filas, botones sin cortar el texto */
+.carta-acc { display: grid; grid-template-columns: 1fr 1fr auto; gap: 5px; }
+.carta-acc > * { min-width: 0; }
+.carta-acc a, .carta-acc a button { display: block; width: 100%; }
+.carta-acc button, .carta-acc select { white-space: nowrap; font-size: 12.5px; padding: 5px 8px; }
+.carta-acc select { grid-column: 1 / -1; order: 9; width: 100%; }
+.carta-acc .descartar { padding: 5px 9px; }
+@media (hover: hover) and (pointer: fine) { .carta-acc { display: none; } .carta:hover .carta-acc, .carta:focus-within .carta-acc { display: grid; } }
+.carta-loacc { margin-top: 5px; }
+
+/* Panel de cierre (07/12) */
+.cierre { border-top: 3px solid var(--naranja); }
+.cierre-cab { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.cierre-kpis { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--gris); }
+.cierre-kpis b { color: var(--texto); font-size: 16px; }
+.cierre-kpis .alerta, .cierre-kpis .alerta b { color: var(--rojo); }
+.cierre-bloque { border-top: 1px solid var(--linea); margin-top: 14px; padding-top: 12px; }
+.cierre-bloque h3 { margin: 0 0 4px; }
+.cierre-bloque h4 { margin: 10px 0 4px; font-size: 12px; color: var(--gris); }
+.barra-avance { height: 6px; background: #ece8e3; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+.barra-avance span { display: block; height: 100%; background: var(--naranja); }
+.chip.falta { background: #fff3ec; color: #8a3a12; margin: 2px 4px 2px 0; }
+.informe-leido { background: #f8f6f3; border-radius: 8px; padding: 10px 12px; margin-top: 8px; }
+.informe-leido ul { margin: 4px 0 8px; padding-left: 18px; }
+.item.bloq { align-items: flex-start; }
+.item.bloq .item-txt input { margin-top: 4px; width: 100%; }
+.item.bloq.resuelto .item-nombre { color: var(--gris); text-decoration: line-through; }
+.item.bloq.abierto { border-left: 3px solid var(--rojo); }
+.docs-grupo + .docs-grupo { margin-top: 6px; }
+.doc { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid #f0ece7; }
+.doc-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 13.5px; }
+.doc select { flex: 0 0 auto; }
+.doc.recibido .doc-txt > span:first-child::before, .doc.validado .doc-txt > span:first-child::before { content: "✓ "; color: #2f7d4f; font-weight: 700; }
+.doc.no_aplica { opacity: .5; }
+.regresiva { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.regresiva li { display: grid; grid-template-columns: 150px 1fr auto; gap: 10px; align-items: center; font-size: 13.5px; padding: 6px 8px; border-radius: 6px; background: #f8f6f3; }
+.regresiva li.ahora { background: #fff3ec; border-left: 3px solid var(--naranja); }
+.regresiva li.pasado { opacity: .55; }
+.regresiva-dia { color: var(--gris); font-size: 12px; }
+.modal.ancho { max-width: 820px; width: 94vw; }
+.reserva-texto { width: 100%; font-family: var(--f-mono, monospace); font-size: 12.5px; line-height: 1.5; }
+@media (max-width: 640px) { .regresiva li { grid-template-columns: 1fr; gap: 2px; } }

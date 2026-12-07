@@ -1,4 +1,5 @@
 import Descartar from "../componentes/Descartar";
+import { permitirReserva } from "../componentes/ficha/reserva";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { loaccDe, NOMBRE_LOACC } from "../componentes/ficha/acciones";
@@ -53,6 +54,7 @@ export default function Embudos() {
   const mover = async (id: string, etapa: string) => {
     const r = rels.find((x) => x.id === id);
     if (!r || r.etapa === etapa) return;
+    if (etapa === "reserva" && r.embudo === "vendedores_motivados" && !(await permitirReserva(r.contact_id, r.unidad, yo.clave))) return;
     setRels((prev) => prev.map((x) => (x.id === id ? { ...x, etapa, etapa_desde: new Date().toISOString() } : x)));
     const { error } = await supabase.from("crm_relations").update({ etapa, estado: ["descartado", "perdido"].includes(etapa) ? "descartado" : ["cliente", "invirtio", "cerrado"].includes(etapa) ? "cliente_activo" : "prospecto", updated_at: new Date().toISOString() }).eq("id", id);
     if (error) { alert("No tenés permiso para operar esta unidad."); return cargar(); }
@@ -102,7 +104,7 @@ export default function Embudos() {
                   <div key={r.id} className={`carta ${nivelTemp(r.temperatura)} ${estanc ? "estancada" : ""}`} draggable={puede}
                     onDragStart={() => setArrastrando(r.id)} onDragEnd={() => setArrastrando(null)}
                     onClick={(e) => { if (!(e.target as HTMLElement).closest("button,select,a,input")) navegar(`/contactos/${r.contact_id}?rel=${r.id}`); }}
-                    title="Abrir la ficha">
+                    >
                     <div className="carta-cab">
                       <Link to={`/contactos/${r.contact_id}?rel=${r.id}`} className="carta-nombre">{r.nombre}</Link>
                       {esComprador ? (puntaje(r) >= 4 ? <span className="chip listo">Listo</span> : null) : <Temperatura t={r.temperatura} />}

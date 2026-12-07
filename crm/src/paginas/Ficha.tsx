@@ -14,6 +14,8 @@ import Seguimiento from "../componentes/ficha/Seguimiento";
 import Archivos from "../componentes/ficha/Archivos";
 import { loaccDe, NOMBRE_LOACC } from "../componentes/ficha/acciones";
 import type { Accion } from "../componentes/ficha/acciones";
+import { permitirReserva } from "../componentes/ficha/reserva";
+import Cierre from "../componentes/ficha/Cierre";
 
 // Datos que trajo el formulario o la planilla vieja, con nombres legibles. Lo que ya está en el bloque Inmueble no se repite.
 const EN_INMUEBLE = new Set(["direccion", "barrio", "tamanio_m2", "precio_pretendido", "tipo_propiedad", "ambientes", "situacion", "urgencia"]);
@@ -94,6 +96,7 @@ export default function Ficha() {
 
   const actualizarRel = async (cambios: any) => {
     if (!rel) return;
+    if (cambios.etapa === "reserva" && rel.etapa !== "reserva" && !(await permitirReserva(id!, rel.unidad, yo.clave))) return cargar();
     const { error } = await supabase.from("crm_relations").update({ ...cambios, updated_at: new Date().toISOString() }).eq("id", rel.id);
     if (error) return alert("No tenés permiso para operar esta unidad.");
     if (cambios.etapa) await supabase.from("crm_activities").insert({ contact_id: id, unidad: rel.unidad, tipo: "cambio_etapa", autor: yo.clave, detalle: { de: rel.etapa, a: cambios.etapa, embudo: rel.embudo } });
@@ -121,6 +124,7 @@ export default function Ficha() {
     if (que === "descubrimiento") setModal("descubrimiento");
     if (que === "propiedad") crearPropiedad();
     if (que === "descartar") setDescartarN((n) => n + 1);
+    if (que === "cierre") { setTimeout(() => document.getElementById("cierre")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }
     if (que === "oferta") { ofertasRef.current?.nueva(); setTimeout(() => document.getElementById("ofertas")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
   };
   const sumarPerfil = async () => {
@@ -227,6 +231,9 @@ export default function Ficha() {
           )}
           {esVendedor && (puedeOperar(yo, "inmobiliaria") || puedeOperar(yo, "desarrolladora")) && (
             <OfertasNegociacion ref={ofertasRef} contactId={id!} rel={rel} puede={puede} direccion={vendedor?.direccion} barrio={vendedor?.barrio} propiedades={propsC} alCambiar={cargar} />
+          )}
+          {esVendedor && propsC[0] && rel && ["oferta_enviada", "negociacion", "papeles", "reserva", "cerrado"].includes(rel.etapa) && (
+            <div id="cierre"><Cierre propiedadId={propsC[0].id} contacto={c} rel={rel} puede={puede} alCambiar={cargar} /></div>
           )}
           <Archivos contacto={c} rel={rel} direccion={vacio(vendedor?.direccion) ? undefined : vendedor?.direccion} puede={puede} />
 
