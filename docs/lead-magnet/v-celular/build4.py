@@ -13,6 +13,12 @@ llave=open('/home/claude/landing-cire/inmobiliaria/public/isotipo.svg').read()
 llave=re.sub(r'fill="#FF551A"\s*','',llave); llave=re.sub(r'\swidth="[^"]+"\s+height="[^"]+"','',llave,count=1)
 llave=llave.replace('<svg','<svg class="llave" fill="#FF551A"',1)
 cierre=open(B+'src/cierre.html').read()
+costo=open(B+'src/costo.html').read()
+COSTO={
+ 'a':('Cuánto cuesta esperar','Estas propiedades suelen pasar meses publicadas. Esto es lo que sale tener un dos ambientes vacío en CABA.'),
+ 'b':('Cuánto cuesta esperar','Estas propiedades suelen pasar meses publicadas. Esto es lo que sale tener un dos ambientes vacío en CABA.'),
+ 'c':('Cuánto cuesta cada mes que pasa','Mientras dura la obra y mientras está publicada, los gastos siguen. Un dos ambientes vacío en CABA:'),
+}
 guias={
  'a':('Cómo vender una propiedad con problemas en CABA','¿Tu caso es uno de estos? Hablemos.','Hola Mati, leí la guía para vender una propiedad con problemas y quiero contarte mi caso.','lead_magnet_salida','CIRE-Guia-vender-propiedad-con-problemas'),
  'b':('Heredé una propiedad. ¿Y ahora?','¿Están con una herencia? Hablemos.','Hola Mati, leí la guía para herederos y quiero contarte nuestro caso.','nutricion_herencia','CIRE-Guia-herede-una-propiedad'),
@@ -24,7 +30,7 @@ async def main():
         for k,(titulo,ct,wa,camp,nombre) in guias.items():
             body=open(B+f'src/{k}.html').read()
             c=cierre.replace('{{CIERRE_TITULO}}',ct).replace('{{WA}}',urllib.parse.quote(wa)).replace('{{CAMPANA}}',camp)
-            body=body.replace('{{CIERRE}}',c).replace('{{LLAVE}}',llave).replace('{{LOGO_BLANCO}}',svg('logo-white.svg','#EFEFEF'))
+            body=body.replace('{{COSTO}}',costo.replace('{{COSTO_TITULO}}',COSTO[k][0]).replace('{{COSTO_BAJADA}}',COSTO[k][1])).replace('{{CIERRE}}',c).replace('{{LLAVE}}',llave).replace('{{LOGO_BLANCO}}',svg('logo-white.svg','#EFEFEF'))
             html=f'<!DOCTYPE html><html lang="es-AR"><head><meta charset="utf-8"><title>{titulo} · Guía CIRE</title><style>{css}</style></head><body>{body}</body></html>'
             f=B+f'src/{nombre}.html'; open(f,'w').write(html)
             await pg.goto('file://'+f, wait_until='networkidle'); await pg.wait_for_timeout(300)

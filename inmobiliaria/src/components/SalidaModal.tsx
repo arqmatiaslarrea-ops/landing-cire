@@ -90,7 +90,7 @@ const SalidaModal = () => {
           <form onSubmit={enviar} className="p-6">
             <DialogTitle className="text-xl font-extrabold leading-tight normal-case">Antes de irte, llevate la guía</DialogTitle>
             <DialogDescription className="mt-2 text-sm text-foreground/80 leading-relaxed">
-              Los papeles que vas a necesitar, los casos que traban una venta y cuándo conviene cada camino.
+              Qué camino te conviene, cuánto cuesta esperar y los errores que traban una venta.
             </DialogDescription>
             <div className="mt-5 space-y-2.5">
               <input className="campo" placeholder="Nombre" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} aria-label="Nombre" />
