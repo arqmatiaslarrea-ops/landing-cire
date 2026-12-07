@@ -134,3 +134,10 @@ h3.sub { margin-top: 8mm; }
 .ref span { font-size: 9.5pt; color: var(--t2); display: block; margin-top: .6mm; }
 .ref .usd { font-family: 'Space Mono', monospace; font-weight: 700; font-size: 11pt; color: var(--naranja-osc); white-space: nowrap; }
 .nota { margin-top: 3mm; font-size: 9pt; line-height: 1.45; color: var(--t2); }
+
+.cuenta span:last-child { white-space: nowrap; font-size: 9.5pt; }
+.cuenta { --col: 34mm; }
+.cuenta.llena > div { grid-template-columns: 1fr 39mm; }
+.cuenta.llena span:last-child { padding: 3mm 2.5mm; }
+.cuenta.llena > div:nth-last-child(2), .cuenta.llena > div:nth-last-child(3) { background: #E2E2E2; }
+.cuenta.llena > div:nth-last-child(2) span:last-child, .cuenta.llena > div:nth-last-child(3) span:last-child { color: var(--negro); }
