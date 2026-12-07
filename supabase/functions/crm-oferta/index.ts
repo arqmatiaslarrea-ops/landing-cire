@@ -1,4 +1,5 @@
 // Genera la oferta de compra desde la plantilla de Drive (vía el Apps Script de Mati) y la registra en el CRM.
+// Con accion "reserva", guarda en Drive el texto de reserva que arma el panel de cierre.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 const URL_SB = Deno.env.get("SUPABASE_URL")!;
 const admin = createClient(URL_SB, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -35,6 +36,19 @@ Deno.serve(async (req) => {
   const b = await req.json();
   const { data: p } = await admin.from("crm_propiedades").select("id,direccion,barrio,localidad,vendedor_contact_id").eq("id", b.propiedad_id).single();
   if (!p) return json({ error: "Propiedad no encontrada" }, 404);
+
+  // Reserva: el panel de cierre arma el texto y acá se guarda como documento en la carpeta de ofertas.
+  if (b.accion === "reserva") {
+    if (!String(b.texto || "").trim()) return json({ error: "Falta el texto de la reserva" }, 400);
+    const [{ data: url }, { data: tok }] = await Promise.all([admin.rpc("crm_secreto", { p_nombre: "oferta_script_url" }), admin.rpc("crm_secreto", { p_nombre: "agenda_token" })]);
+    if (!url) return json({ error: "Falta conectar el script de Google (paso de instalación pendiente)" }, 503);
+    const hoy = new Date().toISOString().slice(0, 10);
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accion: "documento", token: tok, titulo: `RESERVA - ${p.direccion} - ${hoy}`, texto: b.texto }), redirect: "follow" });
+    const res = await r.json().catch(() => null);
+    if (!res?.url) return json({ error: "Google no devolvió el documento", detalle: res }, 502);
+    await admin.from("crm_archivos").insert({ contact_id: p.vendedor_contact_id, propiedad_id: p.id, unidad: "inmobiliaria", categoria: "legal", nombre: `RESERVA - ${p.direccion} - ${hoy}`, ruta: res.url, mime: "application/vnd.google-apps.document", origen: "manual", drive_file_id: res.id, drive_url: res.url, subido_por: yo.clave });
+    return json({ ok: true, url: res.url });
+  }
   const monto = Number(b.monto_usd), reserva = Number(b.reserva_usd || 0);
   if (!(monto > 0)) return json({ error: "Falta el monto" }, 400);
   const fecha = b.fecha || new Date().toISOString().slice(0, 10);

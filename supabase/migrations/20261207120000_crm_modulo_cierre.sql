@@ -21,7 +21,6 @@ alter table crm_propiedades
   add column if not exists es_herencia boolean,
   add column if not exists escribano text,
   add column if not exists fecha_escritura date,
-  add column if not exists fondos_desde date,
   add column if not exists informe_dominio_fecha date,
   add column if not exists informe_inhibicion_fecha date,
   add column if not exists inhibicion_limpia boolean,
@@ -108,8 +107,7 @@ begin
     ('defuncion', 'Partida de defunción del titular', null, 'vendedor', 130, herencia),
     ('informe_dominio', 'Informe de dominio', 'Lo pide el escribano con la copia del título', 'escribano', 200, true),
     ('informe_inhibicion', 'Informe de inhibición', 'De cada titular', 'escribano', 210, true),
-    ('fecha_escritura', 'Fecha, hora y lugar de la escritura', null, 'escribano', 220, true),
-    ('fondos', 'Fondos en dólares billete listos', 'Y comprador o inversor designado (reserva en comisión)', 'cire', 230, true)
+    ('fecha_escritura', 'Fecha, hora y lugar de la escritura', null, 'escribano', 220, true)
   )
   insert into crm_cierre_docs (propiedad_id, clave, nombre, detalle, quien, orden)
   select p_propiedad, clave, nombre, detalle, quien, orden from base where aplica

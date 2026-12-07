@@ -8,10 +8,11 @@
  *    Ejecutar como: Yo. Quién tiene acceso: Cualquier usuario. → "Implementar".
  *    Copiá la URL que termina en /exec y pasásela a Claude: con eso el botón "Generar oferta" del CRM arma el documento
  *    y los archivos de las fichas (fotos, escrituras, reglamentos) se copian a Drive en "CIRE CRM - Archivos".
+ *    También habilita "Guardar en Drive" en la reserva del panel de cierre (queda en la carpeta de ofertas).
  * Si ya lo tenías instalado: pegá esta versión, guardá y en "Implementar" → "Gestionar implementaciones" → editar → "Nueva versión".
  */
 const URL_CRM = "https://dhbyfrjkeecuvlkqlbne.supabase.co/functions/v1/crm-agenda";
-const TOKEN = "PEGAR_TOKEN"; // te lo pasa Claude por chat; no lo subas a ningún repositorio
+const TOKEN = "PEGAR_TOKEN"; // Supabase → Project Settings → Vault → secreto "agenda_token" → copiar el valor. No lo subas a ningún repositorio
 const PLANTILLA_OFERTA = "1EjkWPgxlH8iV1EzK0wiJXZLtKp2tCXHPXT1TvG90Aeg";
 const CARPETA_OFERTAS = "1k-ufFplHLOBMDrXdQbBbCEDWBVQ-7xSd";
 const URL_META = "https://dhbyfrjkeecuvlkqlbne.supabase.co/functions/v1/crm-lead-meta";
@@ -75,6 +76,7 @@ function doPost(e) {
   const salida = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   if (b.token !== TOKEN) return salida({ error: "no autorizado" });
   if (b.accion === "archivo") return salida(guardarArchivo(b));
+  if (b.accion === "documento") return salida(crearDocumento(b));
   if (b.accion !== "oferta") return salida({ error: "acción desconocida" });
   const copia = DriveApp.getFileById(PLANTILLA_OFERTA).makeCopy(b.titulo || "Oferta de compra", DriveApp.getFolderById(CARPETA_OFERTAS));
   const doc = DocumentApp.openById(copia.getId());
@@ -82,6 +84,26 @@ function doPost(e) {
   Object.keys(b.campos || {}).forEach((k) => cuerpo.replaceText("\\{\\{" + k + "\\}\\}", String(b.campos[k])));
   doc.saveAndClose();
   return salida({ id: copia.getId(), url: copia.getUrl() });
+}
+
+// Crea un documento de Google con el texto que arma el CRM (por ejemplo, la reserva) en la carpeta de ofertas.
+// Las líneas que empiezan con un número y un punto ("3. Informes.") quedan con el título de la cláusula en negrita.
+function crearDocumento(b) {
+  const doc = DocumentApp.create(b.titulo || "Documento CIRE");
+  const cuerpo = doc.getBody();
+  cuerpo.clear();
+  String(b.texto || "").split(/\n{2,}/).forEach((bloque, i) => {
+    const p = cuerpo.appendParagraph(bloque.trim());
+    p.setFontFamily("Arial").setFontSize(11).setLineSpacing(1.2).setSpacingAfter(6);
+    if (i === 0) p.setHeading(DocumentApp.ParagraphHeading.TITLE).setFontSize(16).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+    else p.setAlignment(DocumentApp.HorizontalAlignment.JUSTIFY);
+    const m = bloque.trim().match(/^\d+\.\s[^.]+\./);
+    if (m) p.editAsText().setBold(0, m[0].length - 1, true);
+  });
+  doc.saveAndClose();
+  const f = DriveApp.getFileById(doc.getId());
+  f.moveTo(DriveApp.getFolderById(CARPETA_OFERTAS));
+  return { id: f.getId(), url: f.getUrl() };
 }
 
 // Guarda un archivo del CRM en Drive. La ruta es siempre la misma, para todas las unidades:

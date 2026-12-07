@@ -29,6 +29,7 @@ export default function Cierre({ propiedadId, contacto, rel, puede, alCambiar }:
   const [reserva, setReserva] = useState("");
   const [nuevoBloq, setNuevoBloq] = useState({ tipo: "otro", descripcion: "" });
   const [abl, setAbl] = useState("");
+  const [guardandoRes, setGuardandoRes] = useState<{ cargando?: boolean; error?: string; url?: string }>({});
 
   const cargar = async () => {
     const [a, d, b, o, ar] = await Promise.all([
@@ -59,7 +60,7 @@ export default function Cierre({ propiedadId, contacto, rel, puede, alCambiar }:
     ["DNI del titular", t.dni], ["CUIT o CUIL", t.cuit], ["Estado civil", t.estado_civil], ["Domicilio del titular", t.domicilio],
     ["Unidad funcional y piso", p.unidad_funcional && p.piso_depto], ["Matrícula", p.matricula], ["Partida (para consultar deudas)", p.partida],
     ["Nomenclatura catastral", p.nom_circ && p.nom_secc && p.nom_manz && p.nom_parc], ["Superficie según escritura", p.sup_titulo_m2], ["Superficie declarada por el vendedor", p.sup_declarada_m2],
-    ["Escribano", p.escribano], ["Fondos disponibles desde", p.fondos_desde], ["Fecha de escritura", p.fecha_escritura],
+    ["Escribano", p.escribano], ["Fecha de escritura", p.fecha_escritura],
   ];
   const faltanPerfil = perfil.filter(([, v]) => !v).map(([k]) => k);
   const pctPerfil = Math.round(((perfil.length - faltanPerfil.length) / perfil.length) * 100);
@@ -137,14 +138,14 @@ export default function Cierre({ propiedadId, contacto, rel, puede, alCambiar }:
   };
 
   const abrirEdicion = () => {
-    setF({ ...t, unidad_funcional: p.unidad_funcional || "", piso_depto: p.piso_depto || "", matricula: p.matricula || "", partida: p.partida || "", nom_circ: p.nom_circ || "", nom_secc: p.nom_secc || "", nom_manz: p.nom_manz || "", nom_parc: p.nom_parc || "", sup_titulo_m2: p.sup_titulo_m2 ?? "", sup_declarada_m2: p.sup_declarada_m2 ?? "", escribano: p.escribano || "", fondos_desde: p.fondos_desde || "", fecha_escritura: p.fecha_escritura || "", es_herencia: !!p.es_herencia, afectacion_vivienda: !!p.afectacion_vivienda });
+    setF({ ...t, unidad_funcional: p.unidad_funcional || "", piso_depto: p.piso_depto || "", matricula: p.matricula || "", partida: p.partida || "", nom_circ: p.nom_circ || "", nom_secc: p.nom_secc || "", nom_manz: p.nom_manz || "", nom_parc: p.nom_parc || "", sup_titulo_m2: p.sup_titulo_m2 ?? "", sup_declarada_m2: p.sup_declarada_m2 ?? "", escribano: p.escribano || "", fecha_escritura: p.fecha_escritura || "", es_herencia: !!p.es_herencia, afectacion_vivienda: !!p.afectacion_vivienda });
     setEditando(true);
   };
   const guardarEdicion = async () => {
     const { nombre, dni, cuit, estado_civil, domicilio, ...resto } = f;
     const titulares = [{ ...t, nombre, dni, cuit, estado_civil, domicilio }, ...(((p.titulares || []) as any[]).slice(1))];
     const num = (v: any) => (v === "" || v == null ? null : Number(String(v).replace(",", ".")));
-    await guardarP({ ...resto, sup_titulo_m2: num(resto.sup_titulo_m2), sup_declarada_m2: num(resto.sup_declarada_m2), fondos_desde: resto.fondos_desde || null, fecha_escritura: resto.fecha_escritura || null, titulares });
+    await guardarP({ ...resto, sup_titulo_m2: num(resto.sup_titulo_m2), sup_declarada_m2: num(resto.sup_declarada_m2), fecha_escritura: resto.fecha_escritura || null, titulares });
     await supabase.rpc("crm_cierre_armar", { p_propiedad: propiedadId });
     setEditando(false);
   };
@@ -158,7 +159,18 @@ export default function Cierre({ propiedadId, contacto, rel, puede, alCambiar }:
     await supabase.from("crm_activities").insert({ contact_id: contacto.id, unidad: rel.unidad, tipo: "cambio_etapa", autor: yo.clave, detalle: { de: rel.etapa, a: "cerrado", embudo: rel.embudo, posesion: true } });
     alCambiar();
   };
+  const guardarReserva = async () => {
+    setGuardandoRes({ cargando: true });
+    const { data, error } = await supabase.functions.invoke("crm-oferta", { body: { accion: "reserva", propiedad_id: propiedadId, texto: reserva } });
+    if (error || data?.error) {
+      let msg = data?.error || "No se pudo guardar en Drive.";
+      try { const b = await (error as any)?.context?.json(); if (b?.error) msg = b.error; } catch { /* sin cuerpo */ }
+      return setGuardandoRes({ error: msg });
+    }
+    setGuardandoRes({ url: data.url }); cargar();
+  };
   const generarReserva = async () => {
+    setGuardandoRes({});
     if (!reservaHabilitada && !(await permitirReserva(contacto.id, rel.unidad, yo.clave))) return;
     setReserva(textoReserva(p, oferta, bloqs, p.fecha_escritura));
   };
@@ -287,7 +299,6 @@ export default function Cierre({ propiedadId, contacto, rel, puede, alCambiar }:
           <h3>Cuenta regresiva a la escritura</h3>
           {puede && <label className="fila chico">Fecha <input type="date" value={p.fecha_escritura || ""} onChange={(e) => guardarP({ fecha_escritura: e.target.value || null })} /></label>}
         </div>
-        {p.fondos_desde && <p className="chico sub" style={{ margin: "2px 0" }}>Fondos disponibles desde el {new Date(p.fondos_desde + "T12:00").toLocaleDateString("es-AR")}.{p.fecha_escritura && p.fecha_escritura < p.fondos_desde ? <b className="alerta"> La escritura es antes de tener los fondos.</b> : ""}</p>}
         {p.fecha_escritura ? (
           <ol className="regresiva">
             {CUENTA_REGRESIVA.map((paso) => {
@@ -330,7 +341,7 @@ export default function Cierre({ propiedadId, contacto, rel, puede, alCambiar }:
             <label className="fila chico"><input type="checkbox" checked={!!f.es_herencia} onChange={(e) => setF({ ...f, es_herencia: e.target.checked })} /> Viene de una herencia</label>
             <label className="fila chico"><input type="checkbox" checked={!!f.afectacion_vivienda} onChange={(e) => setF({ ...f, afectacion_vivienda: e.target.checked })} /> Afectada a protección de la vivienda</label>
             <h4>Escritura</h4>
-            <div className="grilla-campos">{campo("escribano", "Escribano")}{campo("fondos_desde", "Fondos desde", "date")}{campo("fecha_escritura", "Fecha de escritura", "date")}</div>
+            <div className="grilla-campos">{campo("escribano", "Escribano")}{campo("fecha_escritura", "Fecha de escritura", "date")}</div>
             <div className="fila" style={{ justifyContent: "flex-end", marginTop: 12 }}><button className="primario" onClick={guardarEdicion}>Guardar</button></div>
           </div>
         </div>
@@ -340,9 +351,14 @@ export default function Cierre({ propiedadId, contacto, rel, puede, alCambiar }:
         <div className="modal-fondo" onClick={() => setReserva("")}>
           <div className="modal ancho" onClick={(e) => e.stopPropagation()}>
             <div className="modal-cab"><h2>Reserva · {p.direccion}</h2><button className="icono" onClick={() => setReserva("")} aria-label="Cerrar">✕</button></div>
-            <p className="sub chico">Armada con los datos del perfil, la oferta y los bloqueantes. Lo que dice [__] falta completar. Copiala a la plantilla de Drive.</p>
+            <p className="sub chico">Armada con los datos del perfil, la oferta y los bloqueantes. Lo que dice [__] falta completar: editalo acá o en el documento. "Guardar en Drive" lo deja en la carpeta de ofertas y en Archivos.</p>
             <textarea className="reserva-texto" rows={22} value={reserva} onChange={(e) => setReserva(e.target.value)} />
-            <div className="fila" style={{ justifyContent: "flex-end", marginTop: 10 }}><button className="primario" onClick={() => navigator.clipboard.writeText(reserva)}>Copiar</button></div>
+            {guardandoRes.error && <p className="aviso">{guardandoRes.error}</p>}
+            <div className="fila" style={{ justifyContent: "flex-end", marginTop: 10 }}>
+              <button onClick={() => navigator.clipboard.writeText(reserva)}>Copiar</button>
+              {guardandoRes.url ? <a href={guardandoRes.url} target="_blank" rel="noreferrer"><button className="primario">Abrir en Drive</button></a>
+                : <button className="primario" disabled={guardandoRes.cargando} onClick={guardarReserva}>{guardandoRes.cargando ? "Guardando…" : "Guardar en Drive"}</button>}
+            </div>
           </div>
         </div>
       )}
