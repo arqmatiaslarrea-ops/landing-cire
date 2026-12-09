@@ -1,0 +1,143 @@
+/* Guías CIRE · formato celular (07/12/2026)
+   Hoja de 110 mm de ancho: en un celular se ve casi a tamaño real.
+   Cuerpo 10.8 pt ≈ 13,5 px en pantalla. Nada por debajo de 10 pt. Público de 50+: alto contraste, sin grises claros. */
+@font-face { font-family: 'Space Mono'; font-weight: 400; src: url('node_modules/@fontsource/space-mono/files/space-mono-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Space Mono'; font-weight: 700; src: url('node_modules/@fontsource/space-mono/files/space-mono-latin-700-normal.woff2') format('woff2'); }
+@page { margin: 0; }
+:root { --naranja: #FF551A; --naranja-osc: #B83A06; --negro: #1C1C1C; --gris: #282828; --blanco: #EFEFEF; --linea: #BDBDBD; --t2: #3A3A3A; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 110mm; }
+body { font-family: 'Inter', sans-serif; color: var(--negro); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pag { width: 110mm; min-height: 178mm; position: relative; overflow: hidden; background: var(--blanco); padding: 9mm 8mm 8mm; display: flex; flex-direction: column; }
+.oscura { background: var(--gris); color: var(--blanco); }
+.textura { position: absolute; inset: 0; opacity: .06; background-size: cover; pointer-events: none; }
+.mono { font-family: 'Space Mono', monospace; text-transform: uppercase; letter-spacing: .12em; font-size: 8.1pt; font-weight: 700; }
+.num { color: var(--naranja-osc); }
+.oscura .num { color: var(--naranja); }
+.recorte { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+h1, h2 { font-weight: 800; text-transform: uppercase; letter-spacing: -0.025em; line-height: .98; }
+h1 { font-size: 26.1pt; }
+h1 span { color: var(--naranja); }
+h2 { font-size: 17.1pt; margin-top: 3mm; }
+h3 { font-size: 12.2pt; font-weight: 800; line-height: 1.2; }
+p, li { font-size: 10.8pt; line-height: 1.5; }
+b { font-weight: 700; }
+.bajo { color: var(--t2); margin-top: 3mm; }
+.oscura .bajo { color: #DADADA; }
+.cab { display: flex; justify-content: space-between; align-items: center; }
+.cab .mono { color: var(--t2); }
+.oscura .cab .mono { color: #CFCFCF; }
+.pie { margin-top: auto; padding-top: 6mm; display: flex; justify-content: space-between; gap: 4mm; }
+.pie .mono { color: var(--t2); font-size: 8.1pt; }
+.oscura .pie .mono { color: #CFCFCF; }
+.sep { height: 0; border-top: 2px solid var(--negro); margin-top: 4mm; }
+
+/* tapa */
+.tapa .logo { width: 30mm; }
+.tapa .llave { height: 17mm; width: auto; display: block; }
+.tapa h1 { margin-top: 12mm; }
+.tapa .etiqueta { margin-top: 10mm; color: var(--naranja); }
+
+/* pasos numerados (lista vertical) */
+.pasos { margin-top: 4mm; }
+.pasos > div { display: grid; grid-template-columns: 10mm 1fr; gap: 2mm; padding: 4mm 0; border-top: 1.5px solid currentColor; }
+.pasos .n { font-size: 19.8pt; font-weight: 800; color: var(--naranja); line-height: .9; }
+.pasos p { margin-top: 1.5mm; }
+.oscura .pasos p { color: #DADADA; }
+
+/* checklist */
+.check { margin-top: 4mm; border-top: 2px solid var(--negro); }
+.check > div { display: grid; grid-template-columns: 8mm 1fr; gap: 2mm; padding: 3.2mm 0; border-bottom: 1px solid var(--linea); }
+.check .caja { width: 5.5mm; height: 5.5mm; border: 2px solid var(--negro); margin-top: .4mm; }
+.check b { font-size: 11.2pt; display: block; line-height: 1.3; }
+.check span.d { font-size: 9.9pt; color: var(--t2); line-height: 1.4; display: block; margin-top: .8mm; }
+
+/* fichas apiladas (reemplazan a las tablas) */
+.fichas { margin-top: 4mm; border-top: 2px solid var(--negro); }
+.ficha { padding: 3.6mm 0; border-bottom: 1px solid var(--linea); }
+.ficha p { margin-top: 1mm; }
+.ficha .r { display: block; color: var(--naranja-osc); font-size: 8.1pt; margin-bottom: 1mm; }
+
+/* comparativo apilado: mercado vs directo */
+.comp { margin-top: 4mm; border-top: 2px solid var(--negro); }
+.comp > div { padding: 3.4mm 0; border-bottom: 1px solid var(--linea); }
+.comp .r { display: block; color: var(--t2); margin-bottom: 1.6mm; }
+.comp .fila { display: grid; grid-template-columns: 19mm 1fr; gap: 2mm; align-items: baseline; }
+.comp .fila + .fila { margin-top: 1.4mm; }
+.comp .q { font-size: 9pt; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; color: var(--t2); }
+.comp .q.cire { color: var(--naranja-osc); }
+.comp .fila p { font-size: 10.3pt; line-height: 1.42; }
+
+/* el dato clave */
+.dato { margin-top: 5mm; background: var(--negro); color: var(--blanco); padding: 5mm 5mm 5.5mm; }
+.dato .mono { color: var(--naranja); display: block; margin-bottom: 2mm; }
+.dato p { color: #F2F2F2; }
+.dato p + p { margin-top: 2.5mm; }
+.dato b { color: #fff; }
+
+/* caso real */
+.caso { margin-top: 5mm; border-left: 3px solid var(--naranja); padding: 1mm 0 1mm 4mm; }
+.caso .mono { color: var(--naranja-osc); display: block; margin-bottom: 1.5mm; }
+
+/* cuenta para completar */
+.cuenta { margin-top: 4mm; border: 2px solid var(--negro); }
+.cuenta > div { display: grid; grid-template-columns: 1fr 27mm; border-bottom: 1px solid var(--linea); }
+.cuenta > div:last-child { border-bottom: 0; background: var(--negro); color: var(--blanco); }
+.cuenta span { padding: 3mm 3mm; font-size: 10.3pt; line-height: 1.35; }
+.cuenta span:last-child { border-left: 1px solid var(--linea); font-family: 'Space Mono', monospace; font-size: 9.5pt; color: var(--t2); display: flex; align-items: center; }
+.cuenta > div:last-child span:last-child { color: var(--naranja); border-color: #555; }
+
+/* cascada de la oferta */
+.barra { padding: 2mm 0; }
+.barra .t { font-size: 10.8pt; font-weight: 700; display: flex; justify-content: space-between; gap: 2mm; }
+.barra .t small { font-weight: 400; color: #DADADA; font-size: 9.5pt; }
+.barra .b { height: 6mm; background: #3E3E3E; position: relative; margin-top: 1.4mm; }
+.barra .b span { position: absolute; top: 0; bottom: 0; left: 0; background: var(--blanco); }
+.barra.resta .b span { background: repeating-linear-gradient(135deg, #BDBDBD 0 2px, transparent 2px 7px); }
+.barra.total .b span { background: var(--naranja) !important; }
+
+/* listas suma / no suma */
+.lista { margin-top: 2mm; list-style: none; }
+.lista li { padding: 2mm 0 2mm 6mm; position: relative; border-bottom: 1px solid var(--linea); }
+.lista li::before { content: ''; position: absolute; left: 0; top: 4.2mm; width: 3mm; height: 3mm; background: var(--naranja); }
+.lista.no li::before { background: transparent; border: 2px solid var(--negro); }
+
+/* cierre: primero quién soy, después tu caso */
+.yo-bloque { margin-top: 8mm; padding-top: 5mm; border-top: 2px solid var(--negro); }
+.yo-bloque .mono { color: var(--naranja-osc); }
+.yo-bloque p { margin-top: 3mm; }
+.hitos { margin-top: 4mm; }
+.hitos > div { display: grid; grid-template-columns: 36mm 1fr; gap: 3mm; padding: 2.6mm 0; border-top: 1px solid var(--linea); align-items: baseline; }
+.hitos b { font-size: 12.6pt; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.hitos span { font-size: 9.9pt; line-height: 1.35; color: var(--t2); }
+.cierre { margin: 7mm -8mm -8mm; background: var(--naranja); color: var(--negro); padding: 8mm 8mm 8mm; position: relative; }
+.cierre h2 { font-size: 18.9pt; margin-top: 1.5mm; }
+.cierre p { margin-top: 3mm; }
+.boton { display: block; text-align: center; background: var(--negro); color: var(--blanco); text-decoration: none; font-weight: 800; font-size: 11.7pt; padding: 4.5mm 4mm; margin-top: 5mm; }
+.link { display: block; text-align: center; color: var(--negro); font-weight: 700; font-size: 10.3pt; margin-top: 3.5mm; }
+.legal { margin-top: 6mm; font-size: 9pt; line-height: 1.45; color: #2a1004; }
+
+/* regla de aire (07/12): título → bajada → contenido, con escalones claros */
+h2 { margin-top: 4mm; }
+h2 + .bajo { margin-top: 4.5mm; }
+.bajo + * { margin-top: 7mm !important; }
+h2.seccion { margin-top: 15mm; padding-top: 6mm; border-top: 1px solid var(--linea); }
+.oscura h2.seccion { border-color: #444; }
+h3.sub { margin-top: 8mm; }
+.bajo + h3.sub { margin-top: 7mm; }
+.lista { margin-top: 3mm; }
+
+/* referencia de costos */
+.ref { margin-top: 5mm; border-top: 2px solid var(--negro); }
+.ref > div { display: grid; grid-template-columns: 1fr auto; gap: 3mm; padding: 2.8mm 0; border-bottom: 1px solid var(--linea); align-items: baseline; }
+.ref b { font-size: 11pt; }
+.ref span { font-size: 9.5pt; color: var(--t2); display: block; margin-top: .6mm; }
+.ref .usd { font-family: 'Space Mono', monospace; font-weight: 700; font-size: 11pt; color: var(--naranja-osc); white-space: nowrap; }
+.nota { margin-top: 3mm; font-size: 9pt; line-height: 1.45; color: var(--t2); }
+
+.cuenta span:last-child { white-space: nowrap; font-size: 9.5pt; }
+.cuenta { --col: 34mm; }
+.cuenta.llena > div { grid-template-columns: 1fr 39mm; }
+.cuenta.llena span:last-child { padding: 3mm 2.5mm; }
+.cuenta.llena > div:nth-last-child(2), .cuenta.llena > div:nth-last-child(3) { background: #E2E2E2; }
+.cuenta.llena > div:nth-last-child(2) span:last-child, .cuenta.llena > div:nth-last-child(3) span:last-child { color: var(--negro); }
