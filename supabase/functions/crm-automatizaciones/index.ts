@@ -32,7 +32,42 @@ async function mail(to: string | string[], asunto: string, html: string) {
   return { ok: r.ok, txt: (await r.text()).slice(0, 300) };
 }
 const envolver = (cuerpo: string) => `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#1d2629;max-width:560px">${cuerpo}</div>`;
-const parrafos = (t: string) => esc(t).split("\n").map((l) => `<p>${l.replace(/(https?:\/\/\S+)/g, '<a href="$1" style="color:#d9430f">$1</a>')}</p>`).join("");
+// Una línea "[boton] Texto | URL" se dibuja como botón naranja; el resto, párrafos con links
+const parrafos = (t: string) => t.split("\n").map((l) => {
+  const b = l.match(/^\[boton\]\s*(.+?)\s*\|\s*(https?:\/\/\S+)\s*$/);
+  if (b) return `<p style="margin:18px 0"><a href="${esc(b[2])}" style="background:#ff551a;color:#fff;padding:12px 18px;border-radius:6px;text-decoration:none;font-weight:bold;display:inline-block">${esc(b[1])}</a></p>`;
+  return `<p>${esc(l).replace(/(https?:\/\/\S+)/g, '<a href="$1" style="color:#d9430f">$1</a>')}</p>`;
+}).join("");
+
+// Mail de la secuencia de compradores: datos del inmueble que vio en el anuncio y botón al WhatsApp de quien atiende
+const miles = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 0 });
+const waDe = (tel: string, texto: string) => { let d = String(tel).replace(/\D/g, ""); if (d.length === 10) d = "549" + d; return `https://wa.me/${d}?text=${encodeURIComponent(texto)}`; };
+async function mailComprador(contactId: string, nombreCompleto: string, paso: any) {
+  const nombre = String(nombreCompleto).split(" ")[0];
+  const { data: leads } = await sb.from("crm_leads_meta").select("inmueble,creado").eq("contact_id", contactId).order("creado", { ascending: false });
+  const slugs = [...new Set((leads || []).map((l: any) => l.inmueble).filter(Boolean))];
+  const { data: inms } = slugs.length ? await sb.from("crm_inmuebles_venta").select("*").in("slug", slugs) : { data: [] as any[] };
+  const inm = (inms || []).find((x: any) => x.slug === slugs[0]) || null; // el último anuncio que vio
+  const otros = slugs.slice(1).map((s) => (inms || []).find((x: any) => x.slug === s)?.nombre || s);
+  const { data: u } = await sb.from("crm_usuarios").select("nombre,whatsapp").eq("clave", inm?.atiende || "juan_buceta").maybeSingle();
+  const asesor = String(u?.nombre || "Juan").split(" ")[0];
+  const faltan: string[] = [];
+  if (!inm) faltan.push("inmueble del anuncio");
+  if (!u?.whatsapp) faltan.push(`WhatsApp de ${asesor}`);
+  const activo = !inm || inm.estado === "activo";
+  if (inm && activo && !inm.precio_usd && !inm.link_ficha && !inm.link_fotos) faltan.push(`ficha de ${inm.nombre} (precio o links)`);
+  const ficha = [inm?.ambientes || inm?.descripcion, inm?.m2_totales ? `${miles(inm.m2_totales)} m²` : "", inm?.precio_usd ? `USD ${miles(inm.precio_usd)}` : "", inm?.expensas_ars ? `expensas $ ${miles(inm.expensas_ars)}` : ""].filter(Boolean).join(" · ");
+  const links = [inm?.link_fotos && `Fotos: ${inm.link_fotos}`, inm?.link_video && `Video: ${inm.link_video}`, inm?.link_ficha && `Ficha completa: ${inm.link_ficha}`].filter(Boolean).join("\n");
+  const nomInm = inm?.nombre || "la propiedad";
+  const vars: Record<string, string> = {
+    nombre, inmueble: nomInm, barrio: inm?.barrio || "la zona", ficha, destacados: inm?.destacados || "", links, asesor, asesor_completo: u?.nombre || asesor,
+    otros: otros.length ? `También consultaste por ${otros.join(" y ")}: ${asesor} te pasa esa info en el mismo chat.` : "",
+    wa: u?.whatsapp ? waDe(u.whatsapp, `Hola ${asesor}, soy ${nombreCompleto}. Vi el aviso de ${nomInm}${inm?.barrio ? ` (${inm.barrio})` : ""} y quiero más info.`) : "",
+  };
+  const base = !activo && paso.si_vendido ? paso.si_vendido : paso;
+  const llenar = (t: string) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "").split("\n").filter((l) => l.trim() && !/\|\s*$/.test(l)).join("\n");
+  return { texto: { asunto: llenar(base.asunto), cuerpo: llenar(base.cuerpo) }, faltan: faltan.join(", ") };
+}
 async function emailDe(clave: string) {
   const { data } = await sb.from("crm_usuarios").select("email,activo").eq("clave", clave).maybeSingle();
   return data && data.activo && !data.email.endsWith("@pendiente") ? data.email : null;
@@ -76,14 +111,19 @@ async function secuencias() {
     const paso = s.pasos[i.paso_actual];
     if (!paso) { await sb.from("crm_inscripciones").update({ estado: "terminada", motivo_fin: "Secuencia completa" }).eq("id", i.id); continue; }
     if (Date.now() < new Date(i.inicio).getTime() + paso.dia * 864e5) continue;
-    const { data: ya } = await sb.from("crm_envios").select("id").eq("inscripcion_id", i.id).eq("paso", i.paso_actual).maybeSingle();
-    if (ya) continue;
+    const { data: ya } = await sb.from("crm_envios").select("id").eq("inscripcion_id", i.id).eq("paso", i.paso_actual).neq("estado", "descartado").limit(1);
+    if (ya && ya.length) continue;
     const nombre = String(c.nombre).split(" ")[0];
+    let texto = { asunto: paso.asunto.replaceAll("{{nombre}}", nombre), cuerpo: paso.cuerpo.replaceAll("{{nombre}}", nombre) };
+    let faltan = "";
+    if (s.id === "compradores") ({ texto, faltan } = await mailComprador(i.contact_id, c.nombre, paso));
     await sb.from("crm_envios").insert({
       inscripcion_id: i.id, contact_id: i.contact_id, canal: "email", destino: c.email, paso: i.paso_actual,
-      asunto: paso.asunto.replaceAll("{{nombre}}", nombre), cuerpo: paso.cuerpo.replaceAll("{{nombre}}", nombre),
-      // Sale solo cuando la secuencia tiene 3 tandas reales aprobadas y este paso ya fue revisado al menos una vez
-      estado: s.tandas_aprobadas >= 3 && (s.pasos_revisados || []).includes(i.paso_actual) ? "aprobado" : "pendiente_aprobacion",
+      asunto: texto.asunto, cuerpo: texto.cuerpo,
+      // Sale solo cuando la secuencia tiene 3 tandas reales aprobadas y este paso ya fue revisado al menos una vez.
+      // Si faltan datos (ficha del inmueble o WhatsApp de quien atiende) queda frenado para revisión.
+      estado: !faltan && s.tandas_aprobadas >= 3 && (s.pasos_revisados || []).includes(i.paso_actual) ? "aprobado" : "pendiente_aprobacion",
+      ...(faltan ? { respuesta: `Faltan datos: ${faltan}` } : {}),
     });
   }
   const { data: env } = await sb.from("crm_envios").select("*").eq("estado", "aprobado").lte("programado", new Date().toISOString()).limit(40);

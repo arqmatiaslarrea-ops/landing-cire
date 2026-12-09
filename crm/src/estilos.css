@@ -866,3 +866,18 @@ nav a { padding: 6px 11px; }
 .carta-loacc span { font-family: var(--f-mono, "Space Mono", monospace); font-size: 10.5px; padding: 1px 4px; background: #e7e2dc; color: var(--gris-2); }
 .carta-loacc span.hecho { background: #ffd9c9; color: var(--texto); }
 .carta-loacc span.actual { background: var(--naranja); color: #fff; font-weight: 700; }
+
+/* Ficha: inmuebles que consultó un comprador en campañas */
+.ficha-nombre-fila { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.chip-inmueble { font-family: "Space Mono", monospace; text-transform: uppercase; font-size: 12px; letter-spacing: .04em; padding: 4px 10px; border: 1px solid #1c1c1c; color: #1c1c1c; white-space: nowrap; }
+.chip-inmueble.ultimo { background: #ff551a; border-color: #ff551a; color: #fff; }
+.interes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px 24px; margin-top: 12px; padding: 12px 14px; background: #f6f3ef; border-left: 3px solid #ff551a; }
+.interes > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.interes-nombre { font-size: 20px; }
+.interes .carta-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.interes-otros { grid-column: 1 / -1; flex-direction: row !important; flex-wrap: wrap; gap: 4px 14px !important; align-items: baseline; }
+@media (max-width: 700px) { .interes { grid-template-columns: 1fr; } }
+.compr-ficha { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; margin: 8px 0 12px; border-left: 3px solid #1c1c1c; background: #f6f3ef; }
+.compr-ficha > div { display: flex; flex-direction: column; gap: 2px; }
+.compr-ficha.falta { border-left-color: #ff551a; }
+.grilla-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; } @media (max-width: 600px) { .grilla-2 { grid-template-columns: 1fr; } }

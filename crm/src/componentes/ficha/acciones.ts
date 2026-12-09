@@ -16,7 +16,7 @@ export type Accion = {
 };
 
 const WA_VENDEDOR = "Hola {nombre}, soy {yo} de CIRE. Vi que nos dejaste los datos de tu propiedad. ¿Tenés 5 minutos para que te haga unas preguntas cortas y ver si podemos ayudarte?";
-const WA_COMPRADOR = "Hola {nombre}, soy {yo} de CIRE. Te paso fotos y video de la propiedad que consultaste. ¿Querés coordinar una visita?";
+const WA_COMPRADOR = "Hola {nombre}, soy {yo} de CIRE. Te paso fotos y video de la propiedad {inmueble} que consultaste. ¿Querés coordinar una visita?";
 
 export const ACCIONES: Record<string, Record<string, Accion[]>> = {
   vendedores_motivados: {

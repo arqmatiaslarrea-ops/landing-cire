@@ -50,6 +50,8 @@ export default function Ficha() {
   const [nuevoPerfil, setNuevoPerfil] = useState("");
   const [descartarN, setDescartarN] = useState(0);
   const [verImportados, setVerImportados] = useState(false);
+  const [anuncios, setAnuncios] = useState<any[]>([]); // formularios de Meta que completó (uno por campaña)
+  const [inmuebles, setInmuebles] = useState<any[]>([]);
   const ofertasRef = useRef<OfertasRef>(null);
 
   const cargar = async () => {
@@ -64,6 +66,11 @@ export default function Ficha() {
       supabase.from("crm_mensajes").select("*").eq("contact_id", id).order("created_at", { ascending: false }).limit(200),
     ]);
     supabase.from("crm_propiedades").select("id,direccion,barrio,etapa_loacc,estrategia").eq("vendedor_contact_id", id).then(({ data }) => setPropsC(data || []));
+    supabase.from("crm_leads_meta").select("lead_id,inmueble,anuncio,conjunto,creado,etapa_compra,capital,interes_visita").eq("contact_id", id).order("creado", { ascending: false }).then(async ({ data }) => {
+      setAnuncios(data || []);
+      const slugs = [...new Set((data || []).map((l: any) => l.inmueble).filter(Boolean))];
+      if (slugs.length) setInmuebles((await supabase.from("crm_inmuebles_venta").select("*").in("slug", slugs)).data || []);
+    });
     setTareas(t.data || []); setDesc(d.data || []); setMensajes(m.data || []);
     setVista(Object.fromEntries((v.data || []).map((z: any) => [z.id, z])));
     setC(a.data); setPerfiles(b.data || []); setRels(r.data || []); setActs(x.data || []);
@@ -147,6 +154,14 @@ export default function Ficha() {
     ...acts.filter((a) => a.tipo !== "nota" && deLaUnidad(a) && (verImportados || a.tipo !== "importado" || a.id === primerImport)).map((a) => ({ k: "a", t: a.created_at, a })),
     ...mensajes.map((m) => ({ k: "m", t: m.created_at, m })),
   ].sort((x, y) => +new Date(y.t) - +new Date(x.t));
+  // Inmuebles por los que consultó en campañas: el del último anuncio primero
+  const porInmueble = [...new Set(anuncios.map((l) => l.inmueble).filter(Boolean))].map((slug) => {
+    const ls = anuncios.filter((l) => l.inmueble === slug);
+    const i = inmuebles.find((x) => x.slug === slug);
+    return { slug, i, nombre: i?.nombre || slug, ultimo: ls[0], anuncios: [...new Set(ls.map((l) => l.anuncio).filter((a) => a && !/permission/i.test(a)))] };
+  });
+  const interes = porInmueble[0] || null;
+  const fichaInm = (i: any) => [i?.barrio, i?.ambientes || i?.descripcion, i?.m2_totales ? `${i.m2_totales} m²` : "", i?.precio_usd ? `USD ${Number(i.precio_usd).toLocaleString("es-AR")}` : ""].filter(Boolean).join(" · ");
   const tareasFoco = tareas.filter((t) => !rel || !t.relation_id || t.relation_id === rel.id || verTodoHolding);
 
   return (
@@ -159,7 +174,13 @@ export default function Ficha() {
 
       <header className="ficha-cab">
         <div>
-          <h1 className="ficha-nombre">{c.nombre}</h1>
+          <div className="ficha-nombre-fila">
+            <h1 className="ficha-nombre">{c.nombre}</h1>
+            {porInmueble.map((p, k) => (
+              <span key={p.slug} className={`chip-inmueble ${k === 0 ? "ultimo" : ""}`} title={`${p.anuncios.join(" · ") || "Formulario de Meta"} · ${fecha(p.ultimo.creado)}`}>{p.nombre}</span>
+            ))}
+            {porInmueble.length > 1 && <span className="sub chico">consultó {porInmueble.length} propiedades</span>}
+          </div>
           <p className="sub" style={{ margin: "4px 0 0" }}>{perfiles.map((p) => <span key={p.perfil} className={`chip ${p.perfil}`}>{PERFILES[p.perfil as Perfil]}</span>)} Alta {fecha(c.created_at)}{rel?.origen ? ` · entró por ${rel.origen}` : ""}</p>
         </div>
         <div className="fila ficha-botones">
@@ -214,6 +235,21 @@ export default function Ficha() {
             <input disabled={!puede} style={{ flex: 1 }} placeholder="Próximo paso (ej. llamar después de hablar con la hermana)" defaultValue={rel.proximo_paso || ""} key={rel.id + "p"} onBlur={(e) => e.target.value !== (rel.proximo_paso || "") && actualizarRel({ proximo_paso: e.target.value || null })} />
             <input disabled={!puede} type="date" key={rel.id + "f"} defaultValue={rel.proximo_paso_fecha?.slice(0, 10) || ""} onChange={(e) => actualizarRel({ proximo_paso_fecha: e.target.value || null })} />
           </div>
+          {rel.embudo === "compradores" && interes && (
+            <div className="interes">
+              <div>
+                <span className="sub chico">Interesado en</span>
+                <strong className="interes-nombre">{interes.nombre}</strong>
+                <span className="sub">{fichaInm(interes.i)}{interes.i && interes.i.estado !== "activo" ? ` · ${interes.i.estado}` : ""}</span>
+              </div>
+              <div className="interes-anuncio">
+                <span className="sub chico">Vio el anuncio</span>
+                <span>{interes.anuncios[0] || "Formulario de Meta"}{interes.anuncios.length > 1 ? ` (+${interes.anuncios.length - 1})` : ""} · {fecha(interes.ultimo.creado)}</span>
+                <span className="carta-meta">{[interes.ultimo.etapa_compra, interes.ultimo.capital, interes.ultimo.interes_visita].filter(Boolean).map((t: string) => <span key={t} className="chip">{t.charAt(0).toUpperCase() + t.slice(1)}</span>)}</span>
+              </div>
+              {porInmueble.length > 1 && <div className="interes-otros"><span className="sub chico">También consultó</span>{porInmueble.slice(1).map((p) => <span key={p.slug}>{p.nombre} <small className="sub">({fecha(p.ultimo.creado)})</small></span>)}</div>}
+            </div>
+          )}
           {rel.estado !== "descartado" && PROXIMO_HITO[rel.embudo]?.[rel.etapa] && <div className="hito"><b>Para avanzar:</b> {PROXIMO_HITO[rel.embudo][rel.etapa]}</div>}
           {!puede && <small className="sub">Solo lectura: esta oportunidad es de otra unidad.</small>}
         </section>
@@ -221,7 +257,7 @@ export default function Ficha() {
 
       <div className="ficha-v2">
         <div className="col-principal">
-          {rel && <AccionesSugeridas rel={{ ...rel }} contacto={c} puede={puede} abrir={abrirAccion} alCambiar={cargar} />}
+          {rel && <AccionesSugeridas rel={{ ...rel }} contacto={c} puede={puede} inmueble={rel.embudo === "compradores" ? interes?.nombre : null} abrir={abrirAccion} alCambiar={cargar} />}
           {(esVendedor || vendedor) && vendedor && (
             <div id="inmueble"><Inmueble contactId={id!} datos={vendedor} puede={puedeOperar(yo, "inmobiliaria") || puedeOperar(yo, "desarrolladora")} alGuardar={cargar} /></div>
           )}

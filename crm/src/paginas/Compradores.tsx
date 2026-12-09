@@ -62,6 +62,8 @@ export default function Compradores() {
   const [filtro, setFiltro] = useState<"todos" | "cierre" | "sin_tocar" | "descartados">("todos");
   const [abierto, setAbierto] = useState<Lead | null>(null);
   const [limite, setLimite] = useState(24);
+  const [editando, setEditando] = useState<any | null>(null);
+  const [usuarios, setUsuarios] = useState<any[]>([]);
 
   const cargar = async () => {
     const [i, l] = await Promise.all([
@@ -69,6 +71,7 @@ export default function Compradores() {
       traerTodo(() => supabase.from("crm_leads_meta").select("*").order("creado", { ascending: false })),
     ]);
     setInm(i.data || []); setLeads(l.data || []);
+    supabase.from("crm_usuarios").select("clave,nombre,whatsapp,unidades").then(({ data }) => setUsuarios(data || []));
     const ids = [...new Set((l.data || []).map((x: any) => x.relation_id).filter(Boolean))];
     const mapa: Record<string, any> = {};
     for (let k = 0; k < ids.length; k += 300) {
@@ -112,6 +115,32 @@ export default function Compradores() {
     if ((rels[l.relation_id]?.etapa || "nuevo") === "nuevo") moverEtapa(l, "contactado");
   };
   const g = stats();
+  const actual = inm.find((i) => i.slug === sel);
+  const faltanFicha = (i: any) => {
+    if (!i) return [];
+    const f: string[] = [];
+    if (i.estado === "activo" && !i.precio_usd) f.push("precio");
+    if (i.estado === "activo" && !i.link_fotos && !i.link_ficha) f.push("fotos o ficha");
+    if (!usuarios.find((u) => u.clave === (i.atiende || "juan_buceta"))?.whatsapp) f.push("WhatsApp de quien atiende");
+    return f;
+  };
+  const guardarFicha = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const t = (k: string) => String(f.get(k) || "").trim() || null;
+    const n = (k: string) => { const v = Number(String(f.get(k) || "").replace(/\./g, "").replace(",", ".")); return Number.isFinite(v) && v > 0 ? v : null; };
+    const { error } = await supabase.from("crm_inmuebles_venta").update({
+      estado: t("estado") || "activo", ambientes: t("ambientes"), m2_totales: n("m2_totales"), precio_usd: n("precio_usd"), expensas_ars: n("expensas_ars"),
+      destacados: t("destacados"), link_fotos: t("link_fotos"), link_video: t("link_video"), link_ficha: t("link_ficha"), atiende: t("atiende") || "juan_buceta",
+    }).eq("slug", editando.slug);
+    if (error) return alert("No se pudo guardar: " + error.message);
+    const tel = t("whatsapp_atiende"); const quien = t("atiende") || "juan_buceta";
+    if (tel !== (usuarios.find((u) => u.clave === quien)?.whatsapp || null)) {
+      const r = await supabase.from("crm_usuarios").update({ whatsapp: tel }).eq("clave", quien);
+      if (r.error) alert("La ficha se guardó, pero el WhatsApp solo lo puede cambiar un admin.");
+    }
+    setEditando(null); cargar();
+  };
 
   return (
     <>
@@ -148,6 +177,16 @@ export default function Compradores() {
           );
         })}
       </div>
+
+      {actual && (
+        <div className={`compr-ficha ${faltanFicha(actual).length ? "falta" : ""}`}>
+          <div>
+            <b>Ficha de {actual.nombre} para los mails automáticos</b>
+            <span className="sub chico">{faltanFicha(actual).length ? `Falta: ${faltanFicha(actual).join(", ")}. Hasta completarla, los mails de este inmueble quedan frenados para revisión.` : `Completa. Los mails derivan al WhatsApp de ${usuarios.find((u) => u.clave === (actual.atiende || "juan_buceta"))?.nombre || "Juan Buceta"}.`}</span>
+          </div>
+          {opera && <button className="chico" onClick={() => setEditando(actual)}>Editar ficha</button>}
+        </div>
+      )}
 
       <div className="filtros">
         <div className="segmentos">
@@ -191,6 +230,30 @@ export default function Compradores() {
         {!vis.length && <p className="sub">No hay compradores con este filtro.</p>}
         {vis.length > limite && <button className="ver-mas compr-mas" onClick={() => setLimite(limite + 48)}>Ver {Math.min(48, vis.length - limite)} más · quedan {vis.length - limite}</button>}
       </div>
+
+      {editando && (
+        <div className="modal-fondo" onClick={() => setEditando(null)}>
+          <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={guardarFicha}>
+            <div className="modal-cab"><h2>Ficha de {editando.nombre}</h2><button type="button" className="icono" onClick={() => setEditando(null)} aria-label="Cerrar">✕</button></div>
+            <p className="sub chico">Esto es lo que reciben por mail los compradores que vieron el anuncio. Sin datos del vendedor ni dirección exacta.</p>
+            <div className="grilla-2">
+              <label className="campo chico">Estado<select name="estado" defaultValue={editando.estado || "activo"}><option value="activo">Activo</option><option value="reservado">Reservado</option><option value="vendido">Vendido</option></select></label>
+              <label className="campo chico">Ambientes<input name="ambientes" defaultValue={editando.ambientes || editando.descripcion || ""} placeholder="3 ambientes, 1 baño, balcón" /></label>
+              <label className="campo chico">Metros totales<input name="m2_totales" inputMode="decimal" defaultValue={editando.m2_totales || ""} /></label>
+              <label className="campo chico">Precio (USD)<input name="precio_usd" inputMode="numeric" defaultValue={editando.precio_usd || ""} /></label>
+              <label className="campo chico">Expensas (ARS)<input name="expensas_ars" inputMode="numeric" defaultValue={editando.expensas_ars || ""} /></label>
+              <label className="campo chico">Atiende
+                <select name="atiende" defaultValue={editando.atiende || "juan_buceta"}>{usuarios.filter((u) => (u.unidades || []).includes("inmobiliaria") || u.clave === "juan_buceta").map((u) => <option key={u.clave} value={u.clave}>{u.nombre}</option>)}</select></label>
+            </div>
+            <label className="campo chico">WhatsApp de quien atiende (con código de área)<input name="whatsapp_atiende" inputMode="tel" defaultValue={usuarios.find((u) => u.clave === (editando.atiende || "juan_buceta"))?.whatsapp || ""} placeholder="11 1234 5678" /></label>
+            <label className="campo chico">Lo mejor de la propiedad (2 o 3 líneas)<textarea name="destacados" rows={3} defaultValue={editando.destacados || ""} placeholder="A 2 cuadras del subte A, luminoso, para entrar a vivir" /></label>
+            <label className="campo chico">Link a fotos<input name="link_fotos" type="url" defaultValue={editando.link_fotos || ""} /></label>
+            <label className="campo chico">Link al video<input name="link_video" type="url" defaultValue={editando.link_video || ""} /></label>
+            <label className="campo chico">Ficha completa (portal o web)<input name="link_ficha" type="url" defaultValue={editando.link_ficha || ""} /></label>
+            <div className="fila" style={{ justifyContent: "flex-end", marginTop: 10 }}><button type="button" onClick={() => setEditando(null)}>Cancelar</button><button className="primario">Guardar</button></div>
+          </form>
+        </div>
+      )}
 
       {abierto && (
         <div className="modal-fondo" onClick={() => setAbierto(null)}>
