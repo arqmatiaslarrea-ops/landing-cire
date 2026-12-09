@@ -5,6 +5,7 @@ import { ACCIONES, type Accion } from "./acciones";
 
 type Props = {
   rel: any; contacto: any; puede: boolean;
+  inmueble?: string | null; // compradores: el inmueble del último anuncio que vio
   abrir: (que: NonNullable<Accion["abrir"]>) => void;
   alCambiar: () => void;
 };
@@ -13,7 +14,7 @@ const aLocal = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).
 const manana11 = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(11, 0, 0, 0); return d; };
 
 // "Qué hago ahora": las acciones recomendadas para la etapa en la que está la oportunidad.
-export default function AccionesSugeridas({ rel, contacto, puede, abrir, alCambiar }: Props) {
+export default function AccionesSugeridas({ rel, contacto, puede, inmueble, abrir, alCambiar }: Props) {
   const yo = useYo();
   const [pidiendo, setPidiendo] = useState<Accion | null>(null);
   const [cuando, setCuando] = useState(aLocal(manana11()));
@@ -28,7 +29,7 @@ export default function AccionesSugeridas({ rel, contacto, puede, abrir, alCambi
     setOcupado(true);
     const primero = contacto.nombre.split(" ")[0];
     if (a.wa) {
-      const url = waLink(contacto.telefono, a.wa.replace("{nombre}", primero).replace("{yo}", yo.nombre.split(" ")[0]));
+      const url = waLink(contacto.telefono, a.wa.replace("{nombre}", primero).replace("{yo}", yo.nombre.split(" ")[0]).replace(" {inmueble}", inmueble ? ` de ${inmueble}` : ""));
       if (url) window.open(url, "_blank", "noopener");
     }
     const pasos: string[] = [];
