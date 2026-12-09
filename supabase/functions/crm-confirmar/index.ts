@@ -11,11 +11,11 @@ Deno.serve(async (req) => {
   const t = new URL(req.url).searchParams.get("t") || "";
   if (!/^[a-f0-9]{24}$/.test(t)) return pagina("Link inválido", "Revisá que hayas abierto el link completo del mail.");
   const { data: m } = await sb.from("crm_reuniones").select("id,contact_id,unidad,inicio,estado").eq("token_confirmacion", t).maybeSingle();
-  if (!m) return pagina("No encontramos la reunión", "Puede que se haya reprogramado. Respondé el mail y lo vemos.");
+  if (!m) return pagina("No encontramos la reunión", "Puede que se haya reprogramado. Escribinos por <a href=\"https://wa.me/5491154950446\">WhatsApp</a> y lo vemos.");
   if (m.estado === "agendada") {
     await sb.from("crm_reuniones").update({ estado: "confirmada", confirmo_at: new Date().toISOString() }).eq("id", m.id);
     await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: "confirmo_reunion", detalle: { inicio: m.inicio } });
   }
   const h = new Date(m.inicio).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-  return pagina("¡Listo, quedó confirmada!", `Nos vemos el ${h}. Si te surge algo, respondé el mail del recordatorio.`);
+  return pagina("¡Listo, quedó confirmada!", `Nos vemos el ${h}. Si te surge algo, escribinos por <a href="https://wa.me/5491154950446">WhatsApp</a>.`);
 });

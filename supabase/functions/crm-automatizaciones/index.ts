@@ -40,10 +40,13 @@ const parrafos = (t: string) => t.split("\n").map((l) => {
 }).join("");
 
 // Mail de la secuencia de compradores: datos del inmueble que vio en el anuncio y botón al WhatsApp de quien atiende
+// "paula castello" o "PAULA CASTELLO" → "Paula Castello"
+const propio = (n: unknown) => String(n ?? "").trim().toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
 const miles = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 0 });
 const waDe = (tel: string, texto: string) => { let d = String(tel).replace(/\D/g, ""); if (d.length === 10) d = "549" + d; return `https://wa.me/${d}?text=${encodeURIComponent(texto)}`; };
-async function mailComprador(contactId: string, nombreCompleto: string, paso: any) {
-  const nombre = String(nombreCompleto).split(" ")[0];
+async function mailComprador(contactId: string, nombreCrudo: string, paso: any) {
+  const nombreCompleto = propio(nombreCrudo);
+  const nombre = nombreCompleto.split(" ")[0];
   const { data: leads } = await sb.from("crm_leads_meta").select("inmueble,creado").eq("contact_id", contactId).order("creado", { ascending: false });
   const slugs = [...new Set((leads || []).map((l: any) => l.inmueble).filter(Boolean))];
   const { data: inms } = slugs.length ? await sb.from("crm_inmuebles_venta").select("*").in("slug", slugs) : { data: [] as any[] };
@@ -113,7 +116,7 @@ async function secuencias() {
     if (Date.now() < new Date(i.inicio).getTime() + paso.dia * 864e5) continue;
     const { data: ya } = await sb.from("crm_envios").select("id").eq("inscripcion_id", i.id).eq("paso", i.paso_actual).neq("estado", "descartado").limit(1);
     if (ya && ya.length) continue;
-    const nombre = String(c.nombre).split(" ")[0];
+    const nombre = propio(c.nombre).split(" ")[0];
     let texto = { asunto: paso.asunto.replaceAll("{{nombre}}", nombre), cuerpo: paso.cuerpo.replaceAll("{{nombre}}", nombre) };
     let faltan = "";
     if (s.id === "compradores") ({ texto, faltan } = await mailComprador(i.contact_id, c.nombre, paso));
@@ -147,13 +150,13 @@ async function recordatorios() {
     const c = m.crm_contacts || {};
     const falta = new Date(m.inicio).getTime() - ahora;
     const anticipacion = new Date(m.inicio).getTime() - new Date(m.created_at).getTime();
-    const nombre = esc(String(c.nombre || "").split(" ")[0]);
+    const nombre = esc(propio(c.nombre).split(" ")[0]);
     const confirmar = `${FN}/crm-confirmar?t=${m.token_confirmacion}`;
     const enlace = m.link_reunion ? `<p>Link de la reunión: <a href="${esc(m.link_reunion)}">${esc(m.link_reunion)}</a></p>` : "";
     // El recordatorio de 24 h solo tiene sentido si se agendó con más de 6 h de anticipación
     if (m.estado !== "no_asistio" && c.email && falta > 3600e3 && falta <= 24 * 3600e3 && anticipacion > 6 * 3600e3 && !m.recordatorio_24h_at) {
       const esHoy = new Date(m.inicio).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" }) === new Date().toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
-      const r = await mail(c.email, `${esHoy ? "Hoy" : "Mañana"} tenemos la reunión, ${nombre}: ¿la confirmás?`, envolver(`<p>Hola ${nombre}, te recuerdo la reunión del <b>${HORA(m.inicio)}</b>.</p>${enlace}<p><a href="${confirmar}" style="background:#ff551a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Confirmo que voy</a></p>${bloqueVideo()}<p>Si no podés, respondé este mail y la pasamos a otro horario.</p>`));
+      const r = await mail(c.email, `${esHoy ? "Hoy" : "Mañana"} tenemos la reunión, ${nombre}: ¿la confirmás?`, envolver(`<p>Hola ${nombre}, te recuerdo la reunión del <b>${HORA(m.inicio)}</b>.</p>${enlace}<p><a href="${confirmar}" style="background:#ff551a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Confirmo que voy</a></p>${bloqueVideo()}<p>Si no podés, escribinos por <a href="${WHATSAPP}">WhatsApp</a> y la pasamos a otro horario.</p>`));
       await sb.from("crm_reuniones").update({ recordatorio_24h_at: new Date().toISOString() }).eq("id", m.id);
       await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: "recordatorio", detalle: { tipo: "24h", ok: r.ok, respuesta: r.txt } });
     }
@@ -182,7 +185,7 @@ async function recordatorios() {
       const { data: ya } = await sb.from("crm_activities").select("id").eq("contact_id", m.contact_id).eq("tipo", "reagenda").gte("created_at", m.inicio).maybeSingle();
       if (!ya) {
         let r = { ok: false, txt: "sin email" };
-        if (c.email) r = await mail(c.email, `${nombre}, ¿reagendamos?`, envolver(`<p>Hola ${nombre}, no pudimos encontrarnos en la reunión. ¿Te queda bien otro horario? Respondé este mail o escribinos por <a href="${WHATSAPP}">WhatsApp</a> y la coordinamos.</p>`));
+        if (c.email) r = await mail(c.email, `${nombre}, ¿reagendamos?`, envolver(`<p>Hola ${nombre}, no pudimos encontrarnos en la reunión. ¿Te queda bien otro horario? Escribinos por <a href="${WHATSAPP}">WhatsApp</a> y la coordinamos.</p>`));
         await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: "reagenda", detalle: { ok: r.ok, respuesta: r.txt } });
         await tareaUnica(m.contact_id, null, m.unidad, "No asistió a la reunión: reagendar por WhatsApp", m.responsable, "whatsapp");
       }

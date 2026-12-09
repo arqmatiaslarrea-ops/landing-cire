@@ -77,7 +77,7 @@ export default function Envios() {
                 <button className="link" onClick={(ev) => { ev.preventDefault(); descartar(e.id); }}>No enviar</button>
               </summary>
               <p className="sub" style={{ margin: "8px 0 0" }}>Para: {e.destino}</p>
-              <div style={{ whiteSpace: "pre-wrap", fontSize: 14, marginTop: 6 }}>{e.cuerpo}</div>
+              <VistaMail cuerpo={e.cuerpo} />
             </details>
           ))}
         </div>
@@ -94,5 +94,18 @@ export default function Envios() {
         ))}
       </div>
     </>
+  );
+}
+
+// Vista previa como la ve el lead: la línea "[boton] Texto | URL" sale como botón y los links se pueden abrir.
+function VistaMail({ cuerpo }: { cuerpo: string }) {
+  return (
+    <div className="vista-mail">
+      {String(cuerpo || "").split("\n").map((l, i) => {
+        const b = l.match(/^\[boton\]\s*(.+?)\s*\|\s*(https?:\/\/\S+)\s*$/);
+        if (b) return <p key={i}><a className="vista-mail-boton" href={b[2]} target="_blank" rel="noreferrer">{b[1]}</a></p>;
+        return <p key={i}>{l.split(/(https?:\/\/\S+)/g).map((t, j) => (/^https?:\/\//.test(t) ? <a key={j} href={t} target="_blank" rel="noreferrer">{t}</a> : t))}</p>;
+      })}
+    </div>
   );
 }
