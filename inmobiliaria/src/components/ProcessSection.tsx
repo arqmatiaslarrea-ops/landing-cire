@@ -1,92 +1,75 @@
-import { MessageSquare, Search, FileText, Handshake } from "lucide-react";
+import { mensajeDirecto, urlWhatsApp } from "@/data/formulario";
+import { track } from "@/lib/tracking";
 
-const steps = [
+// Proceso en el orden real: primero una conversación (obligatoria), después descubrimiento, visita si aplica,
+// oferta 48 h después de la visita y escritura en 90 días o menos.
+const pasos = [
   {
-    number: "01",
-    icon: MessageSquare,
-    title: "Contanos tu situación",
-    description: "Completá el formulario con los datos básicos de tu propiedad y el problema que enfrentás. Sin compromiso.",
-    time: "5 minutos",
+    plazo: "Hoy",
+    titulo: "Empezamos a hablar",
+    texto: "Escribinos por WhatsApp o agendá una llamada. Es el único camino: sin una primera conversación no podemos avanzar.",
   },
   {
-    number: "02",
-    icon: Search,
-    title: "Analizamos tu caso",
-    description: "Estudiamos la viabilidad legal, técnica y financiera. Si no podemos ayudarte, te lo decimos rápido y claro.",
-    time: "48 horas",
+    plazo: "30 min",
+    titulo: "Primer contacto de descubrimiento",
+    texto: "Te hacemos preguntas para entender la propiedad, los papeles, quiénes deciden y tus tiempos.",
   },
   {
-    number: "03",
-    icon: FileText,
-    title: "Recibís una oferta concreta",
-    description: "Si tu caso encaja, te presentamos una propuesta real con precio, condiciones y cronograma de cierre.",
-    time: "1 semana",
+    plazo: "A coordinar",
+    titulo: "Visitamos la propiedad",
+    texto: "Solo en los casos que aplican. La visita es sin cargo y la miramos con criterio de arquitecto.",
   },
   {
-    number: "04",
-    icon: Handshake,
-    title: "Cerramos la operación",
-    description: "Nos ocupamos de la documentación, estructuramos la compra según tu caso y escrituramos. Sin sorpresas.",
-    time: "45 días",
+    plazo: "48 h",
+    titulo: "Te hacemos la oferta",
+    texto: "48 horas después de la visita, por escrito y en dólares, con nuestro criterio de compra.",
+  },
+  {
+    plazo: "≤ 90 días*",
+    titulo: "Escrituramos",
+    texto: "El plazo estándar es de 90 días, lo que lleva fondear la compra. Con los papeles en orden y si el caso lo amerita, en menos de 30.",
   },
 ];
 
 const ProcessSection = () => {
   return (
-    <section className="py-20 md:py-28 bg-background-darker">
+    <section className="bg-background-darker py-20 md:py-28">
       <div className="container">
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <span className="text-primary font-semibold text-sm uppercase tracking-wider">
-            Proceso simple
-          </span>
-          <h2 className="text-3xl md:text-4xl font-display font-bold text-foreground mt-3 mb-4">
-            Así trabajamos
-          </h2>
-          <p className="text-lg text-muted-foreground">
-            Sin idas y vueltas. Sin visitas masivas. Sin meses de espera.
-            Un proceso diseñado para resolver, no para entretener.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <h2 className="text-4xl md:text-6xl text-foreground text-balance max-w-3xl leading-[0.95]">Cómo es el proceso</h2>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={urlWhatsApp(mensajeDirecto())} target="_blank" rel="noopener noreferrer"
+              onClick={() => track("whatsapp_click", { location: "proceso" })}
+              className="recorte-chico bg-primary px-5 py-3 font-bold text-white hover:bg-[#E8440C]"
+            >
+              Escribir por WhatsApp
+            </a>
+            <a href="#formulario" className="border border-[#5A5A5A] px-5 py-3 font-bold text-foreground hover:border-foreground">
+              Completar la ficha y agendar
+            </a>
+          </div>
         </div>
 
-        {/* Steps */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {steps.map((step, index) => (
-            <div key={index} className="relative">
-              {/* Connector line (hidden on last item and mobile) */}
-              {index < steps.length - 1 && (
-                <div className="hidden lg:block absolute top-12 left-1/2 w-full h-0.5 bg-gradient-to-r from-primary/50 to-primary/10" />
-              )}
-              
-              <div className="gradient-card rounded-2xl p-6 shadow-card border border-border/30 h-full relative z-10">
-                {/* Number badge */}
-                <div className="absolute -top-3 -right-3 w-12 h-12 rounded-full gradient-primary flex items-center justify-center shadow-button">
-                  <span className="font-display font-bold text-primary-foreground">{step.number}</span>
-                </div>
-
-                <div className="space-y-4">
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
-                    <step.icon className="w-6 h-6 text-primary" />
-                  </div>
-                  
-                  <h3 className="text-lg font-display font-bold text-foreground pr-8">
-                    {step.title}
-                  </h3>
-                  
-                  <p className="text-sm text-muted-foreground">
-                    {step.description}
-                  </p>
-                  
-                  <div className="pt-2">
-                    <span className="text-xs font-medium text-primary bg-primary/10 px-3 py-1 rounded-full">
-                      {step.time}
-                    </span>
-                  </div>
-                </div>
+        <ol className="relative mt-16 grid lg:grid-cols-5 gap-y-10 lg:gap-x-0">
+          <span aria-hidden="true" className="hidden lg:block absolute left-0 right-0 top-[1.15rem] h-[3px] bg-primary" />
+          <span aria-hidden="true" className="lg:hidden absolute left-[1.15rem] top-2 bottom-2 w-[3px] bg-primary" />
+          {pasos.map((p, i) => (
+            <li key={p.titulo} className="relative grid grid-cols-[2.3rem_1fr] gap-x-5 lg:block lg:pr-8">
+              <span className={`relative z-10 flex h-[2.3rem] w-[2.3rem] items-center justify-center text-lg font-extrabold ${i === 0 ? "bg-white text-[#1C1C1C]" : "bg-primary text-white"}`}>
+                {i + 1}
+              </span>
+              <div className="lg:mt-7">
+                <p className="text-3xl md:text-4xl font-extrabold text-foreground leading-none tracking-tight">{p.plazo}</p>
+                <h3 className="mt-3 text-lg font-bold text-foreground">{p.titulo}</h3>
+                <p className="mt-1.5 text-muted-foreground leading-relaxed">{p.texto}</p>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
+        <p className="mt-12 text-xs text-muted-foreground">
+          * Desde que aceptás la oferta, con la documentación en regla.
+        </p>
       </div>
     </section>
   );

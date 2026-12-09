@@ -37,6 +37,10 @@ async function cargarMails() {
   MAIL_CALENDARIO = env("CRM_MAIL_CALENDARIO") || duenoCal(cal?.ics_url) || MAIL_MATI;
 }
 const CRM = "https://landing-cire.vercel.app";
+// Video de nutrición antes de la llamada (YouTube). Se carga como secreto CRM_VIDEO_PRELLAMADA; si falta, el mail sale sin el link.
+const VIDEO = env("CRM_VIDEO_PRELLAMADA");
+const PREPARACION = `<p><b>Para aprovechar la llamada:</b><br>· Buscá un lugar silencioso y reservá 30 minutos sin apuro.<br>· Si los tenés a mano, tené cerca la dirección exacta y los papeles de la propiedad (no hace falta tener todo).<br>· Si deciden varias personas, sumalas a la llamada.</p>`;
+const bloqueVideo = () => VIDEO ? `<p><a href="${VIDEO}" style="background:#ff551a;color:#fff;padding:10px 16px;text-decoration:none;font-weight:bold">Mirá el video antes de la llamada</a></p>` : "";
 // Respaldo si la tabla crm_feriados no está disponible
 const FERIADOS_RESPALDO = ["2026-12-07", "2026-12-08", "2026-12-25", "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-24", "2027-03-25", "2027-03-26", "2027-04-02", "2027-05-25", "2027-06-21", "2027-07-09", "2027-08-16", "2027-10-11", "2027-12-08"];
 
@@ -104,7 +108,8 @@ function ics(metodo: "REQUEST" | "CANCEL", uid: string, secuencia: number, ini: 
     `SUMMARY:${icsTexto(titulo)}`, `DESCRIPTION:${icsTexto(desc)}`, `ORGANIZER;CN="Matías Larrea":mailto:${MAIL_REMITENTE}`,
     `ATTENDEE;CN="${icsTexto(invitado.nombre)}";ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${invitado.email}`,
     `STATUS:${metodo === "CANCEL" ? "CANCELLED" : "CONFIRMED"}`, `SEQUENCE:${secuencia}`,
-    ...(metodo === "REQUEST" ? ["BEGIN:VALARM", "TRIGGER:-PT30M", "ACTION:DISPLAY", "DESCRIPTION:Llamada", "END:VALARM"] : []),
+    // Avisos del calendario: un día, una hora y 15 minutos antes
+    ...(metodo === "REQUEST" ? ["P1D", "PT1H", "PT15M"].flatMap((t) => ["BEGIN:VALARM", `TRIGGER:-${t}`, "ACTION:DISPLAY", `DESCRIPTION:${icsTexto(titulo)}`, "END:VALARM"]) : []),
     "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n");
 }
@@ -178,7 +183,7 @@ Deno.serve(async (req) => {
     const fin = new Date(ini.getTime() + DURACION_MIN * 6e4);
     // Antes de confirmar se trae el calendario de Mati al momento (por si creó un evento en los últimos minutos)
     const { data: secInt } = await sb.rpc("crm_secreto", { p_nombre: "crm_secreto_interno" });
-    if (secInt) await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/crm-calendario`, { method: "POST", headers: { "Content-Type": "application/json", "x-crm-secreto": secInt }, body: JSON.stringify({ usuario: RESPONSABLE }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+    if (secInt) await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/crm-calendario`, { method: "POST", headers: { "Content-Type": "application/json", "x-crm-secreto": secInt }, body: JSON.stringify({ usuario: RESPONSABLE }), signal: AbortSignal.timeout(2500) }).catch(() => null);
     const disp = await disponibilidad();
     if (!disp.some((x) => x.horarios.some((h) => new Date(h.inicio).getTime() === ini.getTime()))) return json({ error: "Ese horario se acaba de ocupar. Elegí otro.", dias: disp }, 409);
 
@@ -187,7 +192,9 @@ Deno.serve(async (req) => {
 
     // Una sola llamada futura por persona
     const { data: previa } = await sb.from("crm_reuniones").select("inicio").eq("contact_id", cid).in("estado", ["agendada", "confirmada"]).gt("inicio", new Date().toISOString()).limit(1).maybeSingle();
-    if (previa) return json({ error: `Ya tenés una llamada agendada el ${HORA(new Date(previa.inicio))}. Si querés cambiarla, respondé el mail de confirmación.` }, 409);
+    // No se mueve desde la web (cualquiera podría escribir el teléfono de otro): se le muestra la que ya tiene,
+    // con la opción de pedir otro horario por WhatsApp. Antes devolvía solo un error y la pantalla quedaba trabada.
+    if (previa) return json({ ya_agendada: true, inicio: previa.inicio, etiqueta: HORA(new Date(previa.inicio)), error: `Ya tenés una llamada agendada el ${HORA(new Date(previa.inicio))}.` }, 409);
 
     const embudo = unidad === "desarrolladora" ? "inversores" : "vendedores_motivados";
     const { data: rel } = await sb.from("crm_relations").select("id").eq("contact_id", cid).eq("embudo", embudo).maybeSingle();
@@ -201,19 +208,26 @@ Deno.serve(async (req) => {
     const uid = `reserva-${reu.id}@cire`;
     await sb.from("crm_reuniones").update({ google_event_id: uid }).eq("id", reu.id);
     const nota = limpio(d.nota, 300);
-    await sb.from("crm_activities").insert({ contact_id: cid, unidad, tipo: "reunion_agendada", autor: "sistema", detalle: { inicio: ini.toISOString(), titulo, origen: tabla, nota } });
-    await sb.from("crm_tareas").insert({ contact_id: cid, relation_id: rel?.id || null, unidad, tipo: "reunion", titulo: `Preparar la llamada con ${nombre}`, vence: new Date(Math.max(Date.now(), ini.getTime() - 2 * 3600e3)).toISOString(), responsable: RESPONSABLE, prioridad: "normal", origen: "automatizacion" });
-    await sb.from("crm_notificaciones").insert({ para: RESPONSABLE, tipo: "aviso", titulo: `Llamada agendada: ${nombre}`, detalle: `${HORA(ini)} · ${telefono || email || ""}`, link: `/contactos/${cid}` });
+    await Promise.all([
+      sb.from("crm_activities").insert({ contact_id: cid, unidad, tipo: "reunion_agendada", autor: "sistema", detalle: { inicio: ini.toISOString(), titulo, origen: tabla, nota } }),
+      sb.from("crm_tareas").insert({ contact_id: cid, relation_id: rel?.id || null, unidad, tipo: "reunion", titulo: `Preparar la llamada con ${nombre}`, vence: new Date(Math.max(Date.now(), ini.getTime() - 2 * 3600e3)).toISOString(), responsable: RESPONSABLE, prioridad: "normal", origen: "automatizacion" }),
+      sb.from("crm_notificaciones").insert({ para: RESPONSABLE, tipo: "aviso", titulo: `Llamada agendada: ${nombre}`, detalle: `${HORA(ini)} · ${telefono || email || ""}`, link: `/contactos/${cid}` }),
+    ]);
 
     const n = esc(nombre), primer = esc(nombre.split(" ")[0]);
     const desc = `Te llamamos al ${telefono || "teléfono que nos dejaste"}.${nota ? `\n${nota}` : ""}\nSi necesitás cambiar el horario, respondé el mail de confirmación.`;
     const descMati = `${unidad === "desarrolladora" ? "Inversor" : "Vendedor"} desde la landing.\nTeléfono: ${telefono || "—"}\nEmail: ${email || "—"}${nota ? `\n${nota}` : ""}\nFicha: ${CRM}/contactos/${cid}`;
     const resumen = `<p><b>${n}</b> agendó una llamada desde la landing de ${unidad === "desarrolladora" ? "inversores" : "la inmobiliaria"}.</p><p><b>${HORA(ini)}</b> (${DURACION_MIN} min)<br>Teléfono: ${esc(telefono || "—")}<br>Email: ${esc(email || "—")}</p>${nota ? `<p>${esc(nota)}</p>` : ""}<p><a href="${CRM}/contactos/${cid}">Abrir la ficha en el CRM</a></p>`;
-    const enviados: any = {};
-    enviados.calendario = await mail(MAIL_CALENDARIO, titulo, resumen, { ics: ics("REQUEST", uid, 0, ini, fin, titulo, descMati, { email: MAIL_CALENDARIO, nombre: "Matías Larrea" }), metodo: "REQUEST" });
-    enviados.mati = MAIL_MATI && MAIL_MATI !== MAIL_CALENDARIO ? await mail(MAIL_MATI, `Llamada agendada: ${nombre} · ${HORA(ini)}`, resumen) : null;
-    if (email) enviados.lead = await mail(email, `Listo, ${nombre.split(" ")[0]}: te llamamos el ${HORA(ini)}`, `<p>Hola ${primer}, quedó agendada la llamada con el Arq. Matías Larrea.</p><p><b>${HORA(ini)}</b> · ${DURACION_MIN} minutos<br>Te llamamos al ${esc(telefono || "teléfono que nos dejaste")}.</p><p>Si no podés, respondé este mail y la pasamos a otro horario.</p>`, { ics: ics("REQUEST", uid, 0, ini, fin, "Llamada con Matías Larrea (CIRE)", desc, { email, nombre }), metodo: "REQUEST" });
-    await sb.from("crm_activities").insert({ contact_id: cid, unidad, tipo: "invitacion_calendario", autor: "sistema", detalle: enviados });
+    // Los mails salen en segundo plano: la persona ve la confirmación en el momento, sin esperar a Resend.
+    const enviar = (async () => {
+      const enviados: any = {};
+      enviados.calendario = await mail(MAIL_CALENDARIO, titulo, resumen, { ics: ics("REQUEST", uid, 0, ini, fin, titulo, descMati, { email: MAIL_CALENDARIO, nombre: "Matías Larrea" }), metodo: "REQUEST" });
+      enviados.mati = MAIL_MATI && MAIL_MATI !== MAIL_CALENDARIO ? await mail(MAIL_MATI, `Llamada agendada: ${nombre} · ${HORA(ini)}`, resumen) : null;
+      if (email) enviados.lead = await mail(email, `Listo, ${nombre.split(" ")[0]}: te llamamos el ${HORA(ini)}`, `<p>Hola ${primer}, quedó agendada la llamada con el Arq. Matías Larrea.</p><p><b>${HORA(ini)}</b> · ${DURACION_MIN} minutos<br>Te llamamos al ${esc(telefono || "teléfono que nos dejaste")}.</p>${bloqueVideo()}${PREPARACION}<p>Te vamos a mandar un recordatorio un día antes, una hora antes y 15 minutos antes. Si no podés, respondé este mail y la pasamos a otro horario.</p>`, { ics: ics("REQUEST", uid, 0, ini, fin, "Llamada con Matías Larrea (CIRE)", desc, { email, nombre }), metodo: "REQUEST" });
+      await sb.from("crm_activities").insert({ contact_id: cid, unidad, tipo: "invitacion_calendario", autor: "sistema", detalle: enviados });
+    })().catch((e) => console.error("invitaciones", e));
+    // @ts-ignore EdgeRuntime existe en Supabase Edge Functions
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(enviar); else await enviar;
 
     return json({ ok: true, inicio: ini.toISOString(), etiqueta: HORA(ini) });
   } catch (_e) {

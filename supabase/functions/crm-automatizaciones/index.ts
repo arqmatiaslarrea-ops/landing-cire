@@ -1,5 +1,5 @@
 // Automatizaciones del CRM. La dispara pg_cron (sin consumo de IA):
-// - "ciclo" cada 5 min: secuencias, envíos aprobados, recordatorios de reuniones y avisos de handoff.
+// - "ciclo" cada 5 min: secuencias, envíos aprobados, recordatorios de reuniones (24 h, 1 h y 15 min) y avisos de handoff.
 // - "aviso_tanda" L a V 8:55: tanda de 5 recontactos, alertas del día y compradores nuevos.
 // - "reporte_semanal" lunes 8:00: actividad propia y de los socios, solo a Mati.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
@@ -10,6 +10,10 @@ const FN = "https://dhbyfrjkeecuvlkqlbne.supabase.co/functions/v1";
 const REMITENTE = (Deno.env.get("CRM_REMITENTE") || "").trim() || "CIRE <crm@rankaagency.com>"; // secreto CRM_REMITENTE
 let RESPONDER_A = (Deno.env.get("CRM_RESPONDER_A") || "").trim(); // secreto CRM_RESPONDER_A; si falta, el mail del usuario "mati"
 const WHATSAPP = "https://wa.me/5491154950446";
+// Video de nutrición antes de la llamada (secreto CRM_VIDEO_PRELLAMADA). Si falta, los recordatorios salen sin el link.
+const VIDEO = (Deno.env.get("CRM_VIDEO_PRELLAMADA") || "").trim();
+const bloqueVideo = () => VIDEO ? `<p><a href="${VIDEO}" style="background:#ff551a;color:#fff;padding:10px 16px;text-decoration:none;font-weight:bold">Mirá el video antes de la llamada</a></p>` : "";
+const PREPARACION = `<p>Buscá un lugar silencioso y reservá 30 minutos sin apuro. Si deciden varias personas, sumalas a la llamada.</p>`;
 const HORA = (d: string | Date) => new Date(d).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + " h";
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
@@ -109,14 +113,27 @@ async function recordatorios() {
     // El recordatorio de 24 h solo tiene sentido si se agendó con más de 6 h de anticipación
     if (m.estado !== "no_asistio" && c.email && falta > 3600e3 && falta <= 24 * 3600e3 && anticipacion > 6 * 3600e3 && !m.recordatorio_24h_at) {
       const esHoy = new Date(m.inicio).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" }) === new Date().toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
-      const r = await mail(c.email, `${esHoy ? "Hoy" : "Mañana"} tenemos la reunión, ${nombre}: ¿la confirmás?`, envolver(`<p>Hola ${nombre}, te recuerdo la reunión del <b>${HORA(m.inicio)}</b>.</p>${enlace}<p><a href="${confirmar}" style="background:#ff551a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Confirmo que voy</a></p><p>Si no podés, respondé este mail y la pasamos a otro horario.</p>`));
+      const r = await mail(c.email, `${esHoy ? "Hoy" : "Mañana"} tenemos la reunión, ${nombre}: ¿la confirmás?`, envolver(`<p>Hola ${nombre}, te recuerdo la reunión del <b>${HORA(m.inicio)}</b>.</p>${enlace}<p><a href="${confirmar}" style="background:#ff551a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Confirmo que voy</a></p>${bloqueVideo()}<p>Si no podés, respondé este mail y la pasamos a otro horario.</p>`));
       await sb.from("crm_reuniones").update({ recordatorio_24h_at: new Date().toISOString() }).eq("id", m.id);
       await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: "recordatorio", detalle: { tipo: "24h", ok: r.ok, respuesta: r.txt } });
     }
-    if (m.estado !== "no_asistio" && c.email && falta > 0 && falta <= 3600e3 && !m.recordatorio_1h_at) {
-      const r = await mail(c.email, `En una hora nos vemos, ${nombre}`, envolver(`<p>Hola ${nombre}, en una hora arranca la reunión (${HORA(m.inicio)}).</p>${enlace}`));
+    if (m.estado !== "no_asistio" && c.email && falta > 20 * 6e4 && falta <= 3600e3 && !m.recordatorio_1h_at) {
+      const r = await mail(c.email, `En una hora nos vemos, ${nombre}`, envolver(`<p>Hola ${nombre}, en una hora arranca la reunión (${HORA(m.inicio)}).</p>${enlace}${PREPARACION}${bloqueVideo()}`));
       await sb.from("crm_reuniones").update({ recordatorio_1h_at: new Date().toISOString() }).eq("id", m.id);
       await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: "recordatorio", detalle: { tipo: "1h", ok: r.ok, respuesta: r.txt } });
+    }
+    // 15 minutos antes: aviso al lead y al responsable (el ciclo corre cada 5 min, así que llega entre 15 y 10 min antes)
+    if (["agendada", "confirmada"].includes(m.estado) && falta > 0 && falta <= 15 * 6e4) {
+      const { data: ya15 } = await sb.from("crm_activities").select("id").eq("contact_id", m.contact_id).eq("tipo", "recordatorio").eq("detalle->>tipo", "15m").gte("created_at", new Date(ahora - 3600e3).toISOString()).limit(1);
+      if (!ya15 || !ya15.length) {
+        let r = { ok: false, txt: "sin email" };
+        if (c.email) r = await mail(c.email, `En 15 minutos te llamamos, ${nombre}`, envolver(`<p>Hola ${nombre}, en 15 minutos te llamamos al ${esc(c.telefono || "teléfono que nos dejaste")} (${HORA(m.inicio)}).</p>${enlace}<p>Si podés, buscá un lugar tranquilo. Nos vemos en un rato.</p>`));
+        const resp = await responsableActivo(m.responsable);
+        await sb.from("crm_notificaciones").insert({ para: resp, tipo: "aviso", titulo: `En 15 min: llamada con ${c.nombre || "un contacto"}`, detalle: `${HORA(m.inicio)} · ${c.telefono || c.email || ""}`, link: `/contactos/${m.contact_id}` });
+        const mailResp = await emailDe(resp);
+        if (mailResp) await mail(mailResp, `En 15 min: llamada con ${c.nombre || "un contacto"}`, envolver(`<p><b>${esc(c.nombre || "")}</b> · ${HORA(m.inicio)}<br>Teléfono: ${esc(c.telefono || "—")}</p><p><a href="${CRM}/contactos/${m.contact_id}">Abrir la ficha y el guion</a></p>`));
+        await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: "recordatorio", detalle: { tipo: "15m", ok: r.ok, respuesta: r.txt } });
+      }
     }
     const horaCorta = new Date(m.inicio).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     if (m.estado === "agendada" && falta > 0 && falta <= 3 * 3600e3) await tareaUnica(m.contact_id, null, m.unidad, `No confirmó la reunión de las ${horaCorta}: llamar`, m.responsable, "llamar");

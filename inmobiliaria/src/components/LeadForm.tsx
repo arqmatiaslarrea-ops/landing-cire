@@ -1,1115 +1,547 @@
-import { useState, useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { ToastAction } from "@/components/ui/toast";
-import {
-  CheckCircle,
-  ArrowRight,
-  Clock,
-  AlertTriangle,
-  Calendar,
-  MessageCircle,
-  MapPin,
-  XCircle,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
 import AgendaLlamada from "@/components/AgendaLlamada";
+import { track, getAttribution } from "@/lib/tracking";
+import {
+  AFECTACIONES, AMBIENTES, BARRIOS, DATOS_VACIOS, FUERA_DE_CABA, PLAZOS, PRECIOS, RELACIONES, SITUACIONES, TIPOS,
+  calificar, leerAngulo, urlWhatsApp, mensajeFicha, URGENCIAS, type Datos,
+} from "@/data/formulario";
 
-const WHATSAPP_NUMBER = "5491154950446";
+// Formulario v2 (06/12/2026): con fricción a propósito. Filtra y califica antes de que hable una persona.
+// Lo que se pregunta acá el bot no lo vuelve a preguntar: viaja al perfil del vendedor en el CRM.
+
 const DUPLICATE_KEY = "cire_form_submitted";
-const ACTION_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutos
-// Anti-spam: localStorage duplicate check is the primary protection
+const ACTION_TIMEOUT_MS = 5 * 60 * 1000;
 
-const problemTypeLabels: Record<string, string> = {
-  herencia: "Propiedad heredada",
-  deterioro: "Propiedad en mal estado",
-  legal: "Problemas legales",
-  inversion: "Inversión que no funcionó",
-  otro: "Otra situación compleja",
-};
+const PASOS = ["La propiedad", "Quién vende", "Su situación", "Tiempos y precio", "Tus datos"];
 
-const urgencyLabels: Record<string, string> = {
-  urgente: "Urgente (menos de 2 meses)",
-  pronto: "Pronto (2-6 meses)",
-  flexible: "Flexible",
-};
+// ---------- piezas de interfaz ----------
+const Opcion = ({ activo, onClick, children, multiple = false, peligro = false }: {
+  activo: boolean; onClick: () => void; children: React.ReactNode; multiple?: boolean; peligro?: boolean;
+}) => (
+  <button
+    type="button"
+    role={multiple ? "checkbox" : "radio"}
+    aria-checked={activo}
+    onClick={onClick}
+    className={`opcion ${activo ? (peligro ? "opcion-peligro" : "opcion-activa") : ""}`}
+  >
+    <span aria-hidden="true" className={`marca ${multiple ? "" : "marca-redonda"}`} />
+    <span>{children}</span>
+  </button>
+);
 
-const priceLabels: Record<string, string> = {
-  realista: "Precio justo por venta rápida",
-  flexible: "Dispuesto a negociar",
-  maximo: "Precio máximo de mercado",
-};
+const Pregunta = ({ titulo, ayuda, id }: { titulo: string; ayuda?: string; id?: string }) => (
+  <div className="mb-3">
+    <p id={id} className="font-bold text-foreground leading-snug">{titulo}</p>
+    {ayuda && <p className="mt-0.5 text-sm text-muted-foreground">{ayuda}</p>}
+  </div>
+);
 
-const propertyTypeOptions = [
-  "Departamento",
-  "Casa",
-  "Ph",
-  "Lote",
-  "Comercio",
-  "Galpón",
-  "Otro",
-];
+const Campo = ({ id, label, opcional, children }: { id: string; label: string; opcional?: boolean; children: React.ReactNode }) => (
+  <div>
+    <label htmlFor={id} className="block text-sm font-semibold text-foreground mb-1.5">
+      {label} {opcional && <span className="font-normal text-muted-foreground">(opcional)</span>}
+    </label>
+    {children}
+  </div>
+);
 
-const roomsCountOptions = [
-  "Monoambiente",
-  "Dos Ambientes",
-  "Tres Ambientes",
-  "Cuatro Ambientes",
-  "Mas de 4 Ambientes",
-];
+const Aviso = ({ children, tono = "neutro" }: { children: React.ReactNode; tono?: "neutro" | "corte" }) => (
+  <div role="status" className={`aviso ${tono === "corte" ? "aviso-corte" : ""}`}>{children}</div>
+);
 
-const LeadForm = () => {
-  const { toast } = useToast();
-  const [step, setStep] = useState(1);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [isSavingToSheet, setIsSavingToSheet] = useState(false);
-  const [sheetSaveError, setSheetSaveError] = useState<string | null>(null);
-  const [alreadySubmitted, setAlreadySubmitted] = useState(false);
-  const [actionTaken, setActionTaken] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const alertTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const formStartedRef = useRef(false);
+// ---------- formulario ----------
+const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
+  const [paso, setPaso] = useState(0);
+  const [d, setD] = useState<Datos>(DATOS_VACIOS);
+  const [enviado, setEnviado] = useState(false);
+  const [yaEnvio, setYaEnvio] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
+  const [leadId, setLeadId] = useState<string | null>(null);
+  const [ref, setRef] = useState<string | null>(null);
+  const [agendando, setAgendando] = useState(false);
+  const [intento, setIntento] = useState(false); // muestra los faltantes recién cuando intenta avanzar
+  const accionRef = useRef(false);
+  const alertaRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const empezoRef = useRef(false);
+  const cajaRef = useRef<HTMLDivElement>(null);
+  const angulo = useRef("");
 
-  const pushFormStartToDataLayer = () => {
-    if (typeof window === "undefined") return;
-    if (formStartedRef.current) return;
-    formStartedRef.current = true;
-    (window as any).dataLayer = (window as any).dataLayer || [];
-    (window as any).dataLayer.push({
-      event: "lead_form_start",
-      form_name: "CIRE vendedores",
-      form_id: "lead_form",
-      page: window.location.pathname,
+  useEffect(() => {
+    angulo.current = leerAngulo();
+    if (localStorage.getItem(DUPLICATE_KEY)) setYaEnvio(true);
+    return () => { if (alertaRef.current) clearTimeout(alertaRef.current); };
+  }, []);
+
+  // Situación elegida en otra parte de la página: precarga la respuesta
+  useEffect(() => {
+    if (situacion) setD((p) => ({ ...p, problemType: situacion }));
+  }, [situacion]);
+
+  const set = <K extends keyof Datos>(k: K, v: Datos[K]) => {
+    if (!empezoRef.current) {
+      empezoRef.current = true;
+      track("lead_form_start", { form_name: "CIRE vendedores", form_id: "lead_form", form_version: "v2" });
+    }
+    setD((p) => ({ ...p, [k]: v }));
+  };
+
+  // Si deja de ser urgente, se borra la respuesta de 30-45 días (no aplica: plazo estándar de 90)
+  const elegirUrgencia = (v: string) => {
+    set("urgency", v);
+    if (v !== "urgente") setD((p) => ({ ...p, closeIn45: "", timeRestriction: "" }));
+  };
+
+  const toggleAfectacion = (v: string) => {
+    setD((p) => {
+      let a = p.afectaciones.includes(v) ? p.afectaciones.filter((x) => x !== v) : [...p.afectaciones, v];
+      if (v === "ninguna" || v === "no_se") a = a.includes(v) ? [v] : [];
+      else a = a.filter((x) => x !== "ninguna" && x !== "no_se");
+      return { ...p, afectaciones: a };
     });
   };
 
-  const [formData, setFormData] = useState({
-    isInCaba: "",
-    problemType: "",
-    urgency: "",
-    priceExpectation: "",
-    propertyType: "",
-    roomsCount: "",
-    name: "",
-    phone: "",
-    email: "",
-    propertyAddress: "",
-    neighborhood: "",
-    expectedPrice: "",
-    additionalInfo: "",
-    hasExpenses: "",
-    propertySize: "",
-    whatsappConsent: "",
-  });
+  // ---------- validación por paso ----------
+  const fueraDeCaba = d.neighborhood === FUERA_DE_CABA;
+  const ocupada = d.afectaciones.includes("ocupada");
+  const varios = d.ownership === "copropietario" || d.ownership === "heredero_declaratoria";
+  const linkOk = d.listed !== "si" || /^https?:\/\/\S+\.\S+/i.test(d.listingUrl.trim());
+  const telOk = /^[\d\s\-+()]{8,20}$/.test(d.phone.trim());
+  const mailOk = !d.email || /^\S+@\S+\.\S+$/.test(d.email.trim());
 
-  // Check for duplicate submission on mount
-  useEffect(() => {
-    const submitted = localStorage.getItem(DUPLICATE_KEY);
-    if (submitted) {
-      setAlreadySubmitted(true);
-    }
-  }, []);
+  const faltantes: string[][] = [
+    [
+      !d.propertyAddress.trim() && "la dirección",
+      !d.neighborhood && "el barrio",
+      !d.propertyType && "el tipo de propiedad",
+      !d.propertySize.trim() && "los metros aproximados",
+    ].filter(Boolean) as string[],
+    [
+      !d.ownership && "tu relación con la propiedad",
+      varios && !d.ownersCount && "cuántos dueños son",
+      (varios || d.ownership === "familiar") && !d.ownersAgree && "si están de acuerdo en vender",
+    ].filter(Boolean) as string[],
+    [
+      !d.problemType && "qué describe tu caso",
+      d.afectaciones.length === 0 && "si tiene alguna afectación",
+      !d.listed && "si está publicada",
+      !linkOk && "el link de la publicación",
+    ].filter(Boolean) as string[],
+    [
+      !d.urgency && "para cuándo necesitás vender",
+      d.urgency === "urgente" && !d.closeIn45 && "si avanzarías en 30 a 45 días",
+      d.urgency === "urgente" && d.closeIn45 === "con_restriccion" && !d.timeRestriction.trim() && "cuál es la restricción",
+      !d.priceExpectation && "qué esperás del precio",
+    ].filter(Boolean) as string[],
+    [
+      d.name.trim().length < 2 && "tu nombre",
+      !telOk && "un celular válido",
+      !mailOk && "un email válido",
+      !d.whatsappConsent && "tu autorización para contactarte",
+    ].filter(Boolean) as string[],
+  ];
+  const bloqueado = (paso === 0 && fueraDeCaba) || (paso === 2 && ocupada);
 
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (alertTimeoutRef.current) {
-        clearTimeout(alertTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  const handleChange = (field: string, value: string) => {
-    pushFormStartToDataLayer();
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const irA = (n: number) => {
+    setPaso(n);
+    setIntento(false);
+    track("lead_form_step", { form_version: "v2", step: n + 1 });
+    requestAnimationFrame(() => cajaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const siguiente = () => {
+    if (bloqueado) return;
+    if (faltantes[paso].length) { setIntento(true); return; }
+    if (paso < PASOS.length - 1) irA(paso + 1);
   };
 
-  const buildLeadPayload = () => ({
-    name: formData.name,
-    email: formData.email,
-    phone: formData.phone,
-    propertyAddress: formData.propertyAddress,
-    neighborhood: formData.neighborhood,
-    propertyType: formData.propertyType,
-    roomsCount: formData.roomsCount,
-    problemType: problemTypeLabels[formData.problemType] || formData.problemType,
-    urgency: urgencyLabels[formData.urgency] || formData.urgency,
-    priceExpectation:
-      priceLabels[formData.priceExpectation] || formData.priceExpectation,
-    expectedPrice: formData.expectedPrice,
-    additionalInfo: formData.additionalInfo,
-    hasExpenses: formData.hasExpenses,
-    propertySize: formData.propertySize,
-    consentWhatsapp: formData.whatsappConsent === "si" ? "Sí" : "No",
+  // ---------- envío ----------
+  const etiquetaPrecio = PRECIOS.find((p) => p.valor === d.priceExpectation)?.etiqueta || d.priceExpectation;
+  const etiquetaSituacion = SITUACIONES.find((s) => s.valor === d.problemType)?.texto || d.problemType;
+  const urgenciaCompat = URGENCIAS.find((u) => u.valor === d.urgency)?.texto || "";
+
+  const payload = () => ({
+    formVersion: "v2",
+    name: d.name.trim(), email: d.email.trim(), phone: d.phone.trim(),
+    propertyAddress: d.propertyAddress.trim(), neighborhood: d.neighborhood,
+    propertyType: d.propertyType, roomsCount: d.roomsCount, propertySize: d.propertySize.trim(), hasExpenses: d.hasExpenses.trim(),
+    problemType: etiquetaSituacion, urgency: urgenciaCompat,
+    priceExpectation: etiquetaPrecio, expectedPrice: d.expectedPrice.trim(),
+    additionalInfo: d.additionalInfo.trim(),
+    consentWhatsapp: d.whatsappConsent ? "Sí" : "No",
+    ownership: d.ownership, ownersCount: d.ownersCount, ownersAgree: d.ownersAgree,
+    afectaciones: d.afectaciones, listed: d.listed, listingUrl: d.listingUrl.trim(),
+    closeIn45: d.closeIn45, timeRestriction: d.timeRestriction.trim(),
+    angle: angulo.current, website: d.website,
+    attribution: getAttribution(),
   });
 
-  const saveToGoogleSheets = async () => {
-    setIsSavingToSheet(true);
-    setSheetSaveError(null);
-
+  const guardar = async () => {
+    setGuardando(true);
+    setErrorGuardado(null);
     try {
-      const { data, error } = await supabase.functions.invoke("inmo-submit-lead", {
-        body: buildLeadPayload(),
-      });
-
+      const { data, error } = await supabase.functions.invoke("inmo-submit-lead", { body: payload() });
       if (error) throw new Error(error.message || "No pudimos guardar tus datos");
       if ((data as any)?.error) throw new Error((data as any).error);
-      if ((data as any)?.id) setLeadId((data as any).id);
-
-      console.log("Lead guardado en Google Sheets exitosamente");
-      return true;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Error desconocido";
-      console.error("Error enviando a Google Sheets:", err);
-      setSheetSaveError(message);
-
-      toast({
-        title: "No pudimos guardar tus datos",
-        description:
-          "Podés continuar por WhatsApp igual. También podés reintentar desde la siguiente pantalla.",
-        variant: "destructive",
+      const id = (data as any)?.id ?? null;
+      const r = (data as any)?.ref || (id ? `L-${String(id).replace(/-/g, "").slice(0, 4).toUpperCase()}` : null);
+      setLeadId(id);
+      setRef(r);
+      track("lead_form_submit", {
+        form_name: "CIRE vendedores", form_id: "lead_form", form_version: "v2", lead_id: id,
+        calificacion: calificar(d), problem_type: d.problemType || null, angulo: angulo.current || null,
       });
-
+      return true;
+    } catch (e) {
+      setErrorGuardado(e instanceof Error ? e.message : "Error desconocido");
       return false;
     } finally {
-      setIsSavingToSheet(false);
+      setGuardando(false);
     }
   };
 
-  const sendFollowupAlert = async () => {
-    if (actionTaken) return; // Don't send if user already took action
-    
-    console.log("Sending followup alert - user did not take action");
-    
-    try {
-      const payload = buildLeadPayload();
-      const { error } = await supabase.functions.invoke("inmo-followup", {
-        body: {
-          leadName: payload.name,
-          leadEmail: payload.email,
-          leadPhone: payload.phone,
-          propertyAddress: payload.propertyAddress,
-          neighborhood: payload.neighborhood,
-          problemType: payload.problemType,
-          urgency: payload.urgency,
-          priceExpectation: payload.priceExpectation,
-          expectedPrice: payload.expectedPrice,
-          additionalInfo: payload.additionalInfo,
-        },
-      });
-
-      if (error) {
-        console.error("Error sending followup alert:", error);
-      } else {
-        console.log("Followup alert sent successfully");
-      }
-    } catch (err) {
-      console.error("Error sending followup alert:", err);
-    }
+  const alertaSinAccion = async () => {
+    if (accionRef.current) return;
+    const p = payload();
+    await supabase.functions.invoke("inmo-followup", {
+      body: {
+        leadName: p.name, leadEmail: p.email, leadPhone: p.phone, propertyAddress: p.propertyAddress,
+        neighborhood: p.neighborhood, problemType: p.problemType, urgency: p.urgency,
+        priceExpectation: p.priceExpectation, expectedPrice: p.expectedPrice, additionalInfo: p.additionalInfo,
+      },
+    }).catch(() => undefined);
   };
 
-  const startActionTimeout = () => {
-    // Clear any existing timeout
-    if (alertTimeoutRef.current) {
-      clearTimeout(alertTimeoutRef.current);
-    }
-    
-    // Set new timeout
-    alertTimeoutRef.current = setTimeout(() => {
-      sendFollowupAlert();
-    }, ACTION_TIMEOUT_MS);
-  };
-
-  const markActionTaken = () => {
-    setActionTaken(true);
-    // Clear the timeout since user took action
-    if (alertTimeoutRef.current) {
-      clearTimeout(alertTimeoutRef.current);
-      alertTimeoutRef.current = null;
-    }
-  };
-
-  const buildWhatsAppMessage = () => {
-    const problem =
-      problemTypeLabels[formData.problemType] ||
-      formData.problemType ||
-      "No especificado";
-    const urgency =
-      urgencyLabels[formData.urgency] || formData.urgency || "No especificado";
-    const price =
-      priceLabels[formData.priceExpectation] ||
-      formData.priceExpectation ||
-      "No especificado";
-
-    const message = [
-      `Hola CIRE, ¿cómo están? Soy ${formData.name || ""}.`,
-      "Quisiera que analicen si les interesa comprar mi propiedad.",
-      "",
-      `Dirección: ${formData.propertyAddress || "—"}`,
-      `Barrio: ${formData.neighborhood || "—"}`,
-      `Tipo de propiedad: ${formData.propertyType || "No especificado"}`,
-      `Ambientes: ${formData.roomsCount || "No especificado"}`,
-      `Paga expensas: ${formData.hasExpenses || "No especificado"}`,
-      `Tamaño (m²): ${formData.propertySize || "No especificado"}`,
-      `Situación: ${problem}`,
-      `Urgencia: ${urgency}`,
-      `Expectativa de precio: ${price}`,
-      `Precio pretendido: ${formData.expectedPrice || "No especificado"}`,
-      `Info adicional: ${formData.additionalInfo || "Sin información adicional"}`,
-      "",
-      `Contacto: ${formData.phone || ""}${
-        formData.email ? ` | ${formData.email}` : ""
-      }`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-
-    return encodeURIComponent(message);
-  };
-
-  const getWhatsAppUrl = () => {
-    const text = buildWhatsAppMessage();
-    const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
-    const isMobile = /Android|iPhone|iPad|iPod|IEMobile|Opera Mini|Mobi/i.test(ua);
-
-    // En desktop evitamos el redirect de wa.me a api.whatsapp.com usando web.whatsapp.com
-    return isMobile
-      ? `https://wa.me/${WHATSAPP_NUMBER}?text=${text}`
-      : `https://web.whatsapp.com/send?phone=${WHATSAPP_NUMBER}&text=${text}`;
-  };
-
-  // ✅ GTM event SOLO cuando el backend responde OK
-  const pushLeadSubmitToDataLayer = () => {
-    if (typeof window === "undefined") return;
-    (window as any).dataLayer = (window as any).dataLayer || [];
-    (window as any).dataLayer.push({
-      event: "lead_form_submit",
-      form_name: "CIRE vendedores",
-      form_id: "lead_form",
-      page: window.location.pathname,
-    });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const enviar = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // Prevent double-click while submitting
-    if (isSubmitting) return;
-
-    // Consentimiento obligatorio: no se envía sin autorización de contacto por WhatsApp
-    if (formData.whatsappConsent !== "si") {
-      toast({
-        title: "Falta un paso",
-        description:
-          "Marcá la casilla para que CIRE te contacte por WhatsApp sobre tu consulta.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Check for duplicate (anti-spam via localStorage)
-    if (localStorage.getItem(DUPLICATE_KEY)) {
-      toast({
-        title: "Ya enviaste una consulta",
-        description: "Si necesitás hacer otra consulta, contactanos directamente por WhatsApp.",
-        variant: "destructive",
-      });
-      setAlreadySubmitted(true);
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    // Mark as submitted IMMEDIATELY to prevent duplicates
+    if (faltantes[4].length) { setIntento(true); return; }
+    if (localStorage.getItem(DUPLICATE_KEY)) { setYaEnvio(true); return; }
     localStorage.setItem(DUPLICATE_KEY, Date.now().toString());
-
-    // Show success screen right away
-    setIsSubmitted(true);
-
-    // Start timeout for followup alert
-    startActionTimeout();
-
-    // Save to Google Sheets in background (non-blocking)
-    saveToGoogleSheets().then((ok) => {
-      if (ok) {
-        pushLeadSubmitToDataLayer();
-      }
-    });
+    setEnviado(true);
+    requestAnimationFrame(() => document.getElementById("formulario")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    alertaRef.current = setTimeout(alertaSinAccion, ACTION_TIMEOUT_MS);
+    await guardar();
   };
 
-  const copyToClipboard = async (value: string) => {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value);
-        return true;
-      }
-    } catch {
-      // ignore
-    }
-
-    try {
-      const textarea = document.createElement("textarea");
-      textarea.value = value;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      textarea.style.left = "-9999px";
-      document.body.appendChild(textarea);
-      textarea.focus();
-      textarea.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(textarea);
-      return ok;
-    } catch {
-      return false;
-    }
+  const accion = () => {
+    accionRef.current = true;
+    if (alertaRef.current) clearTimeout(alertaRef.current);
   };
 
-  const copyWhatsAppLink = async () => {
-    const url = getWhatsAppUrl();
-    const ok = await copyToClipboard(url);
-    toast({
-      title: ok ? "Link copiado" : "No se pudo copiar",
-      description: ok
-        ? "Pegalo en tu navegador o compartilo por donde quieras."
-        : "Copialo manualmente desde la barra de direcciones.",
-    });
+  const abrirWhatsApp = () => {
+    accion();
+    track("whatsapp_click", { location: "post_form", lead_id: leadId });
+    window.open(urlWhatsApp(mensajeFicha(d, ref, angulo.current)), "_blank", "noopener,noreferrer");
   };
 
-  const openWhatsApp = () => {
-    markActionTaken(); // User took action
-    
-    const url = getWhatsAppUrl();
-    const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
-    const isMobile = /Android|iPhone|iPad|iPod|IEMobile|Opera Mini|Mobi/i.test(ua);
-
-    // En mobile, mejor navegar directo (evita bloqueos de popups en iOS / in-app browsers)
-    if (isMobile) {
-      window.location.href = url;
-      return;
-    }
-
-    let opened = false;
-    try {
-      opened = !!window.open(url, "_blank", "noopener,noreferrer");
-    } catch {
-      opened = false;
-    }
-
-    // Fallback (algunos iframes bloquean popups)
-    if (!opened) {
-      const link = document.createElement("a");
-      link.href = url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      toast({
-        title: "Si WhatsApp se bloquea en el preview",
-        description: "Copiá el link y abrilo en otra pestaña o probá en la versión publicada.",
-        action: (
-          <ToastAction altText="Copiar link" onClick={copyWhatsAppLink}>
-            Copiar link
-          </ToastAction>
-        ),
-      });
-    }
-  };
-
-  const [agendando, setAgendando] = useState(false);
-  const [leadId, setLeadId] = useState<string | null>(null);
-  const openGoogleCalendar = () => {
-    // La acción cuenta recién cuando confirma la reserva: si abre la agenda y se va, sale la alerta de "no hizo nada"
-    setAgendando(true);
-  };
-
-  const canProceedStep1 =
-    formData.problemType !== "" && formData.isInCaba === "si";
-  const canProceedStep2 =
-    formData.urgency !== "" && formData.priceExpectation !== "";
-  const canSubmit =
-    formData.name &&
-    formData.phone &&
-    formData.propertyAddress &&
-    formData.neighborhood &&
-    formData.propertyType &&
-    formData.roomsCount &&
-    formData.whatsappConsent === "si";
-
-  // Show message if already submitted
-  if (alreadySubmitted && !isSubmitted) {
+  // ---------- pantallas finales ----------
+  if (yaEnvio && !enviado) {
     return (
-      <div className="gradient-card rounded-2xl p-8 md:p-10 shadow-card animate-scale-in">
-        <div className="text-center">
-          <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-accent/20 border-2 border-accent flex items-center justify-center">
-            <CheckCircle className="w-10 h-10 text-accent" />
-          </div>
-
-          <h3 className="text-2xl font-display font-bold text-foreground mb-2">
-            Ya enviaste una consulta
-          </h3>
-          <p className="text-lg text-muted-foreground mb-6">
-            Si necesitás hacer otra consulta o tenés dudas, contactanos directamente:
-          </p>
-
-          <Button
-            onClick={() => {
-              window.open(`https://wa.me/${WHATSAPP_NUMBER}`, "_blank");
-            }}
-            className="w-full bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold py-7 text-xl shadow-button transition-colors"
-          >
-            <MessageCircle className="mr-3 w-6 h-6" />
-            Contactar por WhatsApp
-          </Button>
-        </div>
+      <div className="py-4">
+        <p className="text-2xl font-extrabold text-foreground">Ya nos mandaste tu ficha</p>
+        <p className="mt-2 text-muted-foreground">Si querés sumar algo o tenés otra propiedad, escribinos por WhatsApp.</p>
+        <a
+          href={urlWhatsApp("Hola CIRE, ya completé la ficha en la web y quiero sumar información.")}
+          target="_blank" rel="noopener noreferrer"
+          onClick={() => track("whatsapp_click", { location: "already_submitted" })}
+          className="boton boton-wa mt-6"
+        >
+          Escribir por WhatsApp
+        </a>
       </div>
     );
   }
 
-  if (isSubmitted && agendando) {
-    const ubicacion = [formData.propertyAddress, formData.neighborhood].filter(Boolean).join(", ");
+  if (enviado && agendando) {
+    const ubicacion = [d.propertyAddress, d.neighborhood].filter(Boolean).join(", ");
     return (
-      <div className="gradient-card rounded-2xl p-6 md:p-8 shadow-card animate-scale-in">
-        <AgendaLlamada
-          leadId={leadId}
-          origenLead="inmo"
-          nombre={formData.name}
-          telefono={formData.phone}
-          email={formData.email || undefined}
-          unidad="inmobiliaria"
-          origen="cireinmobiliaria.com"
-          nota={ubicacion ? `Propiedad: ${ubicacion}` : undefined}
-          onVolver={() => setAgendando(false)}
-          onAgendado={() => markActionTaken()}
-        />
+      <AgendaLlamada
+        leadId={leadId} origenLead="inmo" nombre={d.name} telefono={d.phone} email={d.email || undefined}
+        unidad="inmobiliaria" origen="cireinmobiliaria.com" nota={ubicacion ? `Propiedad: ${ubicacion}` : undefined}
+        onVolver={() => setAgendando(false)}
+        onAgendado={() => { accion(); track("call_scheduled", { location: "post_form", lead_id: leadId }); }}
+      />
+    );
+  }
+
+  if (enviado) {
+    const cal = calificar(d);
+    const nombre = d.name.trim().split(" ")[0];
+    return (
+      <div className="py-2" aria-live="polite">
+        <p className="dato text-primary">{ref ? `Ficha ${ref}` : guardando ? "Guardando tu ficha…" : "Ficha recibida"}</p>
+        {cal === "no_califica" ? (
+          <>
+            <p className="mt-2 text-2xl font-extrabold text-foreground">Gracias, {nombre}.</p>
+            <p className="mt-3 text-foreground/85 leading-relaxed">
+              {fueraDeCaba
+                ? "Por ahora compramos solo en la Ciudad de Buenos Aires, así que no vamos a poder ofertar por esta propiedad."
+                : ocupada
+                  ? "No compramos propiedades ocupadas. Si la situación cambia, volvé a escribirnos y la miramos."
+                  : "Para comprar necesitamos que la sucesión tenga declaratoria de herederos. Te vamos a escribir para orientarte sobre cómo avanzar."}
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="mt-2 text-2xl font-extrabold text-foreground">Listo, {nombre}. Seguimos por WhatsApp.</p>
+            <p className="mt-3 text-foreground/85 leading-relaxed">
+              Ya tenemos los datos de la propiedad: no te los vamos a volver a pedir. Escribinos y te respondemos en el momento para coordinar la llamada con quien toma tu caso.
+            </p>
+            <button type="button" onClick={abrirWhatsApp} className="boton boton-wa mt-6">Seguir por WhatsApp</button>
+            <button type="button" onClick={() => { setAgendando(true); track("schedule_open", { location: "post_form", lead_id: leadId }); }} className="boton boton-secundario mt-3">
+              Prefiero agendar una llamada
+            </button>
+          </>
+        )}
+        {errorGuardado && (
+          <Aviso>
+            <p className="font-semibold">No pudimos guardar tu ficha.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Revisá tu conexión y volvé a intentar, o escribinos por WhatsApp.</p>
+            <button type="button" onClick={guardar} disabled={guardando} className="boton boton-secundario mt-3">
+              {guardando ? "Reintentando…" : "Reintentar"}
+            </button>
+          </Aviso>
+        )}
       </div>
     );
   }
 
-  if (isSubmitted) {
-    return (
-      <div className="gradient-card rounded-2xl p-8 md:p-10 shadow-card animate-scale-in">
-        <div className="text-center">
-          <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-accent/20 border-2 border-accent flex items-center justify-center">
-            <MessageCircle className="w-10 h-10 text-accent" />
-          </div>
-
-          <h3 className="text-2xl font-display font-bold text-foreground mb-2">
-            ¡Último paso, {formData.name}!
-          </h3>
-          <p className="text-lg text-foreground mb-2">
-            Para completar tu consulta, iniciá la conversación por WhatsApp
-          </p>
-          <p className="text-muted-foreground text-sm mb-6">
-            Haciendo clic en el botón se abre WhatsApp con un mensaje conversacional con todos los datos que completaste.
-          </p>
-
-          {sheetSaveError ? (
-            <div className="mb-6 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-left">
-              <p className="text-sm text-foreground font-medium mb-1">
-                No pudimos registrar tu consulta en la planilla.
-              </p>
-              <p className="text-xs text-muted-foreground mb-3 break-words">
-                Motivo: <span className="font-mono">{sheetSaveError}</span>
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={saveToGoogleSheets}
-                disabled={isSavingToSheet}
-                className="w-full border-border text-foreground hover:bg-secondary"
-              >
-                {isSavingToSheet ? "Reintentando..." : "Reintentar guardar en planilla"}
-              </Button>
-            </div>
-          ) : null}
-
-          <div className="space-y-4">
-            <Button
-              onClick={openWhatsApp}
-              className="w-full bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold py-7 text-xl shadow-button transition-colors animate-pulse-glow"
-            >
-              <MessageCircle className="mr-3 w-6 h-6" />
-              Iniciar conversación en WhatsApp
-            </Button>
-
-            <div className="relative py-3">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border"></div>
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-card px-3 text-sm text-muted-foreground">
-                  o si preferís
-                </span>
-              </div>
-            </div>
-
-            <Button
-              onClick={openGoogleCalendar}
-              variant="outline"
-              className="w-full border-border text-muted-foreground font-medium py-5 text-base hover:bg-secondary transition-colors"
-            >
-              <Calendar className="mr-2 w-4 h-4" />
-              Agendar llamada telefónica
-            </Button>
-
-            <div className="bg-accent/10 border border-accent/30 rounded-lg p-4 mt-4">
-              <p className="text-sm text-foreground font-medium">
-                ⚡ Respondemos en menos de 48hs hábiles
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // ---------- pasos ----------
+  const falta = intento && faltantes[paso].length > 0;
 
   return (
-    <div className="gradient-card rounded-2xl p-6 md:p-8 shadow-card shadow-glow animate-pulse-glow">
-      {/* Progress indicator */}
-      <div className="flex items-center gap-2 mb-8">
-        {[1, 2, 3].map((s) => (
-          <div key={`step-${s}`} className="flex items-center flex-1 min-w-0">
-            <div
-              className={`w-10 h-10 flex-none rounded-full flex items-center justify-center font-display font-bold text-sm transition-all duration-300 ${
-                step >= s
-                  ? "gradient-primary text-primary-foreground"
-                  : "bg-secondary text-muted-foreground"
-              }`}
-            >
-              {step > s ? <CheckCircle className="w-5 h-5" /> : s}
-            </div>
-
-            {s < 3 && (
-              <div
-                aria-hidden="true"
-                className={`h-1 flex-1 min-w-0 mx-2 rounded transition-all duration-300 ${
-                  step > s ? "gradient-primary" : "bg-secondary"
-                }`}
-              />
-            )}
-          </div>
-        ))}
+    <div ref={cajaRef} className="scroll-mt-6">
+      {/* Avance: segmentos rectos, uno por paso */}
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-bold text-foreground">{PASOS[paso]}</p>
+        <p className="dato text-muted-foreground">Paso {paso + 1} de {PASOS.length}</p>
+      </div>
+      <div className="mt-3 mb-6 grid grid-cols-5 gap-1" aria-hidden="true">
+        {PASOS.map((_, i) => <span key={i} className={`h-1 ${i <= paso ? "bg-primary" : "bg-secondary"}`} />)}
       </div>
 
-      <form onSubmit={handleSubmit}>
-        {/* Step 1: Problem Type */}
-        {step === 1 && (
-          <div className="space-y-6 animate-fade-up">
-            {/* Filtro binario: ubicación CABA */}
-            <div>
-              <h3 className="text-xl font-display font-bold text-foreground mb-2">
-                ¿Tu propiedad está dentro de Capital Federal (CABA)?
-              </h3>
-              <p className="text-muted-foreground text-sm">
-                Compramos únicamente propiedades ubicadas en CABA
-              </p>
-            </div>
+      <form onSubmit={enviar} noValidate className="space-y-6">
+        {/* trampa para bots */}
+        <input type="text" name="website" tabIndex={-1} autoComplete="off" value={d.website}
+          onChange={(e) => set("website", e.target.value)} className="hidden" aria-hidden="true" />
 
-            <RadioGroup
-              value={formData.isInCaba}
-              onValueChange={(value) => handleChange("isInCaba", value)}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-3"
-            >
-              <Label
-                htmlFor="caba-si"
-                className={`flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all duration-200 ${
-                  formData.isInCaba === "si"
-                    ? "border-primary bg-primary/10"
-                    : "border-border hover:border-primary/50 bg-background/30"
-                }`}
-              >
-                <RadioGroupItem value="si" id="caba-si" />
-                <MapPin className="w-5 h-5 text-primary flex-shrink-0" />
-                <span className="font-medium text-foreground">Sí, está en CABA</span>
-              </Label>
-
-              <Label
-                htmlFor="caba-no"
-                className={`flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all duration-200 ${
-                  formData.isInCaba === "no"
-                    ? "border-accent bg-accent/10"
-                    : "border-border hover:border-accent/50 bg-background/30"
-                }`}
-              >
-                <RadioGroupItem value="no" id="caba-no" />
-                <XCircle className="w-5 h-5 text-accent flex-shrink-0" />
-                <span className="font-medium text-foreground">No, está fuera de CABA</span>
-              </Label>
-            </RadioGroup>
-
-            {formData.isInCaba === "no" && (
-              <div className="bg-accent/10 border-2 border-accent rounded-lg p-5 animate-fade-up">
-                <div className="flex items-start gap-3">
-                  <XCircle className="w-6 h-6 text-accent flex-shrink-0 mt-0.5" />
-                  <div className="space-y-2">
-                    <p className="font-display font-bold text-foreground">
-                      No podemos avanzar con tu consulta
-                    </p>
-                    <p className="text-sm text-foreground">
-                      Compramos <strong>únicamente</strong> propiedades dentro de Capital Federal
-                      (CABA). Si tu propiedad está fuera de CABA, lamentablemente no podemos
-                      hacer una oferta.
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      Gracias por tu tiempo. Si en el futuro tenés una propiedad en CABA,
-                      vamos a estar encantados de analizarla.
-                    </p>
+        {paso === 0 && (
+          <>
+            <Campo id="direccion" label="Calle y altura">
+              <input id="direccion" className="campo" autoComplete="street-address" placeholder="Ej.: Av. Corrientes 4500"
+                value={d.propertyAddress} onChange={(e) => set("propertyAddress", e.target.value)} />
+            </Campo>
+            <Campo id="barrio" label="Barrio">
+              <select id="barrio" className="campo" value={d.neighborhood} onChange={(e) => set("neighborhood", e.target.value)}>
+                <option value="">Elegí el barrio</option>
+                {BARRIOS.map((b) => <option key={b} value={b}>{b}</option>)}
+                <option value={FUERA_DE_CABA}>Está fuera de CABA</option>
+              </select>
+            </Campo>
+            {fueraDeCaba && (
+              <Aviso tono="corte">
+                <p className="font-semibold">Por ahora compramos solo en CABA.</p>
+                <p className="mt-1 text-sm">Si tenés otra propiedad dentro de la Ciudad, elegí su barrio y seguimos.</p>
+              </Aviso>
+            )}
+            {!fueraDeCaba && (
+              <>
+                <div role="radiogroup" aria-labelledby="p-tipo">
+                  <Pregunta id="p-tipo" titulo="Tipo de propiedad" />
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {TIPOS.map((t) => <Opcion key={t} activo={d.propertyType === t} onClick={() => set("propertyType", t)}>{t}</Opcion>)}
                   </div>
                 </div>
-              </div>
-            )}
-
-            {formData.isInCaba !== "no" && (
-              <>
-                <div>
-                  <h3 className="text-xl font-display font-bold text-foreground mb-2">
-                    ¿Qué situación describe mejor tu caso?
-                  </h3>
-                  <p className="text-muted-foreground text-sm">
-                    Esto nos ayuda a entender si podemos ser tus compradores
-                  </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Campo id="ambientes" label="Ambientes" opcional>
+                    <select id="ambientes" className="campo" value={d.roomsCount} onChange={(e) => set("roomsCount", e.target.value)}>
+                      <option value="">—</option>
+                      {AMBIENTES.map((a) => <option key={a} value={a}>{a}</option>)}
+                    </select>
+                  </Campo>
+                  <Campo id="m2" label="Metros aprox.">
+                    <input id="m2" className="campo" inputMode="numeric" placeholder="Ej.: 65"
+                      value={d.propertySize} onChange={(e) => set("propertySize", e.target.value.replace(/[^\d.,]/g, ""))} />
+                  </Campo>
                 </div>
-
-                <RadioGroup
-                  value={formData.problemType}
-                  onValueChange={(value) => handleChange("problemType", value)}
-                  className="space-y-3"
-                >
-                  {[
-                    {
-                      value: "herencia",
-                      label: "Propiedad heredada",
-                      desc: "Sucesión, conflictos familiares, trámites pendientes",
-                    },
-                    {
-                      value: "deterioro",
-                      label: "Propiedad en mal estado",
-                      desc: "Necesita reparaciones, sin presupuesto para arreglos",
-                    },
-                    {
-                      value: "legal",
-                      label: "Problemas legales",
-                      desc: "Ocupantes, embargos, usufructo, deudas",
-                    },
-                    {
-                      value: "inversion",
-                      label: "Inversión que no funcionó",
-                      desc: "Baja rentabilidad, quiero salir del negocio",
-                    },
-                    {
-                      value: "otro",
-                      label: "Otra situación compleja",
-                      desc: "Tengo otro problema que dificulta la venta",
-                    },
-                  ].map((option) => (
-                    <Label
-                      key={option.value}
-                      htmlFor={option.value}
-                      className={`flex items-start gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all duration-200 ${
-                        formData.problemType === option.value
-                          ? "border-primary bg-primary/10"
-                          : "border-border hover:border-primary/50 bg-background/30"
-                      }`}
-                    >
-                      <RadioGroupItem value={option.value} id={option.value} className="mt-1" />
-                      <div>
-                        <span className="font-medium text-foreground block">{option.label}</span>
-                        <span className="text-sm text-muted-foreground">{option.desc}</span>
-                      </div>
-                    </Label>
-                  ))}
-                </RadioGroup>
+                <Campo id="expensas" label="¿Paga expensas? ¿Cuánto?" opcional>
+                  <input id="expensas" className="campo" placeholder="Ej.: Sí, $50.000 por mes"
+                    value={d.hasExpenses} onChange={(e) => set("hasExpenses", e.target.value)} />
+                </Campo>
               </>
             )}
-
-            {formData.isInCaba === "no" ? (
-              <Button
-                type="button"
-                disabled
-                className="w-full bg-secondary text-muted-foreground font-semibold py-6 text-lg cursor-not-allowed"
-              >
-                No podés continuar
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                onClick={() => setStep(2)}
-                disabled={!canProceedStep1}
-                className="w-full gradient-cta text-primary-foreground font-semibold py-6 text-lg shadow-button hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                Continuar
-                <ArrowRight className="ml-2 w-5 h-5" />
-              </Button>
-            )}
-          </div>
+          </>
         )}
 
-        {/* Step 2: Urgency & Expectations */}
-        {step === 2 && (
-          <div className="space-y-6 animate-fade-up">
-            <div>
-              <h3 className="text-xl font-display font-bold text-foreground mb-2">
-                ¿Cuál es tu situación actual?
-              </h3>
-              <p className="text-muted-foreground text-sm">
-                Sé honesto, esto nos ayuda a darte una respuesta real
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <Label className="text-foreground font-medium flex items-center gap-2">
-                <Clock className="w-4 h-4 text-primary" />
-                ¿Qué tan urgente es vender?
-              </Label>
-              <RadioGroup
-                value={formData.urgency}
-                onValueChange={(value) => handleChange("urgency", value)}
-                className="space-y-2"
-              >
-                {[
-                  { value: "urgente", label: "Urgente (menos de 2 meses)" },
-                  { value: "pronto", label: "Pronto (2-6 meses)" },
-                  { value: "flexible", label: "Flexible (puedo esperar)" },
-                ].map((option) => (
-                  <Label
-                    key={option.value}
-                    htmlFor={`urgency-${option.value}`}
-                    className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                      formData.urgency === option.value
-                        ? "border-primary bg-primary/10"
-                        : "border-border hover:border-primary/50 bg-background/30"
-                    }`}
-                  >
-                    <RadioGroupItem value={option.value} id={`urgency-${option.value}`} />
-                    <span className="text-foreground">{option.label}</span>
-                  </Label>
+        {paso === 1 && (
+          <>
+            <div role="radiogroup" aria-labelledby="p-rel">
+              <Pregunta id="p-rel" titulo="¿Qué relación tenés con la propiedad?" ayuda="Para comprar necesitamos que vendan todos los titulares." />
+              <div className="grid gap-2">
+                {RELACIONES.map((r) => (
+                  <Opcion key={r.valor} activo={d.ownership === r.valor} onClick={() => { set("ownership", r.valor); set("ownersAgree", ""); set("ownersCount", ""); }}>
+                    {r.texto}
+                  </Opcion>
                 ))}
-              </RadioGroup>
+              </div>
             </div>
-
-            <div className="space-y-4">
-              <Label className="text-foreground font-medium flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-accent" />
-                ¿Qué esperas del precio?
-              </Label>
-              <RadioGroup
-                value={formData.priceExpectation}
-                onValueChange={(value) => handleChange("priceExpectation", value)}
-                className="space-y-2"
-              >
-                {[
-                  { value: "realista", label: "Precio justo por una venta rápida y segura" },
-                  { value: "flexible", label: "Estoy dispuesto a negociar según la oferta" },
-                  { value: "maximo", label: "Quiero el precio máximo de mercado" },
-                ].map((option) => (
-                  <Label
-                    key={option.value}
-                    htmlFor={`price-${option.value}`}
-                    className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                      formData.priceExpectation === option.value
-                        ? "border-primary bg-primary/10"
-                        : "border-border hover:border-primary/50 bg-background/30"
-                    }`}
-                  >
-                    <RadioGroupItem value={option.value} id={`price-${option.value}`} />
-                    <span className="text-foreground">{option.label}</span>
-                  </Label>
-                ))}
-              </RadioGroup>
-            </div>
-
-            {formData.priceExpectation === "maximo" && (
-              <div className="bg-accent/10 border border-accent/30 rounded-lg p-4 animate-fade-up">
-                <p className="text-sm text-foreground">
-                  <strong>Importante:</strong> Nosotros compramos propiedades con descuento porque
-                  asumimos el riesgo y los problemas. Si buscas precio máximo de mercado, una
-                  inmobiliaria tradicional puede ser mejor opción para vos.
-                </p>
-              </div>
-            )}
-
-            <div className="flex gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setStep(1)}
-                className="flex-1 py-6 border-border text-foreground hover:bg-secondary"
-              >
-                Volver
-              </Button>
-              <Button
-                type="button"
-                onClick={() => setStep(3)}
-                disabled={!canProceedStep2}
-                className="flex-1 gradient-cta text-primary-foreground font-semibold py-6 shadow-button hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                Continuar
-                <ArrowRight className="ml-2 w-5 h-5" />
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: Contact Info */}
-        {step === 3 && (
-          <div className="space-y-6 animate-fade-up">
-            <div>
-              <h3 className="text-xl font-display font-bold text-foreground mb-2">
-                Tus datos de contacto
-              </h3>
-              <p className="text-muted-foreground text-sm">
-                Te contactaremos solo si tu caso encaja con nuestro perfil de compra
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="name" className="text-foreground">
-                  Nombre completo *
-                </Label>
-                <Input
-                  id="name"
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => handleChange("name", e.target.value)}
-                  className="mt-1 bg-background/50 border-border text-foreground placeholder:text-muted-foreground"
-                  placeholder="Tu nombre"
-                  required
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="phone" className="text-foreground">
-                  Teléfono *
-                </Label>
-                <Input
-                  id="phone"
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) => handleChange("phone", e.target.value)}
-                  className="mt-1 bg-background/50 border-border text-foreground placeholder:text-muted-foreground"
-                  placeholder="+54 11 1234-5678"
-                  required
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="email" className="text-foreground">
-                  Email
-                </Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => handleChange("email", e.target.value)}
-                  className="mt-1 bg-background/50 border-border text-foreground placeholder:text-muted-foreground"
-                  placeholder="tu@email.com"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="address" className="text-foreground">
-                  Dirección de la propiedad *
-                </Label>
-                <Input
-                  id="address"
-                  type="text"
-                  value={formData.propertyAddress}
-                  onChange={(e) => handleChange("propertyAddress", e.target.value)}
-                  className="mt-1 bg-background/50 border-border text-foreground placeholder:text-muted-foreground"
-                  placeholder="Ej: Av. Corrientes 1234"
-                  required
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Indicá calle y altura. Solo compramos en Capital Federal.
-                </p>
-              </div>
-
-              <div>
-                <Label htmlFor="neighborhood" className="text-foreground">
-                  Barrio *
-                </Label>
-                <Input
-                  id="neighborhood"
-                  type="text"
-                  value={formData.neighborhood}
-                  onChange={(e) => handleChange("neighborhood", e.target.value)}
-                  className="mt-1 bg-background/50 border-border text-foreground placeholder:text-muted-foreground"
-                  placeholder="Ej: Almagro, Palermo, Recoleta"
-                  required
-                />
-              </div>
-
-              <div>
-                <Label className="text-foreground">Tipo de Propiedad *</Label>
-                <Select
-                  value={formData.propertyType}
-                  onValueChange={(value) => handleChange("propertyType", value)}
-                >
-                  <SelectTrigger className="mt-1 bg-background/50">
-                    <SelectValue placeholder="Seleccioná una opción" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {propertyTypeOptions.map((opt) => (
-                      <SelectItem key={opt} value={opt}>
-                        {opt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label className="text-foreground">Cantidad de Ambientes? *</Label>
-                <Select
-                  value={formData.roomsCount}
-                  onValueChange={(value) => handleChange("roomsCount", value)}
-                >
-                  <SelectTrigger className="mt-1 bg-background/50">
-                    <SelectValue placeholder="Seleccioná una opción" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {roomsCountOptions.map((opt) => (
-                      <SelectItem key={opt} value={opt}>
-                        {opt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label htmlFor="hasExpenses" className="text-foreground">
-                  ¿Paga expensas? (opcional)
-                </Label>
-                <Input
-                  id="hasExpenses"
-                  type="text"
-                  value={formData.hasExpenses}
-                  onChange={(e) => handleChange("hasExpenses", e.target.value)}
-                  className="mt-1 bg-background/50 border-border text-foreground placeholder:text-muted-foreground"
-                  placeholder="Ej: Sí, $50.000 mensuales"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="propertySize" className="text-foreground">
-                  Tamaño - ¿cuántos m² tiene? (opcional)
-                </Label>
-                <Input
-                  id="propertySize"
-                  type="text"
-                  value={formData.propertySize}
-                  onChange={(e) => handleChange("propertySize", e.target.value)}
-                  className="mt-1 bg-background/50 border-border text-foreground placeholder:text-muted-foreground"
-                  placeholder="Ej: 75 m²"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="expectedPrice" className="text-foreground">
-                  Precio pretendido (opcional)
-                </Label>
-                <Input
-                  id="expectedPrice"
-                  type="text"
-                  value={formData.expectedPrice}
-                  onChange={(e) => handleChange("expectedPrice", e.target.value)}
-                  className="mt-1 bg-background/50 border-border text-foreground placeholder:text-muted-foreground"
-                  placeholder="Ej: USD 120.000"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Si tenés un precio en mente, compartilo. Sino, lo evaluamos nosotros.
-                </p>
-              </div>
-
-              <div>
-                <Label htmlFor="info" className="text-foreground">
-                  ¿Algo más que debamos saber?
-                </Label>
-                <Textarea
-                  id="info"
-                  value={formData.additionalInfo}
-                  onChange={(e) => handleChange("additionalInfo", e.target.value)}
-                  className="mt-1 bg-background/50 border-border text-foreground placeholder:text-muted-foreground resize-none"
-                  placeholder="Cuéntanos brevemente tu situación..."
-                  rows={3}
-                />
-              </div>
-
-              <div
-                className={`rounded-lg border-2 p-4 transition-colors ${
-                  formData.whatsappConsent === "si"
-                    ? "border-primary bg-primary/10"
-                    : "border-accent/60 bg-accent/5"
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id="whatsapp-consent"
-                    checked={formData.whatsappConsent === "si"}
-                    onCheckedChange={(checked) =>
-                      handleChange("whatsappConsent", checked ? "si" : "")
-                    }
-                    className="mt-0.5 border-2 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
-                  />
-                  <Label
-                    htmlFor="whatsapp-consent"
-                    className="cursor-pointer text-sm font-normal leading-relaxed text-foreground"
-                  >
-                    Acepto que <strong>CIRE</strong> me contacte por WhatsApp sobre mi consulta. *
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      Te escribimos al número que indicaste, solo para analizar tu caso. Podés pedir
-                      que no te contactemos más cuando quieras.
-                    </span>
-                  </Label>
+            {varios && (
+              <div role="radiogroup" aria-labelledby="p-cuantos">
+                <Pregunta id="p-cuantos" titulo="¿Cuántos son en total?" />
+                <div className="grid grid-cols-3 gap-2">
+                  {["2", "3", "4 o más"].map((n) => <Opcion key={n} activo={d.ownersCount === n} onClick={() => set("ownersCount", n)}>{n}</Opcion>)}
                 </div>
               </div>
-            </div>
-
-            <div className="flex gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setStep(2)}
-                className="flex-1 py-6 border-border text-foreground hover:bg-secondary"
-              >
-                Volver
-              </Button>
-              <Button
-                type="submit"
-                disabled={!canSubmit || isSubmitting}
-                className="flex-1 gradient-cta text-primary-foreground font-semibold py-6 shadow-button hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                {isSubmitting ? "Enviando..." : "Enviar consulta"}
-              </Button>
-            </div>
-
-            <p className="text-xs text-center text-muted-foreground">
-              Tus datos se usan solo para analizar tu caso. No los compartimos con terceros.{" "}
-              <a
-                href="/politica-de-privacidad"
-                className="text-primary underline underline-offset-2"
-              >
-                Política de privacidad
-              </a>
-            </p>
-          </div>
+            )}
+            {(varios || d.ownership === "familiar") && (
+              <div role="radiogroup" aria-labelledby="p-acuerdo">
+                <Pregunta id="p-acuerdo" titulo={d.ownership === "familiar" ? "¿Los dueños están de acuerdo en vender?" : "¿Están todos de acuerdo en vender?"} />
+                <div className="grid grid-cols-3 gap-2">
+                  {[["si", "Sí"], ["no", "No"], ["no_se", d.ownership === "familiar" ? "Todavía no lo hablamos" : "No sé"]].map(([v, t]) => (
+                    <Opcion key={v} activo={d.ownersAgree === v} onClick={() => set("ownersAgree", v)}>{t}</Opcion>
+                  ))}
+                </div>
+              </div>
+            )}
+            {d.ownership === "familiar" && (
+              <Aviso>Podés empezar vos. En la llamada vemos cómo sumar a tus padres a la conversación.</Aviso>
+            )}
+            {d.ownership === "heredero_sin_declaratoria" && (
+              <Aviso>Para comprar necesitamos la declaratoria de herederos. Podés seguir: te orientamos sobre cómo avanzar con la sucesión.</Aviso>
+            )}
+          </>
         )}
+
+        {paso === 2 && (
+          <>
+            <div role="radiogroup" aria-labelledby="p-sit">
+              <Pregunta id="p-sit" titulo="¿Qué describe mejor tu caso?" />
+              <div className="grid grid-cols-2 gap-2">
+                {SITUACIONES.map((s) => <Opcion key={s.valor} activo={d.problemType === s.valor} onClick={() => set("problemType", s.valor)}>{s.texto}</Opcion>)}
+              </div>
+            </div>
+            <div role="group" aria-labelledby="p-afec">
+              <Pregunta id="p-afec" titulo="¿Tiene alguna de estas situaciones?" ayuda="Marcá todas las que correspondan." />
+              <div className="grid grid-cols-2 gap-2">
+                {AFECTACIONES.map((a) => (
+                  <Opcion key={a.valor} multiple peligro={a.valor === "ocupada"} activo={d.afectaciones.includes(a.valor)} onClick={() => toggleAfectacion(a.valor)}>
+                    {a.texto}
+                  </Opcion>
+                ))}
+              </div>
+            </div>
+            {ocupada && (
+              <Aviso tono="corte">
+                <p className="font-semibold">No compramos propiedades ocupadas.</p>
+                <p className="mt-1 text-sm">Si se libera, volvé y la miramos. Embargos, deudas e hipotecas sí los analizamos.</p>
+              </Aviso>
+            )}
+            {!ocupada && (
+              <div role="radiogroup" aria-labelledby="p-pub">
+                <Pregunta id="p-pub" titulo="¿Está publicada con una inmobiliaria?" />
+                <div className="grid grid-cols-2 gap-2">
+                  <Opcion activo={d.listed === "si"} onClick={() => set("listed", "si")}>Sí, te paso el link</Opcion>
+                  <Opcion activo={d.listed === "no"} onClick={() => { set("listed", "no"); set("listingUrl", ""); }}>No está publicada</Opcion>
+                </div>
+                {d.listed === "si" && (
+                  <div className="mt-3">
+                    <Campo id="link" label="Link de la publicación">
+                      <input id="link" type="url" className="campo" placeholder="https://…" value={d.listingUrl} onChange={(e) => set("listingUrl", e.target.value)} />
+                    </Campo>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {paso === 3 && (
+          <>
+            <div role="radiogroup" aria-labelledby="p-urgencia">
+              <Pregunta id="p-urgencia" titulo="¿Para cuándo necesitás vender?" />
+              <div className="grid gap-2">
+                {URGENCIAS.map((u) => <Opcion key={u.valor} activo={d.urgency === u.valor} onClick={() => elegirUrgencia(u.valor)}>{u.texto}</Opcion>)}
+              </div>
+            </div>
+            {/* Solo si es urgente: si no, el plazo es el estándar de 90 días (Mati, 06/12) */}
+            {d.urgency === "urgente" && (
+            <div role="radiogroup" aria-labelledby="p-plazo">
+              <Pregunta id="p-plazo" titulo="Si llegamos a un valor de común acuerdo, ¿podrías avanzar en los próximos 30 a 45 días?" />
+              <div className="grid gap-2">
+                {PLAZOS.map((p) => <Opcion key={p.valor} activo={d.closeIn45 === p.valor} onClick={() => set("closeIn45", p.valor)}>{p.texto}</Opcion>)}
+              </div>
+              {d.closeIn45 === "con_restriccion" && (
+                <div className="mt-3">
+                  <Campo id="restriccion" label="¿Cuál?">
+                    <input id="restriccion" className="campo" placeholder="Ej.: necesito mudarme antes de marzo"
+                      value={d.timeRestriction} onChange={(e) => set("timeRestriction", e.target.value)} />
+                  </Campo>
+                </div>
+              )}
+            </div>
+            )}
+            {d.urgency && d.urgency !== "urgente" && (
+              <p className="text-sm text-muted-foreground -mt-2">Perfecto. En ese caso trabajamos con el plazo estándar: escritura en hasta 90 días desde que aceptás la oferta.</p>
+            )}
+            <div role="radiogroup" aria-labelledby="p-precio">
+              <Pregunta id="p-precio" titulo="¿Qué esperás del precio?" />
+              <div className="grid gap-2">
+                {PRECIOS.map((p) => <Opcion key={p.valor} activo={d.priceExpectation === p.valor} onClick={() => set("priceExpectation", p.valor)}>{p.texto}</Opcion>)}
+              </div>
+            </div>
+            {d.priceExpectation === "maximo" && (
+              <Aviso>
+                Compramos con descuento porque asumimos el riesgo, la obra y los trámites. Si lo que buscás es el precio máximo y podés esperar, quizás te convenga otra opción. Igual podés seguir.
+              </Aviso>
+            )}
+            <Campo id="valor" label="¿Cuánto pretendés, en dólares?" opcional>
+              <input id="valor" className="campo" inputMode="numeric" placeholder="Ej.: 95.000"
+                value={d.expectedPrice} onChange={(e) => set("expectedPrice", e.target.value.replace(/[^\d.,]/g, ""))} />
+            </Campo>
+          </>
+        )}
+
+        {paso === 4 && (
+          <>
+            <Campo id="nombre" label="Nombre y apellido">
+              <input id="nombre" className="campo" autoComplete="name" value={d.name} onChange={(e) => set("name", e.target.value)} />
+            </Campo>
+            <Campo id="tel" label="Celular con WhatsApp">
+              <input id="tel" type="tel" className="campo" autoComplete="tel" placeholder="11 2345 6789" value={d.phone} onChange={(e) => set("phone", e.target.value)} />
+            </Campo>
+            <Campo id="mail" label="Email" opcional>
+              <input id="mail" type="email" className="campo" autoComplete="email" value={d.email} onChange={(e) => set("email", e.target.value)} />
+            </Campo>
+            <Campo id="extra" label="¿Hay algo más que tengamos que saber de esta operación?" opcional>
+              <textarea id="extra" rows={3} className="campo" value={d.additionalInfo} onChange={(e) => set("additionalInfo", e.target.value)} />
+            </Campo>
+            <label className="flex items-start gap-3 cursor-pointer text-sm text-foreground/85 leading-relaxed">
+              <input type="checkbox" className="check mt-0.5" checked={d.whatsappConsent} onChange={(e) => set("whatsappConsent", e.target.checked)} />
+              <span>
+                Autorizo a CIRE a contactarme por WhatsApp, teléfono o email por esta consulta. Leí la{" "}
+                <a href="/politica-de-privacidad" className="underline underline-offset-2 hover:text-primary" target="_blank">política de privacidad</a>.
+              </span>
+            </label>
+          </>
+        )}
+
+        {falta && (
+          <p role="alert" className="text-sm text-primary">Falta completar {faltantes[paso].join(", ")}.</p>
+        )}
+
+        <div className="flex gap-2 pt-1">
+          {paso > 0 && (
+            <button type="button" onClick={() => irA(paso - 1)} className="boton boton-secundario w-auto px-5">Volver</button>
+          )}
+          {paso < PASOS.length - 1 ? (
+            <button type="button" onClick={siguiente} disabled={bloqueado} className="boton boton-primario flex-1">
+              Continuar
+            </button>
+          ) : (
+            <button type="submit" className="boton boton-primario flex-1">Enviar mi ficha</button>
+          )}
+        </div>
       </form>
     </div>
   );

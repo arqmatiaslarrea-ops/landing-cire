@@ -11,7 +11,7 @@ const PrivacyPolicy = () => {
         </Link>
 
         <header className="mt-6 mb-10">
-          <h1 className="text-4xl md:text-5xl font-display font-bold gradient-text mb-3">
+          <h1 className="text-4xl md:text-5xl font-display font-bold text-primary mb-3">
             Política de Privacidad
           </h1>
           <p className="text-sm text-muted-foreground">

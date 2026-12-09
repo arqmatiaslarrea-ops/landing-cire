@@ -1,79 +1,65 @@
-import { Home, Scale, TrendingDown, Users } from "lucide-react";
+import { PERFILES } from "@/data/perfiles";
 
-const problems = [
-  {
-    icon: Users,
-    title: "Heredaste y no sabés qué hacer",
-    description: "Sucesiones trabadas, conflictos familiares, trámites interminables. Compramos en el estado actual y nos ocupamos del problema completo.",
-    symptoms: ["Sucesión sin cerrar", "Familia en desacuerdo", "Propiedad abandonada"],
-  },
-  {
-    icon: Home,
-    title: "La propiedad necesita mucha obra",
-    description: "Humedades, instalaciones viejas, deterioro general. No pedimos arreglos previos ni bajamos precio por cada defecto.",
-    symptoms: ["Sin presupuesto para reparar", "Inmobiliaria pide bajar precio", "Nadie quiere comprar"],
-  },
-  {
-    icon: Scale,
-    title: "Tiene problemas legales",
-    description: "Ocupantes, deudas, usufructo, embargos parciales. Analizamos casos complejos y estructuramos soluciones legales flexibles.",
-    symptoms: ["Operaciones caídas", "Abogados sin solución", "Años sin poder vender"],
-  },
-  {
-    icon: TrendingDown,
-    title: "Una inversión que no funcionó",
-    description: "Compraste para alquilar o revender y el negocio no cerró. Te damos una salida rápida, realista y sin exposición.",
-    symptoms: ["Rentabilidad baja", "Cansado de renegar", "Quiero cerrar este capítulo"],
-  },
-];
-
-const ProblemsSection = () => {
+// Perfiles: la persona se reconoce por el título, ve su dolor dicho con sus palabras, nuestra respuesta
+// en una palabra y, al lado, las dos preguntas que más nos hacen en su situación.
+const ProblemsSection = ({ onElegir }: { onElegir: (valor: string) => void }) => {
   return (
-    <section className="py-20 md:py-28 bg-background-dark">
+    <section className="seccion-clara py-20 md:py-28" id="casos">
       <div className="container">
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
-          <h2 className="text-3xl md:text-4xl font-display font-bold text-foreground mb-4">
-            Si tu propiedad tiene alguno de estos problemas,{" "}
-            <span className="gradient-text">hablemos</span>
-          </h2>
-          <p className="text-lg text-muted-foreground">
-            Compramos propiedades que otros rechazan. Si sentís que nadie entiende 
-            tu situación, probablemente nosotros sí.
+        <div className="max-w-3xl">
+          <h2 className="text-4xl md:text-6xl text-[#1C1C1C] text-balance leading-[0.95]">¿Cuál es tu caso?</h2>
+          <p className="mt-6 text-lg md:text-xl text-[#444] leading-relaxed">
+            Casi todas las personas que nos escriben están en una de estas situaciones. Elegí la tuya.
           </p>
         </div>
 
-        {/* Problem cards */}
-        <div className="grid md:grid-cols-2 gap-6 lg:gap-8">
-          {problems.map((problem, index) => (
-            <div
-              key={index}
-              className="gradient-card rounded-2xl p-6 md:p-8 shadow-card border border-border/30 hover:border-primary/30 transition-all duration-300 group"
-            >
-              <div className="flex items-start gap-5">
-                <div className="w-14 h-14 rounded-xl gradient-primary flex items-center justify-center flex-shrink-0 group-hover:shadow-glow transition-shadow duration-300">
-                  <problem.icon className="w-7 h-7 text-primary-foreground" />
-                </div>
-                <div className="space-y-3">
-                  <h3 className="text-xl font-display font-bold text-foreground">
-                    {problem.title}
-                  </h3>
-                  <p className="text-muted-foreground">
-                    {problem.description}
-                  </p>
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    {problem.symptoms.map((symptom, i) => (
-                      <span
-                        key={i}
-                        className="text-xs px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20"
-                      >
-                        {symptom}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+        <div className="mt-14 border-t-2 border-[#1C1C1C]">
+          {PERFILES.map((p) => (
+            <article key={p.id} className="perfil grid lg:grid-cols-[1fr_0.85fr_1.25fr] gap-x-12 gap-y-6 border-b border-[#1C1C1C]/20 py-10">
+              <div>
+                <h3 className="text-[1.9rem] md:text-[2.3rem] font-extrabold text-[#1C1C1C] leading-[1.02] tracking-tight text-balance">{p.arquetipo}</h3>
+                <p className="mt-4 text-[#555] leading-relaxed">{p.dolor}</p>
               </div>
-            </div>
+
+              <div>
+                <p className="palabra-solucion text-[#C73D08]">{p.palabra}.</p>
+                <p className="mt-3 text-[#1C1C1C] font-medium leading-relaxed">{p.solucion}</p>
+                <button
+                  type="button"
+                  onClick={() => onElegir(p.documentos ? "otro" : p.id)}
+                  className="recorte-chico mt-5 bg-[#1C1C1C] px-5 py-3 font-bold text-[#EFEFEF] hover:bg-[#333]"
+                >
+                  {p.documentos ? "Quiero que los revisen" : "Es mi caso"}
+                </button>
+              </div>
+
+              {p.documentos ? (
+                <div className="bg-white px-5 py-5">
+                  <p className="font-bold text-[#1C1C1C]">Lo que conviene tener a mano</p>
+                  <ul className="mt-3 space-y-2.5">
+                    {p.documentos.map((doc) => (
+                      <li key={doc} className="flex gap-3 text-[#333] leading-snug">
+                        <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-[#C73D08]" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M4 10.5l4 4 8-9" /></svg>
+                        {doc}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-4 text-sm text-[#666]">Si te falta algo, no frena la primera conversación.</p>
+                </div>
+              ) : (
+              <div className="space-y-2">
+                {p.faqs.slice(0, 2).map((f) => (
+                  <details key={f.question} className="faq-perfil group bg-white">
+                    <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 font-bold text-[#1C1C1C]">
+                      <span>{f.question}</span>
+                      <span aria-hidden="true" className="mt-0.5 shrink-0 text-xl leading-none text-[#C73D08] transition-transform group-open:rotate-45">+</span>
+                    </summary>
+                    <p className="px-5 pb-5 text-[#444] leading-relaxed">{f.answer}</p>
+                  </details>
+                ))}
+              </div>
+              )}
+            </article>
           ))}
         </div>
       </div>
