@@ -38,7 +38,7 @@ export default function Tanda() {
   // Compradores para reactivar: los de la lista, en orden (primero listos y con capital), hasta 25 por día
   useEffect(() => {
     (async () => {
-      const { data: l } = await supabase.from("crm_listas").select("id").eq("nombre", LISTA_REACTIVACION).maybeSingle();
+      const { data: l } = await supabase.from("crm_listas").select("id,filtros").eq("nombre", LISTA_REACTIVACION).maybeSingle();
       if (!l) return;
       setListaId(l.id);
       const [{ count: hoy }, { count: quedan }, { data: inm }] = await Promise.all([
@@ -55,8 +55,12 @@ export default function Tanda() {
       const { data: todos } = await supabase.from("crm_inmuebles_venta").select("slug,nombre");
       const nom = (slug: string) => (todos || []).find((x: any) => x.slug === slug)?.nombre || slug;
       setCompr((ms || []).map((m: any) => {
-        const ls = (meta || []).filter((x: any) => x.contact_id === m.contact_id);
-        return { ...m, nombre: m.crm_contacts?.nombre, telefono: m.crm_contacts?.telefono, antes: ls[0] ? nom(ls[0].inmueble) : null, etapa: ls[0]?.etapa_compra, capital: ls[0]?.capital };
+        // El inmueble que se le recuerda es el último que consultó de la zona de la lista (Caballito)
+        const origen: string[] = l.filtros?.inmuebles_origen || [];
+        const todas = (meta || []).filter((x: any) => x.contact_id === m.contact_id);
+        const ls = todas.filter((x: any) => !origen.length || origen.includes(x.inmueble));
+        const ref = ls[0] || todas[0];
+        return { ...m, nombre: m.crm_contacts?.nombre, telefono: m.crm_contacts?.telefono, antesSlug: ref?.inmueble || null, antes: ref ? nom(ref.inmueble) : null, etapa: ref?.etapa_compra, capital: ref?.capital };
       }));
     })();
   }, []);
@@ -84,7 +88,13 @@ export default function Tanda() {
     ]);
   };
   const fichaCorta = (i: any) => `${i.nombre} (${[i.ambientes || i.descripcion, i.barrio, i.precio_usd ? usd(i.precio_usd) : ""].filter(Boolean).join(", ")})`;
-  const msgCompr = (c: any) => `Hola ${nombre1(c.nombre)}, ¿cómo estás? Soy ${yo.nombre.split(" ")[0]}, de CIRE. Hace un tiempo consultaste por ${c.antes || "una de nuestras propiedades"}, que ya no está disponible. Hoy tenemos ${enVenta.map(fichaCorta).join(" y ")}. ¿Te paso fotos y video de alguna? Si no querés recibir más mensajes nuestros, respondé BAJA y no te escribimos más.`;
+  // Si consultó por algo que sigue en venta (ej. Acoyte), se le ofrece lo otro de la zona; si no, todo lo que está en venta
+  const msgCompr = (c: any) => {
+    const sigue = enVenta.some((i) => i.slug === c.antesSlug);
+    const ofrecer = enVenta.filter((i) => i.slug !== c.antesSlug);
+    const intro = sigue ? `Hace un tiempo consultaste por ${c.antes}. Te cuento que muy cerca también tenemos` : `Hace un tiempo consultaste por ${c.antes || "una de nuestras propiedades"}, que ya no está disponible. Muy cerca tenemos`;
+    return `Hola ${nombre1(c.nombre)}, ¿cómo estás? Soy ${yo.nombre.split(" ")[0]}, de CIRE. ${intro} ${ofrecer.map(fichaCorta).join(" y ")}. ¿Te paso fotos y video? Si no querés recibir más mensajes nuestros, respondé BAJA y no te escribimos más.`;
+  };
   const marcarCompr = async (c: any, estado: "enviado" | "baja") => {
     setHechos((s) => new Set(s).add("c" + c.contact_id));
     if (estado === "enviado") setComprHoy((n) => n + 1);
@@ -112,7 +122,7 @@ export default function Tanda() {
       {opera && listaId && (
         <div className="tarjeta" style={{ marginBottom: 16 }}>
           <h2 style={{ marginTop: 0 }}>Compradores para reactivar <small className="sub">{comprHoy}/{POR_DIA} hoy · quedan {comprQuedan}</small></h2>
-          <p className="sub chico">Consultaron por inmuebles que ya se vendieron o se dieron de baja y estaban listos o buscando activamente, con capital o financiación parcial. Les ofrecemos lo que está en venta. De a {POR_DIA} por día, mensaje a mano y con opción de baja: así cuidamos el número y la normativa. Si alguien responde BAJA, tocá "Pidió la baja".</p>
+          <p className="sub chico">Consultaron por Acoyte, Bogotá o Emilio Mitre (Caballito) y estaban listos o buscando activamente, con capital o financiación parcial. Les ofrecemos lo que está en venta cerca. De a {POR_DIA} por día, mensaje a mano y con opción de baja: así cuidamos el número y la normativa. Si alguien responde BAJA, tocá "Pidió la baja".</p>
           {compr.map((c) => {
             const wa = waLink(c.telefono, msgCompr(c)); const ya = hechos.has("c" + c.contact_id);
             return (
