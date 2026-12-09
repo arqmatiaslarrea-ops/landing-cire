@@ -9,7 +9,11 @@ import { nivelTemp } from "../componentes/Temperatura";
 // Sin envíos automáticos: así no se arriesga el número.
 const ZONAS = ["Saavedra", "Coghlan", "Villa Urquiza", "Villa Pueyrredón", "Nuñez", "Belgrano", "Villa Ortúzar", "Colegiales", "Villa Devoto", "Villa del Parque", "Agronomía", "Parque Chas"];
 const hoyISO = () => hoyBA();
-const nombre1 = (n: string) => (n || "").split(" ")[0].replace(/^\w/, (c) => c.toUpperCase());
+const nombre1 = (n: string) => (n || "").trim().split(" ")[0].toLowerCase().replace(/^\p{L}/u, (c) => c.toUpperCase());
+// Reactivación de compradores de inmuebles archivados (lista armada el 09/12/2026): de a 25 por día hábil
+const LISTA_REACTIVACION = "Reactivación compradores: Acoyte y Honorio";
+const POR_DIA = 25;
+const usd = (n: number) => `USD ${Number(n).toLocaleString("es-AR")}`;
 
 export default function Tanda() {
   const yo = useYo();
@@ -18,6 +22,11 @@ export default function Tanda() {
   const [hechos, setHechos] = useState<Set<string>>(new Set());
   const [zona, setZona] = useState(() => ZONAS[Math.floor(Date.now() / 864e5) % ZONAS.length]);
   const [cuantas, setCuantas] = useState(10);
+  const [compr, setCompr] = useState<any[]>([]);
+  const [comprHoy, setComprHoy] = useState(0);
+  const [comprQuedan, setComprQuedan] = useState(0);
+  const [listaId, setListaId] = useState<string | null>(null);
+  const [enVenta, setEnVenta] = useState<any[]>([]);
 
   useEffect(() => {
     supabase.from("crm_vista_relaciones").select("id,contact_id,nombre,telefono,inm_direccion,inm_barrio,situacion,etapa,estado,temperatura,ultima_gestion,unidad")
@@ -25,6 +34,31 @@ export default function Tanda() {
       .then(({ data }) => setLeads((data || []).filter((r: any) => r.temperatura >= 30 && (!r.ultima_gestion || Date.now() - +new Date(r.ultima_gestion) > 5 * 864e5)).sort((a: any, b: any) => b.temperatura - a.temperatura).slice(0, 10)));
     supabase.from("crm_difusiones").select("contact_id,organizacion_id").eq("motivo", "tanda").gte("created_at", hoyISO())
       .then(({ data }) => setHechos(new Set((data || []).map((d: any) => d.contact_id || d.organizacion_id))));
+  }, []);
+  // Compradores para reactivar: los de la lista, en orden (primero listos y con capital), hasta 25 por día
+  useEffect(() => {
+    (async () => {
+      const { data: l } = await supabase.from("crm_listas").select("id").eq("nombre", LISTA_REACTIVACION).maybeSingle();
+      if (!l) return;
+      setListaId(l.id);
+      const [{ count: hoy }, { count: quedan }, { data: inm }] = await Promise.all([
+        supabase.from("crm_lista_miembros").select("contact_id", { count: "exact", head: true }).eq("lista_id", l.id).in("estado", ["enviado", "baja"]).gte("updated_at", hoyISO()),
+        supabase.from("crm_lista_miembros").select("contact_id", { count: "exact", head: true }).eq("lista_id", l.id).eq("estado", "pendiente"),
+        supabase.from("crm_inmuebles_venta").select("slug,nombre,barrio,ambientes,descripcion,m2_totales,precio_usd").eq("estado", "activo").order("orden"),
+      ]);
+      setComprHoy(hoy || 0); setComprQuedan(quedan || 0); setEnVenta(inm || []);
+      const cupo = Math.max(0, POR_DIA - (hoy || 0));
+      if (!cupo) return setCompr([]);
+      const { data: ms } = await supabase.from("crm_lista_miembros").select("contact_id,orden,crm_contacts(nombre,telefono)").eq("lista_id", l.id).eq("estado", "pendiente").order("orden").limit(cupo);
+      const ids = (ms || []).map((m: any) => m.contact_id);
+      const { data: meta } = ids.length ? await supabase.from("crm_leads_meta").select("contact_id,inmueble,etapa_compra,capital,creado").in("contact_id", ids).order("creado", { ascending: false }) : { data: [] as any[] };
+      const { data: todos } = await supabase.from("crm_inmuebles_venta").select("slug,nombre");
+      const nom = (slug: string) => (todos || []).find((x: any) => x.slug === slug)?.nombre || slug;
+      setCompr((ms || []).map((m: any) => {
+        const ls = (meta || []).filter((x: any) => x.contact_id === m.contact_id);
+        return { ...m, nombre: m.crm_contacts?.nombre, telefono: m.crm_contacts?.telefono, antes: ls[0] ? nom(ls[0].inmueble) : null, etapa: ls[0]?.etapa_compra, capital: ls[0]?.capital };
+      }));
+    })();
   }, []);
   useEffect(() => {
     supabase.from("crm_organizaciones").select("id,nombre,barrio,whatsapp,estado_contacto").eq("barrio", zona).not("whatsapp", "is", null).eq("estado_contacto", "sin_contactar").order("propiedades_venta", { ascending: false, nullsFirst: false }).limit(cuantas)
@@ -49,8 +83,20 @@ export default function Tanda() {
       supabase.from("crm_organizaciones").update({ estado_contacto: "contactada", ultimo_contacto: hoyISO() }).eq("id", o.id),
     ]);
   };
-  const total = leads.length + inmos.length;
-  const enviados = useMemo(() => leads.filter((r) => hechos.has(r.contact_id)).length + inmos.filter((o) => hechos.has(o.id)).length, [hechos, leads, inmos]);
+  const fichaCorta = (i: any) => `${i.nombre} (${[i.ambientes || i.descripcion, i.barrio, i.precio_usd ? usd(i.precio_usd) : ""].filter(Boolean).join(", ")})`;
+  const msgCompr = (c: any) => `Hola ${nombre1(c.nombre)}, ¿cómo estás? Soy ${yo.nombre.split(" ")[0]}, de CIRE. Hace un tiempo consultaste por ${c.antes || "una de nuestras propiedades"}, que ya no está disponible. Hoy tenemos ${enVenta.map(fichaCorta).join(" y ")}. ¿Te paso fotos y video de alguna? Si no querés recibir más mensajes nuestros, respondé BAJA y no te escribimos más.`;
+  const marcarCompr = async (c: any, estado: "enviado" | "baja") => {
+    setHechos((s) => new Set(s).add("c" + c.contact_id));
+    if (estado === "enviado") setComprHoy((n) => n + 1);
+    setComprQuedan((n) => Math.max(0, n - 1));
+    await Promise.all([
+      supabase.from("crm_lista_miembros").update({ estado, updated_at: new Date().toISOString() }).eq("lista_id", listaId).eq("contact_id", c.contact_id),
+      supabase.from("crm_activities").insert({ contact_id: c.contact_id, unidad: "inmobiliaria", tipo: "whatsapp", autor: yo.clave, detalle: estado === "enviado" ? { resultado: "Reactivación: le ofrecimos lo que está en venta", texto: msgCompr(c) } : { resultado: "Pidió no recibir más mensajes (baja)" } }),
+      estado === "enviado" ? supabase.from("crm_difusiones").insert({ contact_id: c.contact_id, motivo: "tanda", canal: "whatsapp" }) : Promise.resolve(),
+    ]);
+  };
+  const total = leads.length + inmos.length + compr.length;
+  const enviados = useMemo(() => leads.filter((r) => hechos.has(r.contact_id)).length + inmos.filter((o) => hechos.has(o.id)).length + compr.filter((c) => hechos.has("c" + c.contact_id)).length, [hechos, leads, inmos, compr]);
   const opera = puedeOperar(yo, "inmobiliaria");
 
   return (
@@ -63,6 +109,28 @@ export default function Tanda() {
         <div className="valor">{enviados} <small>/ {total}</small></div>
         <div className="barra"><i style={{ width: `${total ? (enviados / total) * 100 : 0}%` }} /></div>
       </div>
+      {opera && listaId && (
+        <div className="tarjeta" style={{ marginBottom: 16 }}>
+          <h2 style={{ marginTop: 0 }}>Compradores para reactivar <small className="sub">{comprHoy}/{POR_DIA} hoy · quedan {comprQuedan}</small></h2>
+          <p className="sub chico">Consultaron por inmuebles que ya se vendieron o se dieron de baja y estaban listos o buscando activamente, con capital o financiación parcial. Les ofrecemos lo que está en venta. De a {POR_DIA} por día, mensaje a mano y con opción de baja: así cuidamos el número y la normativa. Si alguien responde BAJA, tocá "Pidió la baja".</p>
+          {compr.map((c) => {
+            const wa = waLink(c.telefono, msgCompr(c)); const ya = hechos.has("c" + c.contact_id);
+            return (
+              <div className="item" key={c.contact_id} style={{ opacity: ya ? 0.5 : 1 }}>
+                <div className="item-txt">
+                  <Link to={`/contactos/${c.contact_id}`} className="item-nombre">{c.nombre}</Link>
+                  <small className="sub">{[c.antes && `consultó por ${c.antes}`, c.etapa, c.capital].filter(Boolean).join(" · ")}</small>
+                </div>
+                <div className="item-acc">
+                  {wa && <a href={wa} target="_blank" rel="noreferrer" onClick={() => !ya && marcarCompr(c, "enviado")}><button className="chico">{ya ? "Listo" : "Enviar"}</button></a>}
+                  {!ya && <button className="chico link" onClick={() => marcarCompr(c, "baja")}>Pidió la baja</button>}
+                </div>
+              </div>
+            );
+          })}
+          {!compr.length && <p className="sub">{comprQuedan ? `Ya mandaste los ${POR_DIA} de hoy. Mañana siguen los próximos.` : "No quedan compradores para reactivar en esta lista."}</p>}
+        </div>
+      )}
       <div className="columnas-dia">
         <div className="tarjeta">
           <h2 style={{ marginTop: 0 }}>Vendedores para recontactar <small className="sub">{leads.length}</small></h2>
