@@ -26,6 +26,10 @@ const RESPONSABLE = "mati";
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const REMITENTE = env("CRM_REMITENTE") || "CIRE <crm@rankaagency.com>";
 const MAIL_REMITENTE = REMITENTE.match(/<([^>]+)>/)?.[1] || REMITENTE;
+// Mails a leads: salen de una casilla que no recibe respuestas (Mati, 09/12/2026: ninguna conversación por mail; todo por WhatsApp)
+const NO_REPLY = "CIRE <no-reply@rankaagency.com>";
+const WHATSAPP = "https://wa.me/5491154950446";
+const PIE_NO_REPLY = `<p style="color:#777;font-size:12px;margin-top:24px">Este es un mail automático y no recibe respuestas. Para cualquier cosa, escribinos por <a href="${WHATSAPP}" style="color:#777">WhatsApp</a>.</p>`;
 // Dueño del calendario: la dirección iCal secreta de Google lleva el id del calendario (/ical/<id>/private-…)
 const duenoCal = (url: string) => { try { const m = String(url || "").match(/\/ical\/([^/]+)\//); return m ? decodeURIComponent(m[1]).toLowerCase() : ""; } catch { return ""; } };
 let MAIL_MATI = "", MAIL_CALENDARIO = "";
@@ -113,9 +117,9 @@ function ics(metodo: "REQUEST" | "CANCEL", uid: string, secuencia: number, ini: 
     "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n");
 }
-async function mail(to: string, asunto: string, html: string, adjunto?: { ics: string; metodo: string }) {
+async function mail(to: string, asunto: string, html: string, adjunto?: { ics: string; metodo: string }, lead = false) {
   const { data: clave } = await sb.rpc("crm_secreto", { p_nombre: "resend_api_key" });
-  const cuerpo: any = { from: REMITENTE, ...(MAIL_MATI ? { reply_to: MAIL_MATI } : {}), to: [to], subject: asunto, html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#1c1c1c;max-width:560px">${html}</div>` };
+  const cuerpo: any = { from: lead ? NO_REPLY : REMITENTE, ...(!lead && MAIL_MATI ? { reply_to: MAIL_MATI } : {}), to: [to], subject: asunto, html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#1c1c1c;max-width:560px">${html}${lead ? PIE_NO_REPLY : ""}</div>` };
   if (adjunto) cuerpo.attachments = [{ filename: "invitacion.ics", content: btoa(unescape(encodeURIComponent(adjunto.ics))), content_type: `text/calendar; method=${adjunto.metodo}; charset=UTF-8` }];
   const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${clave}`, "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
   return { ok: r.ok, txt: (await r.text()).slice(0, 200) };
@@ -139,9 +143,9 @@ async function avisarCambio(accion: string, id: string) {
     enviados.lead = await mail(c.email,
       accion === "cancelar" ? `${nombre}, cancelamos la llamada del ${HORA(ini)}` : `${nombre}, cambiamos el horario: ${HORA(ini)}`,
       accion === "cancelar"
-        ? `<p>Hola ${nombre}, tuvimos que cancelar la llamada del <b>${HORA(ini)}</b>. Respondé este mail o escribinos por WhatsApp y coordinamos otro horario.</p>`
-        : `<p>Hola ${nombre}, la llamada con el Arq. Matías Larrea pasó a <b>${HORA(ini)}</b>. Si no te queda bien, respondé este mail.</p>`,
-      { ics: ics(metodo, m.google_event_id, seq, ini, fin, "Llamada con Matías Larrea (CIRE)", "Te llamamos al teléfono que nos dejaste.", { email: c.email, nombre: c.nombre || "" }), metodo });
+        ? `<p>Hola ${nombre}, tuvimos que cancelar la llamada del <b>${HORA(ini)}</b>. Escribinos por <a href="${WHATSAPP}">WhatsApp</a> y coordinamos otro horario.</p>`
+        : `<p>Hola ${nombre}, la llamada con el Arq. Matías Larrea pasó a <b>${HORA(ini)}</b>. Si no te queda bien, escribinos por <a href="${WHATSAPP}">WhatsApp</a>.</p>`,
+      { ics: ics(metodo, m.google_event_id, seq, ini, fin, "Llamada con Matías Larrea (CIRE)", "Te llamamos al teléfono que nos dejaste.", { email: c.email, nombre: c.nombre || "" }), metodo }, true);
   }
   await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: accion === "cancelar" ? "reunion_cancelada" : "reunion_reprogramada", autor: "sistema", detalle: { inicio: m.inicio, enviados } });
   return { ok: true };
@@ -215,7 +219,7 @@ Deno.serve(async (req) => {
     ]);
 
     const n = esc(nombre), primer = esc(nombre.split(" ")[0]);
-    const desc = `Te llamamos al ${telefono || "teléfono que nos dejaste"}.${nota ? `\n${nota}` : ""}\nSi necesitás cambiar el horario, respondé el mail de confirmación.`;
+    const desc = `Te llamamos al ${telefono || "teléfono que nos dejaste"}.${nota ? `\n${nota}` : ""}\nSi necesitás cambiar el horario, escribinos por WhatsApp: ${WHATSAPP}`;
     const descMati = `${unidad === "desarrolladora" ? "Inversor" : "Vendedor"} desde la landing.\nTeléfono: ${telefono || "—"}\nEmail: ${email || "—"}${nota ? `\n${nota}` : ""}\nFicha: ${CRM}/contactos/${cid}`;
     const resumen = `<p><b>${n}</b> agendó una llamada desde la landing de ${unidad === "desarrolladora" ? "inversores" : "la inmobiliaria"}.</p><p><b>${HORA(ini)}</b> (${DURACION_MIN} min)<br>Teléfono: ${esc(telefono || "—")}<br>Email: ${esc(email || "—")}</p>${nota ? `<p>${esc(nota)}</p>` : ""}<p><a href="${CRM}/contactos/${cid}">Abrir la ficha en el CRM</a></p>`;
     // Los mails salen en segundo plano: la persona ve la confirmación en el momento, sin esperar a Resend.
@@ -223,7 +227,7 @@ Deno.serve(async (req) => {
       const enviados: any = {};
       enviados.calendario = await mail(MAIL_CALENDARIO, titulo, resumen, { ics: ics("REQUEST", uid, 0, ini, fin, titulo, descMati, { email: MAIL_CALENDARIO, nombre: "Matías Larrea" }), metodo: "REQUEST" });
       enviados.mati = MAIL_MATI && MAIL_MATI !== MAIL_CALENDARIO ? await mail(MAIL_MATI, `Llamada agendada: ${nombre} · ${HORA(ini)}`, resumen) : null;
-      if (email) enviados.lead = await mail(email, `Listo, ${nombre.split(" ")[0]}: te llamamos el ${HORA(ini)}`, `<p>Hola ${primer}, quedó agendada la llamada con el Arq. Matías Larrea.</p><p><b>${HORA(ini)}</b> · ${DURACION_MIN} minutos<br>Te llamamos al ${esc(telefono || "teléfono que nos dejaste")}.</p>${bloqueVideo()}${PREPARACION}<p>Te vamos a mandar un recordatorio un día antes, una hora antes y 15 minutos antes. Si no podés, respondé este mail y la pasamos a otro horario.</p>`, { ics: ics("REQUEST", uid, 0, ini, fin, "Llamada con Matías Larrea (CIRE)", desc, { email, nombre }), metodo: "REQUEST" });
+      if (email) enviados.lead = await mail(email, `Listo, ${nombre.split(" ")[0]}: te llamamos el ${HORA(ini)}`, `<p>Hola ${primer}, quedó agendada la llamada con el Arq. Matías Larrea.</p><p><b>${HORA(ini)}</b> · ${DURACION_MIN} minutos<br>Te llamamos al ${esc(telefono || "teléfono que nos dejaste")}.</p>${bloqueVideo()}${PREPARACION}<p>Te vamos a mandar un recordatorio un día antes, una hora antes y 15 minutos antes. Si no podés, escribinos por <a href="${WHATSAPP}">WhatsApp</a> y la pasamos a otro horario.</p>`, { ics: ics("REQUEST", uid, 0, ini, fin, "Llamada con Matías Larrea (CIRE)", desc, { email, nombre }), metodo: "REQUEST" }, true);
       await sb.from("crm_activities").insert({ contact_id: cid, unidad, tipo: "invitacion_calendario", autor: "sistema", detalle: enviados });
     })().catch((e) => console.error("invitaciones", e));
     // @ts-ignore EdgeRuntime existe en Supabase Edge Functions

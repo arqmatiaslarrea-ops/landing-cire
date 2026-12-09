@@ -886,3 +886,4 @@ nav a { padding: 6px 11px; }
 .vista-mail p { margin: 0 0 8px; }
 .vista-mail a { color: #d9430f; }
 .vista-mail a.vista-mail-boton { display: inline-block; background: #ff551a; color: #fff; padding: 10px 16px; border-radius: 6px; font-weight: 700; text-decoration: none; margin: 6px 0; }
+.compr-estado { font-weight: 400; color: #8a847c; text-transform: none; }

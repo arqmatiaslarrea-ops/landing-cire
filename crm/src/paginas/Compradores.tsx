@@ -63,6 +63,8 @@ export default function Compradores() {
   const [abierto, setAbierto] = useState<Lead | null>(null);
   const [limite, setLimite] = useState(24);
   const [editando, setEditando] = useState<any | null>(null);
+  // Los inmuebles vendidos, reservados o dados de baja quedan archivados: no se mezclan con lo que está a la venta
+  const [verArchivados, setVerArchivados] = useState(false);
   const [usuarios, setUsuarios] = useState<any[]>([]);
 
   const cargar = async () => {
@@ -82,8 +84,12 @@ export default function Compradores() {
   };
   useEffect(() => { cargar(); }, []);
 
+  const enVenta = inm.filter((i) => i.estado === "activo");
+  const archivados = inm.filter((i) => i.estado !== "activo");
+  const enVista = verArchivados ? archivados : enVenta;
+  const slugsVista = new Set(enVista.map((i) => i.slug));
   const stats = (slug?: string) => {
-    const ls = leads.filter((l) => !slug || l.inmueble === slug);
+    const ls = leads.filter((l) => (slug ? l.inmueble === slug : slugsVista.has(l.inmueble)));
     const activos = ls.filter((l) => rels[l.relation_id]?.estado !== "descartado");
     return {
       total: ls.length, activos: activos.length,
@@ -97,13 +103,13 @@ export default function Compradores() {
   useEffect(() => setLimite(24), [sel, filtro]);
   const vis = useMemo(() => leads.filter((l) => {
     const r = rels[l.relation_id];
-    if (sel && l.inmueble !== sel) return false;
+    if (sel ? l.inmueble !== sel : !slugsVista.has(l.inmueble)) return false;
     if (filtro === "descartados") return r?.estado === "descartado";
     if (r?.estado === "descartado") return false;
     if (filtro === "cierre") return segmento(l).id === "cierre";
     if (filtro === "sin_tocar") return (r?.etapa || "nuevo") === "nuevo";
     return true;
-  }), [leads, rels, sel, filtro]);
+  }), [leads, rels, sel, filtro, verArchivados, inm]);
 
   const moverEtapa = async (l: Lead, etapa: string) => {
     setRels((m) => ({ ...m, [l.relation_id]: { ...m[l.relation_id], etapa } }));
@@ -160,13 +166,13 @@ export default function Compradores() {
 
       <div className="compr-inmuebles">
         <button className={`compr-inm ${!sel ? "activo" : ""}`} onClick={() => setSel("")}>
-          <span className="compr-inm-nombre">Todos</span><span className="compr-inm-num">{g.activos}</span><span className="sub chico">{inm.length} inmuebles</span>
+          <span className="compr-inm-nombre">{verArchivados ? "Todos los archivados" : "Todos en venta"}</span><span className="compr-inm-num">{g.activos}</span><span className="sub chico">{enVista.length} inmuebles</span>
         </button>
-        {inm.map((i) => {
+        {enVista.map((i) => {
           const s = stats(i.slug);
           return (
             <button key={i.slug} className={`compr-inm ${sel === i.slug ? "activo" : ""}`} onClick={() => setSel(i.slug)}>
-              <span className="compr-inm-nombre">{i.nombre}</span>
+              <span className="compr-inm-nombre">{i.nombre}{i.estado !== "activo" && <small className="compr-estado"> · {i.estado === "baja" ? "dado de baja" : i.estado}</small>}</span>
               <span className="compr-inm-num">{s.activos}</span>
               <span className="sub chico">{i.barrio}{i.descripcion ? ` · ${i.descripcion}` : ""}</span>
               <span className="compr-calidad" title="Listos y con capital / quieren visitar / sin contactar">
@@ -178,7 +184,16 @@ export default function Compradores() {
         })}
       </div>
 
-      {actual && (
+      {archivados.length > 0 && (
+        <div className="fila" style={{ margin: "6px 0 10px" }}>
+          <button className="chico" onClick={() => { setVerArchivados(!verArchivados); setSel(""); }}>
+            {verArchivados ? `← Volver a lo que está en venta (${enVenta.length})` : `Ver archivados: vendidos o dados de baja (${archivados.length})`}
+          </button>
+          {verArchivados && <span className="sub chico">Sus compradores siguen siendo una base para ofrecerles lo que está en venta.</span>}
+        </div>
+      )}
+
+      {actual && actual.estado === "activo" && (
         <div className={`compr-ficha ${faltanFicha(actual).length ? "falta" : ""}`}>
           <div>
             <b>Ficha de {actual.nombre} para los mails automáticos</b>
