@@ -26,6 +26,7 @@ export default function Tanda() {
   const [comprHoy, setComprHoy] = useState(0);
   const [comprQuedan, setComprQuedan] = useState(0);
   const [listaId, setListaId] = useState<string | null>(null);
+  const [arranca, setArranca] = useState<string | null>(null); // fecha desde la que se manda (filtros.desde)
   const [enVenta, setEnVenta] = useState<any[]>([]);
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export default function Tanda() {
       const { data: l } = await supabase.from("crm_listas").select("id,filtros").eq("nombre", LISTA_REACTIVACION).maybeSingle();
       if (!l) return;
       setListaId(l.id);
+      if (l.filtros?.desde && hoyISO() < l.filtros.desde) { setArranca(l.filtros.desde); return; }
       const [{ count: hoy }, { count: quedan }, { data: inm }] = await Promise.all([
         supabase.from("crm_lista_miembros").select("contact_id", { count: "exact", head: true }).eq("lista_id", l.id).in("estado", ["enviado", "baja"]).gte("updated_at", hoyISO()),
         supabase.from("crm_lista_miembros").select("contact_id", { count: "exact", head: true }).eq("lista_id", l.id).eq("estado", "pendiente"),
@@ -138,7 +140,8 @@ export default function Tanda() {
               </div>
             );
           })}
-          {!compr.length && <p className="sub">{comprQuedan ? `Ya mandaste los ${POR_DIA} de hoy. Mañana siguen los próximos.` : "No quedan compradores para reactivar en esta lista."}</p>}
+          {arranca && <p className="sub">Arranca el {new Date(`${arranca}T12:00:00-03:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "numeric" })}: hasta entonces no se manda nada.</p>}
+          {!arranca && !compr.length && <p className="sub">{comprQuedan ? `Ya mandaste los ${POR_DIA} de hoy. Mañana siguen los próximos.` : "No quedan compradores para reactivar en esta lista."}</p>}
         </div>
       )}
       <div className="columnas-dia">
