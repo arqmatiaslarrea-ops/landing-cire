@@ -240,7 +240,7 @@ export default function Ficha() {
               <div>
                 <span className="sub chico">Interesado en</span>
                 <strong className="interes-nombre">{interes.nombre}</strong>
-                <span className="sub">{fichaInm(interes.i)}{interes.i && interes.i.estado !== "activo" ? ` · ${interes.i.estado}` : ""}</span>
+                <span className="sub">{fichaInm(interes.i)}{interes.i && interes.i.estado !== "activo" ? ` · ${interes.i.estado === "baja" ? "dado de baja" : interes.i.estado}` : ""}</span>
               </div>
               <div className="interes-anuncio">
                 <span className="sub chico">Vio el anuncio</span>
