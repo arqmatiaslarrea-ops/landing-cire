@@ -25,6 +25,7 @@ import Directorio from "./paginas/Directorio";
 import PanelRanka, { Estrella } from "./paginas/PanelRanka";
 import FinanzasRanka from "./paginas/FinanzasRanka";
 import Notificaciones from "./componentes/Notificaciones";
+import Equipo from "./paginas/Equipo";
 
 export type Yo = { email: string; nombre: string; clave: string; unidades: Unidad[]; admin: boolean };
 const YoCtx = createContext<Yo | null>(null);
@@ -73,7 +74,7 @@ const MENU: [string, [string, string][]][] = [
   ["Ventas", [["/embudos", "Embudos"], ["/compradores", "Compradores"], ["/contactos", "Contactos"], ["/ofertas", "Ofertas · Plan 260"]]],
   ["Activos y red", [["/propiedades", "Propiedades"], ["/inmobiliarias", "Inmobiliarias"], ["/gremios", "Gremios"], ["/directorio", "Directorio"]]],
   ["Marketing", [["/listas", "Listas y eventos"], ["/campanas", "Campañas"], ["/seguimiento", "Seguimiento automático"]]],
-  ["Resultados", [["/tablero", "Tablero"], ["/cerebro", "Cerebro"]]],
+  ["Resultados", [["/tablero", "Tablero"], ["/cerebro", "Cerebro"], ["/equipo", "Equipo"]]],
 ];
 const BARRA: [string, string, string][] = [["/", "Mi día", "M3 12l9-8 9 8M5 10v10h14V10"], ["/agenda", "Agenda", "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"], ["/embudos", "Embudos", "M4 5h16l-6 8v6l-4-2v-4z"], ["/contactos", "Contactos", "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0"]];
 
@@ -98,7 +99,8 @@ function Lateral({ yo, alCambiarClave }: { yo: Yo; alCambiarClave: () => void })
   const rk = soloRanka(yo);
   // Sofi ve lo de Ranka: su inicio es el Panel Ranka y no le mostramos lo que es sólo de CIRE
   const SOLO_CIRE = new Set(["/tanda", "/compradores", "/ofertas", "/propiedades", "/gremios", "/cerebro", "/ranka"]);
-  const menu = rk ? MENU.map(([g, items]) => [g, items.filter(([to]) => !SOLO_CIRE.has(to)).map(([to, txt]) => (to === "/" ? [to, "Panel Ranka"] : [to, txt]))] as [string, [string, string][]]).filter(([, i]) => i.length) : MENU;
+  const base = yo.admin ? MENU : MENU.map(([g, items]) => [g, items.filter(([to]) => to !== "/equipo")] as [string, [string, string][]]);
+  const menu = rk ? base.map(([g, items]) => [g, items.filter(([to]) => !SOLO_CIRE.has(to)).map(([to, txt]) => (to === "/" ? [to, "Panel Ranka"] : [to, txt]))] as [string, [string, string][]]).filter(([, i]) => i.length) : base;
   const enRanka = rk || loc.pathname.startsWith("/ranka");
   useEffect(() => { setAbierto(false); window.scrollTo(0, 0); }, [loc.pathname]);
   useEffect(() => { document.body.style.overflow = abierto ? "hidden" : ""; }, [abierto]);
@@ -194,7 +196,7 @@ function Buscador() {
   );
 }
 
-function CambiarClave({ alCerrar }: { alCerrar: () => void }) {
+function CambiarClave({ alCerrar, primeraVez = false }: { alCerrar: () => void; primeraVez?: boolean }) {
   const [a, setA] = useState(""); const [b, setB] = useState(""); const [msg, setMsg] = useState("");
   const guardar = async () => {
     if (a.length < 8) return setMsg("Mínimo 8 caracteres.");
@@ -206,7 +208,8 @@ function CambiarClave({ alCerrar }: { alCerrar: () => void }) {
   return (
     <div className="modal-fondo" onClick={alCerrar}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-cab"><h2>Cambiar contraseña</h2><button className="icono" onClick={alCerrar}>✕</button></div>
+        <div className="modal-cab"><h2>{primeraVez ? "Bienvenido: elegí tu contraseña" : "Cambiar contraseña"}</h2><button className="icono" onClick={alCerrar}>✕</button></div>
+        {primeraVez && <p className="sub">Entraste con una contraseña provisoria. Elegí la tuya (mínimo 8 caracteres) y listo.</p>}
         <label className="campo">Nueva contraseña<input type="password" value={a} onChange={(e) => setA(e.target.value)} /></label>
         <label className="campo">Repetila<input type="password" value={b} onChange={(e) => setB(e.target.value)} /></label>
         {msg && <p className="sub">{msg}</p>}
@@ -220,6 +223,7 @@ function App() {
   const [sesion, setSesion] = useState<boolean | null>(null);
   const [yo, setYo] = useState<Yo | null | "sin_acceso">(null);
   const [clave, setClave] = useState(false);
+  const [primeraVez, setPrimeraVez] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSesion(!!data.session));
@@ -229,7 +233,11 @@ function App() {
 
   useEffect(() => {
     if (!sesion) { setYo(null); return; }
-    supabase.rpc("crm_yo").then(({ data }) => setYo(data && data.email ? (data as Yo) : "sin_acceso"));
+    // Primer ingreso con acceso nuevo (o reenviado): se activa y elige su contraseña
+    supabase.rpc("crm_activar_invitado").then(({ data: nuevo }) => {
+      if (nuevo) { setPrimeraVez(true); setClave(true); }
+      supabase.rpc("crm_yo").then(({ data }) => setYo(data && data.email ? (data as Yo) : "sin_acceso"));
+    });
   }, [sesion]);
 
   if (sesion === null) return <div className="cargando">Cargando…</div>;
@@ -269,11 +277,12 @@ function App() {
               <Route path="/compradores" element={<Compradores />} />
               <Route path="/campanas" element={<Campanas />} />
               <Route path="/directorio" element={<Directorio />} />
+              <Route path="/equipo" element={<Equipo />} />
               <Route path="*" element={<div className="tarjeta"><h1>Esta página no existe</h1><p className="sub">Volvé a <NavLink to="/">Mi día</NavLink>.</p></div>} />
             </Routes>
           </main>
         </div>
-        {clave && <CambiarClave alCerrar={() => setClave(false)} />}
+        {clave && <CambiarClave primeraVez={primeraVez} alCerrar={() => { setClave(false); setPrimeraVez(false); }} />}
       </BrowserRouter>
     </YoCtx.Provider>
   );

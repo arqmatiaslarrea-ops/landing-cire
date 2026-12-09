@@ -237,7 +237,7 @@ export default function Compradores() {
             <div className="modal-cab"><h2>Ficha de {editando.nombre}</h2><button type="button" className="icono" onClick={() => setEditando(null)} aria-label="Cerrar">✕</button></div>
             <p className="sub chico">Esto es lo que reciben por mail los compradores que vieron el anuncio. Sin datos del vendedor ni dirección exacta.</p>
             <div className="grilla-2">
-              <label className="campo chico">Estado<select name="estado" defaultValue={editando.estado || "activo"}><option value="activo">Activo</option><option value="reservado">Reservado</option><option value="vendido">Vendido</option></select></label>
+              <label className="campo chico">Estado<select name="estado" defaultValue={editando.estado || "activo"}><option value="activo">Activo</option><option value="reservado">Reservado</option><option value="vendido">Vendido</option><option value="baja">Dado de baja</option></select></label>
               <label className="campo chico">Ambientes<input name="ambientes" defaultValue={editando.ambientes || editando.descripcion || ""} placeholder="3 ambientes, 1 baño, balcón" /></label>
               <label className="campo chico">Metros totales<input name="m2_totales" inputMode="decimal" defaultValue={editando.m2_totales || ""} /></label>
               <label className="campo chico">Precio (USD)<input name="precio_usd" inputMode="numeric" defaultValue={editando.precio_usd || ""} /></label>
