@@ -4,7 +4,7 @@ import { UNIDADES, etiqueta, fecha, supabase, waLink, type Unidad } from "../con
 import { puedeOperar, useYo } from "../main";
 import { BarraFiltros, aplicarFiltro, exportarCSV, filtroVacio, useContactos, type Filtro } from "./Contactos";
 
-const ESTADOS = ["invitado", "interesado", "inscripto", "asistio", "compro", "no_interesado"];
+const ESTADOS = ["invitado", "interesado", "inscripto", "asistio", "compro", "no_interesado", "pendiente", "enviado", "baja"];
 
 export default function Listas() {
   const yo = useYo();
