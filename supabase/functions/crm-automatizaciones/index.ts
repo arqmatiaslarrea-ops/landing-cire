@@ -22,12 +22,15 @@ async function secreto(nombre: string) {
   const { data } = await sb.rpc("crm_secreto", { p_nombre: nombre });
   return data as string | null;
 }
-async function mail(to: string | string[], asunto: string, html: string) {
+// Mails a leads: casilla que no recibe respuestas (Mati, 09/12/2026: ninguna conversación por mail; todo por WhatsApp)
+const NO_REPLY = "CIRE <no-reply@rankaagency.com>";
+const PIE_NO_REPLY = `<p style="color:#777;font-size:12px;margin-top:24px">Este es un mail automático y no recibe respuestas. Para cualquier cosa, escribinos por <a href="${WHATSAPP}" style="color:#777">WhatsApp</a>.</p>`;
+async function mail(to: string | string[], asunto: string, html: string, lead = false) {
   claveResend ??= await secreto("resend_api_key");
   if (!RESPONDER_A) RESPONDER_A = String((await sb.from("crm_usuarios").select("email").eq("clave", "mati").maybeSingle()).data?.email || "");
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: `Bearer ${claveResend}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: REMITENTE, ...(RESPONDER_A ? { reply_to: RESPONDER_A } : {}), to: Array.isArray(to) ? to : [to], subject: asunto, html }),
+    body: JSON.stringify({ from: lead ? NO_REPLY : REMITENTE, ...(!lead && RESPONDER_A ? { reply_to: RESPONDER_A } : {}), to: Array.isArray(to) ? to : [to], subject: asunto, html: lead ? html.replace(/<\/div>$/, PIE_NO_REPLY + "</div>") : html }),
   });
   return { ok: r.ok, txt: (await r.text()).slice(0, 300) };
 }
@@ -134,7 +137,7 @@ async function secuencias() {
     // Si la inscripción se pausó o terminó mientras el mail esperaba (por ejemplo, el lead agendó), no se manda
     const { data: ins2 } = await sb.from("crm_inscripciones").select("estado,paso_actual").eq("id", e.inscripcion_id).maybeSingle();
     if (ins2 && ins2.estado !== "activa") { await sb.from("crm_envios").update({ estado: "descartado", respuesta: `Inscripción ${ins2.estado}` }).eq("id", e.id); continue; }
-    const r = await mail(e.destino, e.asunto, envolver(parrafos(e.cuerpo)));
+    const r = await mail(e.destino, e.asunto, envolver(parrafos(e.cuerpo)), true);
     await sb.from("crm_envios").update({ estado: r.ok ? "enviado" : "error", enviado_at: new Date().toISOString(), respuesta: r.txt }).eq("id", e.id);
     if (r.ok) {
       await sb.from("crm_activities").insert({ contact_id: e.contact_id, tipo: "email_secuencia", detalle: { asunto: e.asunto, paso: e.paso } });
@@ -156,12 +159,12 @@ async function recordatorios() {
     // El recordatorio de 24 h solo tiene sentido si se agendó con más de 6 h de anticipación
     if (m.estado !== "no_asistio" && c.email && falta > 3600e3 && falta <= 24 * 3600e3 && anticipacion > 6 * 3600e3 && !m.recordatorio_24h_at) {
       const esHoy = new Date(m.inicio).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" }) === new Date().toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
-      const r = await mail(c.email, `${esHoy ? "Hoy" : "Mañana"} tenemos la reunión, ${nombre}: ¿la confirmás?`, envolver(`<p>Hola ${nombre}, te recuerdo la reunión del <b>${HORA(m.inicio)}</b>.</p>${enlace}<p><a href="${confirmar}" style="background:#ff551a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Confirmo que voy</a></p>${bloqueVideo()}<p>Si no podés, escribinos por <a href="${WHATSAPP}">WhatsApp</a> y la pasamos a otro horario.</p>`));
+      const r = await mail(c.email, `${esHoy ? "Hoy" : "Mañana"} tenemos la reunión, ${nombre}: ¿la confirmás?`, envolver(`<p>Hola ${nombre}, te recuerdo la reunión del <b>${HORA(m.inicio)}</b>.</p>${enlace}<p><a href="${confirmar}" style="background:#ff551a;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Confirmo que voy</a></p>${bloqueVideo()}<p>Si no podés, escribinos por <a href="${WHATSAPP}">WhatsApp</a> y la pasamos a otro horario.</p>`), true);
       await sb.from("crm_reuniones").update({ recordatorio_24h_at: new Date().toISOString() }).eq("id", m.id);
       await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: "recordatorio", detalle: { tipo: "24h", ok: r.ok, respuesta: r.txt } });
     }
     if (m.estado !== "no_asistio" && c.email && falta > 20 * 6e4 && falta <= 3600e3 && !m.recordatorio_1h_at) {
-      const r = await mail(c.email, `En una hora nos vemos, ${nombre}`, envolver(`<p>Hola ${nombre}, en una hora arranca la reunión (${HORA(m.inicio)}).</p>${enlace}${PREPARACION}${bloqueVideo()}`));
+      const r = await mail(c.email, `En una hora nos vemos, ${nombre}`, envolver(`<p>Hola ${nombre}, en una hora arranca la reunión (${HORA(m.inicio)}).</p>${enlace}${PREPARACION}${bloqueVideo()}`), true);
       await sb.from("crm_reuniones").update({ recordatorio_1h_at: new Date().toISOString() }).eq("id", m.id);
       await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: "recordatorio", detalle: { tipo: "1h", ok: r.ok, respuesta: r.txt } });
     }
@@ -170,7 +173,7 @@ async function recordatorios() {
       const { data: ya15 } = await sb.from("crm_activities").select("id").eq("contact_id", m.contact_id).eq("tipo", "recordatorio").eq("detalle->>tipo", "15m").gte("created_at", new Date(ahora - 3600e3).toISOString()).limit(1);
       if (!ya15 || !ya15.length) {
         let r = { ok: false, txt: "sin email" };
-        if (c.email) r = await mail(c.email, `En 15 minutos te llamamos, ${nombre}`, envolver(`<p>Hola ${nombre}, en 15 minutos te llamamos al ${esc(c.telefono || "teléfono que nos dejaste")} (${HORA(m.inicio)}).</p>${enlace}<p>Si podés, buscá un lugar tranquilo. Nos vemos en un rato.</p>`));
+        if (c.email) r = await mail(c.email, `En 15 minutos te llamamos, ${nombre}`, envolver(`<p>Hola ${nombre}, en 15 minutos te llamamos al ${esc(c.telefono || "teléfono que nos dejaste")} (${HORA(m.inicio)}).</p>${enlace}<p>Si podés, buscá un lugar tranquilo. Nos vemos en un rato.</p>`), true);
         const resp = await responsableActivo(m.responsable);
         await sb.from("crm_notificaciones").insert({ para: resp, tipo: "aviso", titulo: `En 15 min: llamada con ${c.nombre || "un contacto"}`, detalle: `${HORA(m.inicio)} · ${c.telefono || c.email || ""}`, link: `/contactos/${m.contact_id}` });
         const mailResp = await emailDe(resp);
@@ -185,7 +188,7 @@ async function recordatorios() {
       const { data: ya } = await sb.from("crm_activities").select("id").eq("contact_id", m.contact_id).eq("tipo", "reagenda").gte("created_at", m.inicio).maybeSingle();
       if (!ya) {
         let r = { ok: false, txt: "sin email" };
-        if (c.email) r = await mail(c.email, `${nombre}, ¿reagendamos?`, envolver(`<p>Hola ${nombre}, no pudimos encontrarnos en la reunión. ¿Te queda bien otro horario? Escribinos por <a href="${WHATSAPP}">WhatsApp</a> y la coordinamos.</p>`));
+        if (c.email) r = await mail(c.email, `${nombre}, ¿reagendamos?`, envolver(`<p>Hola ${nombre}, no pudimos encontrarnos en la reunión. ¿Te queda bien otro horario? Escribinos por <a href="${WHATSAPP}">WhatsApp</a> y la coordinamos.</p>`), true);
         await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: "reagenda", detalle: { ok: r.ok, respuesta: r.txt } });
         await tareaUnica(m.contact_id, null, m.unidad, "No asistió a la reunión: reagendar por WhatsApp", m.responsable, "whatsapp");
       }
