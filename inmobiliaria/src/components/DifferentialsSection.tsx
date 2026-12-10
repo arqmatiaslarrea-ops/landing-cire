@@ -21,6 +21,22 @@ const hitos = [
   { titulo: "Hoy, en Villa Devoto", texto: "Estoy convirtiendo un PH en un tríplex. Y busco la próxima propiedad: puede ser la tuya." },
 ];
 
+// Foto de Mati: banco de fotos (cnt_banco_fotos, "mati-estudio-saco-camel-sonriendo", pedido de Mati 10/12).
+const FotoMati = ({ className = "" }: { className?: string }) => (
+  <figure className={className}>
+    <div className="recorte relative bg-[#2A2A2A]">
+      <img
+        src="/mati-larrea.jpg"
+        alt="Matías Larrea, arquitecto y desarrollador inmobiliario, fundador de CIRE"
+        width={880} height={1100} loading="lazy" decoding="async"
+        className="block w-full h-auto aspect-[4/5] object-cover"
+      />
+      <span aria-hidden="true" className="absolute bottom-0 left-0 h-1.5 w-1/3 bg-primary" />
+    </div>
+    <figcaption className="etiqueta mt-3 text-muted-foreground">Arq. Matías Larrea · CIRE</figcaption>
+  </figure>
+);
+
 const DifferentialsSection = () => {
   return (
     <section className="bg-background py-20 md:py-28">
@@ -48,6 +64,7 @@ const DifferentialsSection = () => {
             <h3 className="mt-3 text-[2.3rem] md:text-[3.2rem] font-extrabold text-foreground leading-[0.98] tracking-tight text-balance">
               Soy Mati Larrea. Tu propiedad la compro yo.
             </h3>
+            <FotoMati className="mt-8 max-w-[19rem] lg:hidden" />
             <div className="brillo mt-7 max-w-[22rem]" aria-hidden="true" />
             <div className="mt-7 space-y-4 text-lg text-foreground/85 leading-relaxed max-w-xl">
               <p>Soy arquitecto y desarrollador inmobiliario. Compro propiedades con problemas en la Ciudad de Buenos Aires, las pongo en valor y las vuelvo a vender.</p>
@@ -62,6 +79,8 @@ const DifferentialsSection = () => {
               Escribime por WhatsApp
             </a>
           </div>
+          <div>
+          <FotoMati className="hidden lg:block mb-14 max-w-[24rem]" />
           <ol className="relative border-l border-[#3A3A3A] ml-2">
             {hitos.map((h, i) => (
               <li key={h.titulo} className="relative pl-8 pb-9 last:pb-0">
@@ -71,6 +90,7 @@ const DifferentialsSection = () => {
               </li>
             ))}
           </ol>
+          </div>
         </div>
       </div>
     </section>
