@@ -5,7 +5,7 @@ create or replace function public.crm_rearmar_reactivacion()
 returns integer language plpgsql security definer set search_path = public as $$
 declare v_lista uuid; v_n integer;
 begin
-  if not coalesce((select admin from crm_usuarios where clave = crm_yo()), false) then
+  if not crm_es_admin() then
     raise exception 'Solo un admin puede rearmar la lista';
   end if;
   select id into v_lista from crm_listas where nombre = 'Reactivación compradores: Acoyte y Honorio';
