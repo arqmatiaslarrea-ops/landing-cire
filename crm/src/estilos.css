@@ -887,3 +887,12 @@ nav a { padding: 6px 11px; }
 .vista-mail a { color: #d9430f; }
 .vista-mail a.vista-mail-boton { display: inline-block; background: #ff551a; color: #fff; padding: 10px 16px; border-radius: 6px; font-weight: 700; text-decoration: none; margin: 6px 0; }
 .compr-estado { font-weight: 400; color: #8a847c; text-transform: none; }
+
+/* Listas accionables (10/12) */
+button.chip { border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 12px; line-height: 1.5; border-radius: 99px; padding: 2px 9px; }
+button.chip:hover { border-color: #c9c3bb; }
+button.chip.activo { background: #1c1c1c; color: #fff; }
+.lista-accion { background: #f7f5f2; padding: 10px 12px; margin: 8px 0 12px; display: grid; gap: 6px; }
+.lista-accion textarea { width: 100%; font: inherit; }
+.lista-acc { white-space: nowrap; }
+.lista-acc .link { margin-left: 6px; }
