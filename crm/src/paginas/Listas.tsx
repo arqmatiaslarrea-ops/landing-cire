@@ -70,6 +70,15 @@ export default function Listas() {
       supabase.from("crm_activities").insert({ contact_id: m.contact_id, unidad: sel.unidad, tipo: "whatsapp", autor: yo.clave, detalle: { resultado: `Lista "${sel.nombre}": pidió no recibir más mensajes (baja)` } }),
     ]);
   };
+  // Rearma la lista de reactivación con el criterio de Caballito (solo admin). Conserva enviados, bajas y el mensaje.
+  const rearmar = async () => {
+    if (!confirm("Se borran los pendientes y se carga la lista de compradores de Caballito (Acoyte, Bogotá y Emilio Mitre), sin Amenábar ni Gaona. Los enviados y las bajas quedan. ¿Seguimos?")) return;
+    const { data, error } = await supabase.rpc("crm_rearmar_reactivacion");
+    if (error) return alert("No se pudo rearmar: " + error.message);
+    const { data: l } = await supabase.from("crm_listas").select("*").eq("id", sel.id).single();
+    alert(`Lista rearmada: ${data} compradores pendientes.`);
+    cargar(); abrir(l || sel);
+  };
   const guardarMsg = async () => {
     const filtros = { ...(sel.filtros || {}), mensaje: msg };
     const { error } = await supabase.from("crm_listas").update({ filtros }).eq("id", sel.id);
@@ -80,7 +89,7 @@ export default function Listas() {
   const hoy = hoyBA();
   const enviadosHoy = miembros.filter((m) => m.estado === "enviado" && m.updated_at && m.updated_at.slice(0, 10) >= hoy).length;
   const visibles = miembros.filter((m) => verEstado === "todos" || m.estado === verEstado);
-  const esReactivacion = !!sel?.filtros?.inmuebles_origen;
+  const esReactivacion = !!sel?.filtros?.inmuebles_origen || (sel?.nombre || "").startsWith("Reactivación compradores");
   const opera = sel ? puedeOperar(yo, sel.unidad) : false;
 
   return (
@@ -127,6 +136,7 @@ export default function Listas() {
           <div className="tarjeta">
             <div className="fila" style={{ justifyContent: "space-between" }}>
               <h2 style={{ margin: 0 }}>{sel.nombre}</h2>
+              {yo.admin && esReactivacion && <button onClick={rearmar}>Rearmar: solo Caballito</button>}
               {yo.admin && <button onClick={() => exportarCSV(filas.filter((c) => miembros.some((m) => m.contact_id === c.id)), sel.nombre)}>Exportar CSV</button>}
             </div>
             <div className="fila" style={{ margin: "8px 0" }}>{ESTADOS.map((s) => <button key={s} className={`chip${verEstado === s ? " activo" : ""}`} onClick={() => { setVerEstado(verEstado === s ? "todos" : s); setCuantos(POR_PAGINA); }}>{etiqueta(s)}: <b>{miembros.filter((m) => m.estado === s).length}</b></button>)}</div>
