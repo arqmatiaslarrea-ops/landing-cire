@@ -139,7 +139,7 @@ export default function Listas() {
               {yo.admin && esReactivacion && <button onClick={rearmar}>Rearmar: solo Caballito</button>}
               {yo.admin && <button onClick={() => exportarCSV(filas.filter((c) => miembros.some((m) => m.contact_id === c.id)), sel.nombre)}>Exportar CSV</button>}
             </div>
-            <div className="fila" style={{ margin: "8px 0" }}>{ESTADOS.map((s) => <button key={s} className={`chip${verEstado === s ? " activo" : ""}`} onClick={() => { setVerEstado(verEstado === s ? "todos" : s); setCuantos(POR_PAGINA); }}>{etiqueta(s)}: <b>{miembros.filter((m) => m.estado === s).length}</b></button>)}</div>
+            <div className="fila" style={{ margin: "8px 0" }}>{ESTADOS.map((s) => <button key={s} className={`chip${verEstado === s ? " activo" : ""}`} style={verEstado === s ? { background: "#1c1c1c", color: "#fff", opacity: 1 } : undefined} onClick={() => { setVerEstado(verEstado === s ? "todos" : s); setCuantos(POR_PAGINA); }}>{etiqueta(s)}: <b>{miembros.filter((m) => m.estado === s).length}</b></button>)}</div>
 
             {opera && (
               <div className="lista-accion">
