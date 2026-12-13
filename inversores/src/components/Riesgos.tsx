@@ -1,7 +1,7 @@
 // Lo que puede salir mal y para quién no es. Es la sección que más confianza genera en la llamada (Doc del proceso, 13/12).
 const RIESGOS = [
   { titulo: "La obra se puede estirar", texto: "Gremios, permisos o materiales. Por eso el plazo es estimado y te pedimos margen." },
-  { titulo: "La venta se puede estirar", texto: "En Amenábar tardamos 8 meses. El mercado decide cuándo aparece el comprador." },
+  { titulo: "La venta se puede estirar", texto: "El mercado decide cuándo aparece el comprador. Por eso el plazo es estimado." },
   { titulo: "El precio de venta puede ser menor", texto: "El análisis muestra un escenario proyectado, no un resultado asegurado." },
   { titulo: "Tu capital queda inmovilizado", texto: "No se puede retirar a mitad de obra. Solo invertí lo que no vas a necesitar." },
 ];

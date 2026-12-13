@@ -1,10 +1,10 @@
 import Comparador from "./Comparador";
 
-// Trayectoria real (Cerebro, ficha 13). Sin costos ni rentabilidades de Amenábar (pedido de Mati, 13/12).
+// Trayectoria real (Cerebro, ficha 13). Sin costos ni rentabilidades de Amenábar, y sin la historia de su venta: está en venta (pedido de Mati, 13/12).
 // Fotos: Amenábar 2790, carpeta "FOTOS ANTES/DESPUES" de Rocío en Drive; Benito Juárez 4546, fotos de obra de Drive.
 const OPERACIONES = [
   { nombre: "Vidal", barrio: "Belgrano", estado: "Cerrada", texto: "Mi primer flip. Compra, obra y venta en unos 7 meses." },
-  { nombre: "Amenábar", barrio: "Belgrano", estado: "En escritura", texto: "Tardamos 8 meses en encontrar comprador. Te cuento abajo qué salió mal." },
+  { nombre: "Amenábar", barrio: "Belgrano", estado: "En venta", texto: "PH reciclado completo, con terraza, quincho y doble cochera." },
   { nombre: "Benito Juárez", barrio: "Villa Devoto", estado: "En obra", texto: "Un PH que se convierte en tríplex de unos 169 m². Rendición mensual a sus inversores." },
 ];
 
@@ -45,11 +45,9 @@ const Operaciones = () => (
 
       <div className="mt-20">
         <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-8 lg:gap-16 items-start">
-          <h3 className="text-3xl md:text-[2.8rem] font-extrabold text-foreground leading-[1] tracking-tight text-balance">Amenábar: la que no salió como planeamos</h3>
+          <h3 className="text-3xl md:text-[2.8rem] font-extrabold text-foreground leading-[1] tracking-tight text-balance">Amenábar, antes y después</h3>
           <div className="space-y-4 text-lg text-foreground/85 leading-relaxed">
-            <p>La reformamos completa y estuvo 8 meses publicada antes de venderse. Tuvimos errores en la estrategia de venta y en el diseño del producto.</p>
-            <p>Decidimos vender igual. Aprendimos a ajustar el producto y la estrategia de venta desde el día uno.</p>
-            <p className="text-foreground font-semibold">Te lo cuento porque es lo primero que tenés que saber de alguien a quien le vas a confiar tus dólares: qué hace cuando algo sale mal.</p>
+            <p>Un PH en Belgrano que reformamos completo, de la estructura a las terminaciones.</p>
           </div>
         </div>
         <div className="mt-12 grid sm:grid-cols-3 gap-4 md:gap-5">
