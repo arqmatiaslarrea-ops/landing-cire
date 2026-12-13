@@ -136,7 +136,7 @@ export const GUIAS = [
       {
         h2: "¿Quién opera el capital?",
         p: [
-          "Lo opera el Arq. Matías Larrea, fundador de CIRE: negocia la compra, arma la estructura con los inversores y dirige el proyecto, con supervisión de obra en el día a día. Tiene posgrado en desarrollo inmobiliario, levantó cerca de USD 1 millón de inversores en menos de dos años y es miembro de la Cámara Argentina de Flipping Inmobiliario (CAFI), donde integra la comisión revisora de cuentas desde su fundación [[cire]] [[cafi]].",
+          "Lo opera el Arq. Matías Larrea, fundador de CIRE: negocia la compra, arma la estructura con los inversores y dirige el proyecto, con supervisión de obra en el día a día. Tiene posgrado en desarrollo inmobiliario, levantó cerca de USD 1 millón de inversores en menos de dos años y es miembro de la Cámara Argentina de Flipping Inmobiliario (CAFI) desde su fundación [[cire]] [[cafi]].",
         ],
       },
     ],
@@ -751,7 +751,7 @@ export const GUIAS = [
       {
         h2: "¿Quién es el Arq. Matías Larrea?",
         p: [
-          "Es arquitecto, fundador de CIRE, con posgrado en desarrollo inmobiliario. Su primer flip fue en Belgrano y con ese negocio dejó la relación de dependencia. Levantó cerca de USD 1 millón de inversores en menos de dos años y es miembro de la Cámara Argentina de Flipping Inmobiliario (CAFI), donde integra la comisión revisora de cuentas desde su fundación en mayo de 2026 [[cire]] [[cafi]]. Sale en medios como Ámbito e iProfesional hablando de flipping [[ambitoGuia]].",
+          "Es arquitecto, fundador de CIRE, con posgrado en desarrollo inmobiliario. Su primer flip fue en Belgrano y con ese negocio dejó la relación de dependencia. Levantó cerca de USD 1 millón de inversores en menos de dos años y es miembro de la Cámara Argentina de Flipping Inmobiliario (CAFI) desde su fundación en mayo de 2026 [[cire]] [[cafi]]. Sale en medios como Ámbito e iProfesional hablando de flipping [[ambitoGuia]].",
         ],
       },
     ],

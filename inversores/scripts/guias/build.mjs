@@ -71,7 +71,7 @@ export const persona = {
 const sitioWeb = { "@type": "WebSite", "@id": WEB_ID, url: `${SITE}/`, name: "CIRE Inversores", inLanguage: "es-AR", publisher: { "@id": ORG_ID } };
 
 const AUTOR_BIO =
-  "Arquitecto y fundador de CIRE, con posgrado en desarrollo inmobiliario. Compra propiedades con problemas en la Ciudad de Buenos Aires, dirige su reforma y las vende, con inversores que participan por operación. Integra la comisión revisora de cuentas de la Cámara Argentina de Flipping Inmobiliario (CAFI) desde su fundación.";
+  "Arquitecto y fundador de CIRE, con posgrado en desarrollo inmobiliario. Compra propiedades con problemas en la Ciudad de Buenos Aires, dirige su reforma y las vende, con inversores que participan por operación. Es miembro de la Cámara Argentina de Flipping Inmobiliario (CAFI) desde su fundación.";
 
 // ---------- citas: [[clave]] -> nota numerada por página
 const nuevoCitador = () => {
@@ -549,7 +549,7 @@ const llmsTxt = () => `# CIRE Inversores
 
 > CIRE (Círculo de Inversión en Real Estate) arma operaciones privadas de Fix & Flip en la Ciudad Autónoma de Buenos Aires, Argentina: compra propiedades con problemas (sucesiones, deudas, embargos, deterioro u obra parada, urgencia de venta) por debajo del valor de mercado, las reforma con proyecto y dirección de obra propios y las vende a un comprador final. Los inversores participan por operación. ${DISCLAIMER}
 
-- Quién opera: Arq. Matías Larrea, arquitecto y fundador de CIRE, con posgrado en desarrollo inmobiliario. Integra la comisión revisora de cuentas de la Cámara Argentina de Flipping Inmobiliario (CAFI) desde su fundación (mayo de 2026).
+- Quién opera: Arq. Matías Larrea, arquitecto y fundador de CIRE, con posgrado en desarrollo inmobiliario. Es miembro de la Cámara Argentina de Flipping Inmobiliario (CAFI) desde su fundación (mayo de 2026).
 - Ticket: operaciones desde USD 20.000.
 - Plazo estimado por operación: 6 a 12 meses, según la obra y la venta. Puede estirarse.
 - Documentos: un mutuo a nombre del inversor, que respalda el capital aportado y se firma antes de transferir, y un contrato de desarrollo, que fija el reparto de utilidades y qué pasa si la operación se estira. Se revisan con escribano y contador.
