@@ -8,6 +8,36 @@ const OPERACIONES = [
   { nombre: "Benito Juárez", barrio: "Villa Devoto", estado: "En obra", texto: "Un PH que se convierte en tríplex de unos 169 m². Rendición mensual a sus inversores." },
 ];
 
+// Track record (pedido de Mati, 13/12: "consultá el Cerebro por cuánto dio cada negocio").
+// Fuentes: Cerebro compilado 12/12 (fichas 13 y 14) y sus propias palabras en las llamadas de Fathom (rescate 13/12),
+// con su corrección del 13/12 (Vidal obra 18 mil). Morón es la calle, en Vélez Sarsfield. Amenábar no va con números.
+const RESULTADOS = [
+  {
+    nombre: "Vidal",
+    barrio: "Belgrano",
+    tipo: "Fix & Flip",
+    cifra: "10%",
+    bajada: "para el inversor en 7 meses",
+    datos: ["Compra USD 63.000", "Obra USD 18.000", "Venta USD 113.000", "Vendida en una semana de publicada"],
+  },
+  {
+    nombre: "Vélez Sarsfield",
+    barrio: "PH sobre calle Morón",
+    tipo: "Arbitraje, sin obra",
+    cifra: "+USD 23.000",
+    bajada: "en 45 días, ~51% sobre el capital",
+    datos: ["Capital USD 45.000 con gastos", "Validamos la demanda antes de comprar", "Sin obra: limpieza y venta"],
+  },
+  {
+    nombre: "Gaona",
+    barrio: "Caballito",
+    tipo: "Arbitraje, arreglos mínimos",
+    cifra: "+USD 13.000",
+    bajada: "limpios en ~4 meses, ~19% sobre el capital",
+    datos: ["Compra USD 67.000 con gastos", "Arreglos USD 3.000", "Venta USD 86.000"],
+  },
+];
+
 const AMENABAR = [
   { n: 1, alt: "Terraza de Amenábar", pie: "Terraza: de la estructura al cerramiento vidriado" },
   { n: 2, alt: "Toilet de Amenábar", pie: "Toilet" },
@@ -44,6 +74,34 @@ const Operaciones = () => (
       </div>
 
       <div className="mt-20">
+        <div className="max-w-3xl">
+          <h3 className="text-3xl md:text-[2.8rem] font-extrabold text-foreground leading-[1] tracking-tight text-balance">Cuánto dio cada negocio cerrado</h3>
+          <p className="mt-4 text-lg text-foreground/85 leading-relaxed">Compra, venta, plazo y resultado. Con números, no con adjetivos.</p>
+        </div>
+        <ul className="mt-10 grid md:grid-cols-3 gap-px bg-border border border-border">
+          {RESULTADOS.map((r) => (
+            <li key={r.nombre} className="bg-background-dark p-7 md:p-8 flex flex-col">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-2xl font-extrabold text-foreground">{r.nombre}</p>
+                <span className="dato text-muted-foreground text-right">{r.tipo}</span>
+              </div>
+              <p className="text-sm text-muted-foreground">{r.barrio}</p>
+              <p className="mt-6 text-[2.6rem] md:text-[2.9rem] font-extrabold leading-none tracking-tight text-primary tabular-nums whitespace-nowrap">{r.cifra}</p>
+              <p className="mt-2 text-foreground/85">{r.bajada}</p>
+              <ul className="mt-6 space-y-2 border-t border-border pt-5 text-[0.95rem] text-foreground/75 tabular-nums">
+                {r.datos.map((d) => (
+                  <li key={d} className="flex gap-2"><span aria-hidden="true" className="text-primary">·</span>{d}</li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-5 max-w-3xl text-sm text-muted-foreground leading-relaxed">
+          Resultados de operaciones ya cerradas, en dólares y redondeados. Son resultados pasados: no garantizan los de una operación futura.
+        </p>
+      </div>
+
+      <div className="mt-24">
         <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-8 lg:gap-16 items-start">
           <h3 className="text-3xl md:text-[2.8rem] font-extrabold text-foreground leading-[1] tracking-tight text-balance">Amenábar, antes y después</h3>
           <div className="space-y-4 text-lg text-foreground/85 leading-relaxed">
