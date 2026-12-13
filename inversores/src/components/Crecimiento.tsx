@@ -59,7 +59,7 @@ const Crecimiento = () => {
             <h2 className="mt-4 text-4xl md:text-6xl text-[#1C1C1C] text-balance leading-[0.95]">Quietos no crecen. Reinvertidos, se multiplican.</h2>
           </div>
           <p className="text-lg text-[#444] leading-relaxed max-w-xl">
-            Una operación es un buen negocio. Lo que cambia un patrimonio es encadenar varias y reinvertir lo que vuelve. Elegí un capital y un escenario, y mirá cómo crece en 10 años.
+            Elegí un capital y un escenario, y mirá cómo crece en 10 años si reinvertís lo que vuelve de cada operación.
           </p>
         </div>
 

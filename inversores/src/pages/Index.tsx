@@ -33,7 +33,6 @@ const Index = () => {
       <Estrategia />
       <Crecimiento />
       <Estructura />
-      <Perfiles onElegir={elegir} />
       <Operaciones />
       <QuienOpera />
       <Prensa />

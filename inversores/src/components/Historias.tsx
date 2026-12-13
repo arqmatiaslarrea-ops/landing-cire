@@ -18,7 +18,7 @@ const Historias = () => (
           <p className="dato text-[#C73D08]">Contadas en Instagram</p>
           <h2 className="mt-4 text-4xl md:text-6xl text-[#1C1C1C] text-balance leading-[0.95]">Historias reales de Fix &amp; Flip</h2>
           <p className="mt-6 text-lg text-[#444] leading-relaxed">
-            Cómo encontramos cada propiedad, cómo negociamos y cómo avanza la obra. Sin renders y sin guion de vendedor.
+            Cómo encontramos, negociamos y reformamos cada propiedad, contado por mí.
           </p>
         </div>
         <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer" className="recorte-chico inline-flex w-fit items-center gap-2 bg-[#1C1C1C] px-5 py-3 font-bold text-[#EFEFEF] hover:bg-[#333]">

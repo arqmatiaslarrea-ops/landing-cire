@@ -43,13 +43,15 @@ const Prensa = () => (
             <footer className="dato mt-4 text-muted-foreground">Matías Larrea en Ámbito</footer>
           </blockquote>
 
-          <div className="recorte mt-12 bg-[#262626] p-6 md:p-8 shadow-[inset_0_0_0_1px_#3A3A3A]">
-            <p className="dato text-primary">CAFI</p>
-            <p className="mt-3 text-2xl font-extrabold leading-tight text-foreground">Cámara Argentina de Flipping Inmobiliario</p>
-            <p className="mt-3 text-muted-foreground leading-relaxed">
-              Integro su comité directivo. La cámara se fundó en mayo de 2026 para impulsar el flipping y la renovación de propiedades.
-            </p>
-          </div>
+          <figure className="recorte mt-12 overflow-hidden bg-[#262626] shadow-[inset_0_0_0_1px_#3A3A3A]">
+            <img src="/cafi/constitucion-cafi.jpg" alt="Matías Larrea con Virgilio, Laura y Lucas el día que se constituyó la CAFI" width={674} height={438} loading="lazy" className="block w-full" />
+            <figcaption className="flex items-center gap-5 p-6 md:p-7">
+              <img src="/cafi/logo-cafi.png" alt="CAFI, Cámara Argentina de Flipping Inmobiliario" width={305} height={105} loading="lazy" className="h-14 w-auto shrink-0" />
+              <span className="text-[0.95rem] text-foreground/80 leading-relaxed">
+                Integro el comité directivo de la cámara. La foto es del día que la constituimos, en mayo de 2026.
+              </span>
+            </figcaption>
+          </figure>
         </div>
 
         <ul className="border-t border-[#3A3A3A]">

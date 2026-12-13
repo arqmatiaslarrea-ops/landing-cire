@@ -60,7 +60,6 @@ const VideoVSL = () => {
         </span>
         <span className="absolute inset-x-5 bottom-5">
           <span className="block text-[1.05rem] font-extrabold leading-tight text-white">Cómo invertir en Fix&nbsp;&amp;&nbsp;Flip</span>
-          <span className="mt-1 block text-sm text-white/70">La cocina de una operación, contada por mí.</span>
         </span>
       </button>
       <figcaption className="mt-3 text-sm text-muted-foreground">Miralo antes de completar la ficha.</figcaption>
