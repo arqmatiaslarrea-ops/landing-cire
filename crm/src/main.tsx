@@ -26,6 +26,7 @@ import PanelRanka, { Estrella } from "./paginas/PanelRanka";
 import FinanzasRanka from "./paginas/FinanzasRanka";
 import Notificaciones from "./componentes/Notificaciones";
 import Equipo from "./paginas/Equipo";
+import Captacion from "./paginas/Captacion";
 
 export type Yo = { email: string; nombre: string; clave: string; unidades: Unidad[]; admin: boolean };
 const YoCtx = createContext<Yo | null>(null);
@@ -71,7 +72,7 @@ function Login() {
 const MENU: [string, [string, string][]][] = [
   ["Mi trabajo", [["/", "Mi día"], ["/agenda", "Agenda"], ["/tanda", "Tanda de WhatsApp"], ["/reuniones", "Reuniones"]]],
   ["Ranka", [["/ranka", "Panel Ranka"], ["/ranka/finanzas", "Finanzas Ranka"]]],
-  ["Ventas", [["/embudos", "Embudos"], ["/compradores", "Compradores"], ["/contactos", "Contactos"], ["/ofertas", "Ofertas · Plan 260"]]],
+  ["Ventas", [["/embudos", "Embudos"], ["/compradores", "Compradores"], ["/contactos", "Contactos"], ["/ofertas", "Ofertas"], ["/captacion", "Captación: rangos y guiones"]]],
   ["Activos y red", [["/propiedades", "Propiedades"], ["/inmobiliarias", "Inmobiliarias"], ["/gremios", "Gremios"], ["/directorio", "Directorio"]]],
   ["Marketing", [["/listas", "Listas y eventos"], ["/campanas", "Campañas"], ["/seguimiento", "Seguimiento automático"]]],
   ["Resultados", [["/tablero", "Tablero"], ["/cerebro", "Cerebro"], ["/equipo", "Equipo"]]],
@@ -98,7 +99,7 @@ function Lateral({ yo, alCambiarClave }: { yo: Yo; alCambiarClave: () => void })
   const loc = useLocation();
   const rk = soloRanka(yo);
   // Sofi ve lo de Ranka: su inicio es el Panel Ranka y no le mostramos lo que es sólo de CIRE
-  const SOLO_CIRE = new Set(["/tanda", "/compradores", "/ofertas", "/propiedades", "/gremios", "/cerebro", "/ranka"]);
+  const SOLO_CIRE = new Set(["/tanda", "/compradores", "/ofertas", "/captacion", "/propiedades", "/gremios", "/cerebro", "/ranka"]);
   const base = yo.admin ? MENU : MENU.map(([g, items]) => [g, items.filter(([to]) => to !== "/equipo")] as [string, [string, string][]]);
   const menu = rk ? base.map(([g, items]) => [g, items.filter(([to]) => !SOLO_CIRE.has(to)).map(([to, txt]) => (to === "/" ? [to, "Panel Ranka"] : [to, txt]))] as [string, [string, string][]]).filter(([, i]) => i.length) : base;
   const enRanka = rk || loc.pathname.startsWith("/ranka");
@@ -278,6 +279,7 @@ function App() {
               <Route path="/campanas" element={<Campanas />} />
               <Route path="/directorio" element={<Directorio />} />
               <Route path="/equipo" element={<Equipo />} />
+              <Route path="/captacion" element={<Captacion />} />
               <Route path="*" element={<div className="tarjeta"><h1>Esta página no existe</h1><p className="sub">Volvé a <NavLink to="/">Mi día</NavLink>.</p></div>} />
             </Routes>
           </main>

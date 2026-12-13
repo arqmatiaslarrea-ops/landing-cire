@@ -6,6 +6,8 @@ import { EMBUDOS, PROXIMO_HITO, UNIDADES, supabase, traerTodo } from "../config"
 import { puedeOperar, useMarca, useYo } from "../main";
 import Temperatura, { hace, nivelTemp } from "../componentes/Temperatura";
 import Registro, { type ContextoRegistro } from "../componentes/Registro";
+import ProximoPaso from "../componentes/ProximoPaso";
+import { AVATARES, CARRILES, exigeProximoPaso, type Avatar, type Carril } from "../captacion";
 
 export default function Embudos() {
   const yo = useYo();
@@ -23,6 +25,8 @@ export default function Embudos() {
   const [arrastrando, setArrastrando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
   const [registro, setRegistro] = useState<ContextoRegistro | null>(null);
+  const [pedir, setPedir] = useState<{ id: string; etapa: string } | null>(null); // movida que espera próximo paso o carril
+  const [carril, setCarril] = useState<Carril>("N2");
   const emb = EMBUDOS.find((e) => e.id === embudoId)!;
   const puede = puedeOperar(yo, emb.unidad);
 
@@ -50,11 +54,16 @@ export default function Embudos() {
   const oracion = (t?: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
   useEffect(() => { cargar(); setTemp(""); }, [embudoId]);
 
-  const mover = async (id: string, etapa: string) => {
+  const mover = async (id: string, etapa: string, proximo?: { texto: string; fecha: string }) => {
     const r = rels.find((x) => x.id === id);
     if (!r || r.etapa === etapa) return;
+    // Vendedores: nutrición se elige con su carril, el descarte con su motivo, y toda etapa abierta exige próximo paso con fecha
+    if (embudoId === "vendedores_motivados" && !proximo) {
+      if (etapa === "descartado") return alert("Para descartar usá el botón Descartar de la tarjeta: pide el motivo.");
+      if (etapa === "nutricion" || exigeProximoPaso(etapa)) return setPedir({ id, etapa });
+    }
     setRels((prev) => prev.map((x) => (x.id === id ? { ...x, etapa, etapa_desde: new Date().toISOString() } : x)));
-    const { error } = await supabase.from("crm_relations").update({ etapa, estado: ["descartado", "perdido"].includes(etapa) ? "descartado" : ["cliente", "invirtio", "cerrado"].includes(etapa) ? "cliente_activo" : "prospecto", updated_at: new Date().toISOString() }).eq("id", id);
+    const { error } = await supabase.from("crm_relations").update({ etapa, estado: ["descartado", "perdido"].includes(etapa) ? "descartado" : ["cliente", "invirtio", "cerrado"].includes(etapa) ? "cliente_activo" : "prospecto", updated_at: new Date().toISOString(), ...(proximo ? { proximo_paso: proximo.texto, proximo_paso_fecha: proximo.fecha } : {}) }).eq("id", id);
     if (error) { alert("No tenés permiso para operar esta unidad."); return cargar(); }
     await supabase.from("crm_activities").insert({ contact_id: r.contact_id, unidad: r.unidad, tipo: "cambio_etapa", autor: yo.clave, detalle: { de: r.etapa, a: etapa, embudo: embudoId } });
   };
@@ -125,8 +134,10 @@ export default function Embudos() {
                     ) : (
                       <>
                         {inm && <div className="carta-inm" title={inm}>{inm}</div>}
-                        {(r.situacion || r.urgencia_form || r.capital || r.semaforo_desc) && (
+                        {(r.situacion || r.urgencia_form || r.capital || r.semaforo_desc || r.avatar || r.carril) && (
                           <div className="carta-meta">
+                            {r.avatar && <span className="chip" title={AVATARES[r.avatar as Avatar]?.nombre}>{r.avatar} · {AVATARES[r.avatar as Avatar]?.corto}</span>}
+                            {r.carril && <span className="chip" title="Carril de nutrición">{CARRILES[r.carril as Carril]?.nombre || r.carril}</span>}
                             {r.semaforo_desc && <span className={`chip sem-${r.semaforo_desc}`}>{r.semaforo_desc}</span>}
                             {r.situacion && <span className="chip">{corto(r.situacion)}</span>}
                             {r.urgencia_form && /urgente/i.test(r.urgencia_form) && <span className="chip urgente">Urgente</span>}
@@ -147,7 +158,7 @@ export default function Embudos() {
                         <select className="chico" aria-label="Mover a otra etapa" value={r.etapa} onChange={(e) => mover(r.id, e.target.value)}>
                           {etapas.map((x) => <option key={x.id} value={x.id}>{x.id === r.etapa ? "Mover a…" : x.nombre}</option>)}
                         </select>
-                        {!et.cierre && <Descartar relationId={r.id} nombre={r.nombre.split(" ")[0]} alCambiar={cargar} />}
+                        {!et.cierre && <Descartar relationId={r.id} embudo={r.embudo} nombre={r.nombre.split(" ")[0]} alCambiar={cargar} />}
                       </div>
                     )}
                   </div>
@@ -159,6 +170,23 @@ export default function Embudos() {
         })}
       </div>
       {registro && <Registro ctx={registro} alCerrar={(c) => { setRegistro(null); if (c) cargar(); }} />}
+      {pedir && pedir.etapa !== "nutricion" && (
+        <ProximoPaso etapa={emb.etapas.find((x) => x.id === pedir.etapa)?.nombre || pedir.etapa} sugerido={PROXIMO_HITO[embudoId]?.[pedir.etapa]} alCancelar={() => setPedir(null)}
+          alConfirmar={(texto, fecha) => { const p = pedir; setPedir(null); mover(p.id, p.etapa, { texto, fecha }); }} />
+      )}
+      {pedir && pedir.etapa === "nutricion" && (
+        <div className="modal-fondo" onClick={() => setPedir(null)}>
+          <div className="modal" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-cab"><h2>¿A qué carril de nutrición?</h2><button className="icono" onClick={() => setPedir(null)} aria-label="Cerrar">✕</button></div>
+            <div className="opciones">{(["N1", "N2", "N3", "N4", "N5", "R"] as Carril[]).map((c) => <button key={c} className={carril === c ? "activo" : ""} title={CARRILES[c].quien} onClick={() => setCarril(c)}>{CARRILES[c].nombre}</button>)}</div>
+            <p className="sub chico">{CARRILES[carril].quien}</p>
+            <div className="fila" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+              <button onClick={() => setPedir(null)}>Cancelar</button>
+              <button className="primario" onClick={async () => { const p = pedir; setPedir(null); const { error } = await supabase.rpc("crm_a_nutricion", { p_relation: p.id, p_carril: carril, p_motivo: "Movido desde el kanban" }); if (error) alert(error.message); cargar(); }}>Pasar a nutrición</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

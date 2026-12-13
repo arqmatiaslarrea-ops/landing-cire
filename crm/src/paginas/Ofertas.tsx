@@ -137,7 +137,7 @@ export default function Ofertas() {
   return (
     <>
       <div className="cabecera">
-        <div><h1>Ofertas · Plan 260</h1><p className="sub">Toda oferta con número se registra acá. El documento vive en la carpeta de ofertas de Drive.</p></div>
+        <div><h1>Ofertas</h1><p className="sub">Toda oferta escrita se registra acá. El documento vive en la carpeta de ofertas de Drive. Las sondas con número se registran en la ficha y cuentan en la rutina 5+5+5.</p></div>
         <div className="fila">
           <a className="boton" href={PLANTILLA} target="_blank" rel="noreferrer">Plantilla</a>
           <a className="boton" href={CARPETA} target="_blank" rel="noreferrer">Carpeta de Drive</a>
@@ -151,7 +151,7 @@ export default function Ofertas() {
           <div className="titulo">Ritmo</div>
           <div className="of-ritmo-fila">
             <div><b className={estaSemana === 0 ? "alerta" : ""}>{estaSemana}</b><span>ofertas esta semana</span></div>
-            <div><b>{necesario}</b><span>por día hábil para llegar a 260 el 18/12</span></div>
+            {hoy <= "2026-12-18" && <div><b>{necesario}</b><span>por día hábil para llegar a 260 el 18/12 (plan cerrado el 13/12)</span></div>}
           </div>
           <div className="of-barras" aria-label="Ofertas por semana, últimas 4">
             {semanas.map((s, i) => (

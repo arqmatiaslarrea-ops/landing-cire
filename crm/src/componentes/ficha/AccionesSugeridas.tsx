@@ -25,6 +25,16 @@ export default function AccionesSugeridas({ rel, contacto, puede, inmueble, abri
 
   const ejecutar = async (a: Accion, fecha?: Date) => {
     if (a.abrir) return abrir(a.abrir);
+    if (a.nutricion || a.respondio) {
+      setOcupado(true);
+      const { error } = a.nutricion
+        ? await supabase.rpc("crm_a_nutricion", { p_relation: rel.id, p_carril: a.nutricion, p_motivo: a.label })
+        : await supabase.rpc("crm_respondio", { p_relation: rel.id, p_nota: null });
+      setOcupado(false);
+      if (error) return alert(error.message.includes("unidad") ? "No tenés permiso para operar esta unidad." : error.message);
+      setHecho(a.nutricion ? `${a.label}: pasó a nutrición, cerré sus tareas y el próximo toque aparece en la Tanda.` : `${a.label}: volvió a Contactado y te dejé la llamada en 5 minutos.`);
+      return alCambiar();
+    }
     if (a.tarea?.pedirFecha && !fecha) { setPidiendo(a); setCuando(aLocal(manana11())); return; }
     setOcupado(true);
     const primero = contacto.nombre.split(" ")[0];
@@ -34,7 +44,8 @@ export default function AccionesSugeridas({ rel, contacto, puede, inmueble, abri
     }
     const pasos: string[] = [];
     if (a.registrar) {
-      await supabase.from("crm_activities").insert({ contact_id: contacto.id, unidad: rel.unidad, tipo: a.registrar.tipo, autor: yo.clave, detalle: { resultado: a.registrar.resultado, relation_id: rel.id } });
+      const recontacto = ["llamada", "whatsapp"].includes(a.registrar.tipo) && rel.etapa !== "nuevo";
+      await supabase.from("crm_activities").insert({ contact_id: contacto.id, unidad: rel.unidad, tipo: a.registrar.tipo, autor: yo.clave, detalle: { resultado: a.registrar.resultado, relation_id: rel.id, ...(recontacto ? { rutina: "recontacto" } : {}) } });
       if (!rel.primer_contacto_at) await supabase.from("crm_relations").update({ primer_contacto_at: new Date().toISOString() }).eq("id", rel.id);
       pasos.push(`registré "${a.registrar.resultado.toLowerCase()}"`);
     }
@@ -54,8 +65,12 @@ export default function AccionesSugeridas({ rel, contacto, puede, inmueble, abri
     if (a.tarea) {
       const vence = fecha || new Date(Date.now() + (a.tarea.enHoras ? a.tarea.enHoras * 36e5 : 0) + (a.tarea.enDias ? a.tarea.enDias * 864e5 : 0));
       if (!fecha && a.tarea.enDias) vence.setHours(10, 0, 0, 0);
-      await supabase.from("crm_tareas").insert({ contact_id: contacto.id, relation_id: rel.id, unidad: rel.unidad, tipo: a.tarea.tipo, titulo: `${a.tarea.titulo} — ${contacto.nombre}`, vence: vence.toISOString(), responsable: a.responsable || rel.responsable || yo.clave, prioridad: "normal", origen: "ficha" });
+      await supabase.from("crm_tareas").insert({ contact_id: contacto.id, relation_id: rel.id, unidad: rel.unidad, tipo: a.tarea.tipo, titulo: `${a.tarea.titulo} — ${contacto.nombre}`, vence: vence.toISOString(), responsable: a.tareaPara || a.responsable || rel.responsable || yo.clave, prioridad: "normal", origen: "ficha" });
       pasos.push(`dejé la tarea para el ${vence.toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}`);
+    }
+    if (a.exclusiva) {
+      const { error } = await supabase.from("crm_relations").upsert({ contact_id: contacto.id, unidad: "inmobiliaria", embudo: "exclusivas", etapa: "autorizacion", responsable: a.tareaPara || rel.responsable || yo.clave, origen: "Propuesta de exclusiva aceptada" }, { onConflict: "contact_id,unidad,embudo" });
+      pasos.push(error ? "no pude abrirla en Exclusivas (falta permiso)" : "la abrí en el tablero de Exclusivas");
     }
     if (a.secuencia) {
       const { data: ya } = await supabase.from("crm_inscripciones").select("id").eq("contact_id", contacto.id).eq("secuencia_id", a.secuencia).eq("estado", "activa").maybeSingle();
