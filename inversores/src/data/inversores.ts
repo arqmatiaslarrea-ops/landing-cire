@@ -129,7 +129,7 @@ export const FAQS_GENERALES: Faq[] = [
   {
     question: "¿Qué pasa si la obra o la venta se estiran?",
     answer:
-      "Está previsto en el contrato. En Amenábar tardamos 8 meses en vender: lo contamos entero más abajo, con lo que salió mal.",
+      "Está previsto en el contrato: dice qué pasa con los plazos y cómo se reparte si la operación se estira.",
   },
   {
     question: "¿Cobran honorarios por adelantado?",
