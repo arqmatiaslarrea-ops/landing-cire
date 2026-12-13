@@ -52,38 +52,43 @@ const Hero = ({ perfil }: { perfil: string }) => (
           </h2>
         </div>
 
-        <div className="lg:col-start-1 lg:row-start-2 max-w-[40rem]">
-          <VideoVSL />
+        <div className="contents lg:col-start-1 lg:row-start-2 lg:grid lg:grid-cols-[minmax(0,20rem)_1fr] lg:gap-x-10 lg:items-end">
+          <div className="mx-auto w-full max-w-[24rem] lg:mx-0">
+            <VideoVSL />
+          </div>
+
+          <div className="order-last lg:order-none">
+            <h3 className="text-base md:text-lg font-normal text-foreground/85 leading-relaxed">
+              Soy <strong className="font-bold text-foreground">Matías Larrea</strong>, arquitecto y fundador de <strong className="font-bold text-foreground">CIRE</strong>.
+              En menos de dos años levantamos cerca de USD 1 millón de inversores para comprar, reformar y vender propiedades en la Ciudad de Buenos Aires. Te muestro los números de cada operación antes de que pongas un dólar, y cada mes te rindo cuentas de la obra.
+            </h3>
+
+            <figure className="mt-8 flex items-center gap-4">
+              <img src="/mati-larrea.jpg" alt="Matías Larrea, arquitecto y fundador de CIRE" width={56} height={64} className="h-16 w-14 object-cover object-top" />
+              <figcaption className="text-sm leading-snug">
+                <span className="block font-bold text-foreground">Arq. Matías Larrea</span>
+                <span className="text-muted-foreground">Fundador de CIRE y miembro de la CAFI.</span>
+              </figcaption>
+            </figure>
+          </div>
         </div>
 
-        <div className="lg:col-start-1 lg:row-start-3 order-last lg:order-none">
-          <h3 className="text-base md:text-lg font-normal text-foreground/85 leading-relaxed max-w-[36rem]">
-            Soy <strong className="font-bold text-foreground">Matías Larrea</strong>, arquitecto y fundador de <strong className="font-bold text-foreground">CIRE</strong>.
-            En menos de dos años levantamos cerca de USD 1 millón de inversores para comprar, reformar y vender propiedades en la Ciudad de Buenos Aires. Te muestro los números de cada operación antes de que pongas un dólar, y cada mes te rindo cuentas de la obra.
-          </h3>
-
-          <div className="ticket mt-9 max-w-[30rem]" aria-label="Cómo participás">
+        <div className="order-last lg:order-none lg:col-start-1 lg:row-start-3">
+            <div className="ticket w-full max-w-[34rem]" aria-label="Cómo participás">
             <div className="brillo" aria-hidden="true" />
             <p className="px-6 pt-5 pb-4 text-sm font-semibold text-foreground/70">Cómo participás, sin letra chica</p>
             <div className="ticket-corte" aria-hidden="true" />
             <dl className="px-6 pt-3 pb-5">
               {CONDICIONES.map((o) => (
                 <div key={o.item} className="ticket-fila">
-                  <dt className="text-base text-foreground/90">{o.item}</dt>
+                  <dt className="text-[0.95rem] text-foreground/90">{o.item}</dt>
                   <span className="ticket-puntos" aria-hidden="true" />
-                  <dd className="text-xl md:text-[1.45rem] font-extrabold text-primary leading-none whitespace-nowrap">{o.valor}</dd>
+                  <dd className="text-lg md:text-[1.3rem] font-extrabold text-primary leading-none whitespace-nowrap">{o.valor}</dd>
                 </div>
               ))}
             </dl>
           </div>
 
-          <figure className="mt-8 flex items-center gap-4">
-            <img src="/mati-larrea.jpg" alt="Matías Larrea, arquitecto y fundador de CIRE" width={56} height={64} className="h-16 w-14 object-cover object-top" />
-            <figcaption className="text-sm leading-snug">
-              <span className="block font-bold text-foreground">Arq. Matías Larrea</span>
-              <span className="text-muted-foreground">Fundador de CIRE. Cada inversor habla conmigo.</span>
-            </figcaption>
-          </figure>
         </div>
 
         <div id="formulario" className="scroll-mt-4 w-full max-w-[34rem] mx-auto lg:mx-0 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-6">

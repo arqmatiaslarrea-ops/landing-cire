@@ -2,6 +2,10 @@ import { useState } from "react";
 import Hero from "@/components/Hero";
 import Perfiles from "@/components/Perfiles";
 import Estructura from "@/components/Estructura";
+import Estrategia from "@/components/Estrategia";
+import Crecimiento from "@/components/Crecimiento";
+import Historias from "@/components/Historias";
+import Prensa, { PrensaBarra } from "@/components/Prensa";
 import Operaciones from "@/components/Operaciones";
 import QuienOpera from "@/components/QuienOpera";
 import Riesgos from "@/components/Riesgos";
@@ -24,10 +28,15 @@ const Index = () => {
   return (
     <main className="min-h-screen">
       <Hero perfil={perfil} />
+      <PrensaBarra />
       <Perfiles onElegir={elegir} />
+      <Estrategia />
+      <Crecimiento />
       <Estructura />
       <Operaciones />
+      <Historias />
       <QuienOpera />
+      <Prensa />
       <Riesgos />
       <ComoInvertir />
       <Preguntas />
