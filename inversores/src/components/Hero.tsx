@@ -1,4 +1,5 @@
 import FichaInversor from "./FichaInversor";
+import VideoVSL from "./VideoVSL";
 import { INSTAGRAM, urlWhatsApp } from "@/data/inversores";
 
 // Hero: H1 corto, la propuesta en el H2, quién opera en el H3 y las condiciones como un ticket.
@@ -42,7 +43,7 @@ const Hero = ({ perfil }: { perfil: string }) => (
         </nav>
       </header>
 
-      <div className="grid lg:grid-cols-[1fr_30rem] lg:grid-rows-[auto_1fr] gap-x-14 gap-y-9 items-start pt-2 pb-16 md:pt-6 md:pb-20">
+      <div className="grid lg:grid-cols-[1fr_30rem] lg:grid-rows-[auto_auto_1fr] gap-x-14 gap-y-9 items-start pt-2 pb-16 md:pt-6 md:pb-20">
         <div className="lg:col-start-1 lg:row-start-1">
           <p className="dato text-primary">Fix &amp; Flip en CABA</p>
           <h1 className="mt-4 titular-hero titular-hero--compacto text-foreground">Tu capital, con un arquitecto al frente</h1>
@@ -51,7 +52,11 @@ const Hero = ({ perfil }: { perfil: string }) => (
           </h2>
         </div>
 
-        <div className="lg:col-start-1 lg:row-start-2 order-last lg:order-none">
+        <div className="lg:col-start-1 lg:row-start-2 max-w-[40rem]">
+          <VideoVSL />
+        </div>
+
+        <div className="lg:col-start-1 lg:row-start-3 order-last lg:order-none">
           <h3 className="text-base md:text-lg font-normal text-foreground/85 leading-relaxed max-w-[36rem]">
             Soy <strong className="font-bold text-foreground">Matías Larrea</strong>, arquitecto y fundador de <strong className="font-bold text-foreground">CIRE</strong>.
             En menos de dos años levantamos cerca de USD 1 millón de inversores para comprar, reformar y vender propiedades en la Ciudad de Buenos Aires. Te muestro los números de cada operación antes de que pongas un dólar, y cada mes te rindo cuentas de la obra.
@@ -81,7 +86,7 @@ const Hero = ({ perfil }: { perfil: string }) => (
           </figure>
         </div>
 
-        <div id="formulario" className="scroll-mt-4 w-full max-w-[34rem] mx-auto lg:mx-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+        <div id="formulario" className="scroll-mt-4 w-full max-w-[34rem] mx-auto lg:mx-0 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-6">
           <div className="ficha recorte">
             <div className="flex items-baseline justify-between gap-4 border-b border-border px-5 md:px-7 py-4">
               <h2 className="!normal-case !tracking-normal text-lg font-extrabold">Sumate a la lista de inversores</h2>

@@ -7,7 +7,7 @@ import QuienOpera from "@/components/QuienOpera";
 import Riesgos from "@/components/Riesgos";
 import ComoInvertir from "@/components/ComoInvertir";
 import Preguntas from "@/components/Preguntas";
-import Cierre from "@/components/Cierre";
+import CierreLlave from "@/components/CierreLlave";
 import Footer from "@/components/Footer";
 import BarraMovil from "@/components/BarraMovil";
 import { useTrackVisit } from "@/hooks/useTrackVisit";
@@ -31,7 +31,7 @@ const Index = () => {
       <Riesgos />
       <ComoInvertir />
       <Preguntas />
-      <Cierre />
+      <CierreLlave />
       <Footer />
       <div className="h-20 lg:hidden bg-background-darker" aria-hidden="true" />
       <BarraMovil />
