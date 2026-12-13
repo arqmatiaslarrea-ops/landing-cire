@@ -43,7 +43,7 @@ const Hero = ({ perfil }: { perfil: string }) => (
         </nav>
       </header>
 
-      <div className="grid lg:grid-cols-[1fr_30rem] lg:grid-rows-[auto_auto_1fr] gap-x-14 gap-y-9 items-start pt-2 pb-16 md:pt-6 md:pb-20">
+      <div className="grid lg:grid-cols-[1fr_30rem] lg:grid-rows-[auto_1fr] gap-x-14 gap-y-9 items-start pt-2 pb-16 md:pt-6 md:pb-20">
         <div className="lg:col-start-1 lg:row-start-1">
           <p className="dato text-primary">Fix &amp; Flip en CABA</p>
           <h1 className="mt-4 titular-hero titular-hero--compacto lg:!text-[4.1rem] text-foreground">Tu capital, con un arquitecto al frente</h1>
@@ -52,41 +52,43 @@ const Hero = ({ perfil }: { perfil: string }) => (
           </h2>
         </div>
 
-        <div className="lg:col-start-1 lg:row-start-2 max-w-[40rem]">
-          <VideoVSL />
-        </div>
-
-        <div className="lg:col-start-1 lg:row-start-3 order-last lg:order-none">
-          <h3 className="text-base md:text-lg font-normal text-foreground/85 leading-relaxed max-w-[36rem]">
-            Soy <strong className="font-bold text-foreground">Matías Larrea</strong>, arquitecto y fundador de <strong className="font-bold text-foreground">CIRE</strong>.
-            En menos de dos años levantamos cerca de USD 1 millón de inversores para comprar, reformar y vender propiedades en la Ciudad de Buenos Aires. Te muestro los números de cada operación antes de que pongas un dólar, y cada mes te rindo cuentas de la obra.
-          </h3>
-
-          <div className="ticket mt-9 max-w-[30rem]" aria-label="Cómo participás">
-            <div className="brillo" aria-hidden="true" />
-            <p className="px-6 pt-5 pb-4 text-sm font-semibold text-foreground/70">Cómo participás, sin letra chica</p>
-            <div className="ticket-corte" aria-hidden="true" />
-            <dl className="px-6 pt-3 pb-5">
-              {CONDICIONES.map((o) => (
-                <div key={o.item} className="ticket-fila">
-                  <dt className="text-base text-foreground/90">{o.item}</dt>
-                  <span className="ticket-puntos" aria-hidden="true" />
-                  <dd className="text-xl md:text-[1.45rem] font-extrabold text-primary leading-none whitespace-nowrap">{o.valor}</dd>
-                </div>
-              ))}
-            </dl>
+        <div className="contents lg:col-start-1 lg:row-start-2 lg:grid lg:grid-cols-[minmax(0,19rem)_1fr] lg:gap-x-10 lg:items-start">
+          <div className="mx-auto w-full max-w-[24rem] lg:mx-0">
+            <VideoVSL />
           </div>
 
-          <figure className="mt-8 flex items-center gap-4">
-            <img src="/mati-larrea.jpg" alt="Matías Larrea, arquitecto y fundador de CIRE" width={56} height={64} className="h-16 w-14 object-cover object-top" />
-            <figcaption className="text-sm leading-snug">
-              <span className="block font-bold text-foreground">Arq. Matías Larrea</span>
-              <span className="text-muted-foreground">Fundador de CIRE. Cada inversor habla conmigo.</span>
-            </figcaption>
-          </figure>
+          <div className="order-last lg:order-none">
+            <h3 className="text-base md:text-lg font-normal text-foreground/85 leading-relaxed">
+              Soy <strong className="font-bold text-foreground">Matías Larrea</strong>, arquitecto y fundador de <strong className="font-bold text-foreground">CIRE</strong>.
+              En menos de dos años levantamos cerca de USD 1 millón de inversores para comprar, reformar y vender propiedades en la Ciudad de Buenos Aires. Te muestro los números de cada operación antes de que pongas un dólar, y cada mes te rindo cuentas de la obra.
+            </h3>
+
+            <div className="ticket mt-8 w-full max-w-[30rem]" aria-label="Cómo participás">
+              <div className="brillo" aria-hidden="true" />
+              <p className="px-6 pt-5 pb-4 text-sm font-semibold text-foreground/70">Cómo participás, sin letra chica</p>
+              <div className="ticket-corte" aria-hidden="true" />
+              <dl className="px-6 pt-3 pb-5">
+                {CONDICIONES.map((o) => (
+                  <div key={o.item} className="ticket-fila">
+                    <dt className="text-[0.95rem] text-foreground/90">{o.item}</dt>
+                    <span className="ticket-puntos" aria-hidden="true" />
+                    <dd className="text-lg md:text-[1.3rem] font-extrabold text-primary leading-none whitespace-nowrap">{o.valor}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <figure className="mt-7 flex items-center gap-4">
+              <img src="/mati-larrea.jpg" alt="Matías Larrea, arquitecto y fundador de CIRE" width={56} height={64} className="h-16 w-14 object-cover object-top" />
+              <figcaption className="text-sm leading-snug">
+                <span className="block font-bold text-foreground">Arq. Matías Larrea</span>
+                <span className="text-muted-foreground">Fundador de CIRE y miembro de la CAFI.</span>
+              </figcaption>
+            </figure>
+          </div>
         </div>
 
-        <div id="formulario" className="scroll-mt-4 w-full max-w-[34rem] mx-auto lg:mx-0 lg:col-start-2 lg:row-start-1 lg:row-span-3 lg:sticky lg:top-6">
+        <div id="formulario" className="scroll-mt-4 w-full max-w-[34rem] mx-auto lg:mx-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-6">
           <div className="ficha recorte">
             <div className="flex items-baseline justify-between gap-4 border-b border-border px-5 md:px-7 py-4">
               <h2 className="!normal-case !tracking-normal text-lg font-extrabold">Sumate a la lista de inversores</h2>
