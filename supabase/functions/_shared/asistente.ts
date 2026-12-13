@@ -22,7 +22,7 @@ export type Accion =
   | { tipo: "descarte"; motivo: string; resumen: string }
   | { tipo: "nota"; texto: string; codigo_ref?: string }
   | { tipo: "baja" };
-export type Entrada = { texto?: string; payload?: string; canal: Canal; telefono?: string; nombre?: string };
+export type Entrada = { texto?: string; payload?: string; canal: Canal; telefono?: string; nombre?: string; media?: boolean };
 export type Resultado = { estado: Estado; salidas: Salida[]; acciones: Accion[] };
 
 export const ESTADO_INICIAL: Estado = { nodo: "INICIO", vars: {}, fallos: 0, faqs: [] };
@@ -298,7 +298,7 @@ export const NODOS: Record<string, Nodo> = {
 const BIENVENIDA = "¡Hola! Soy el asistente automático de CIRE, no Mati. Te ayudo con lo básico y le paso todo al equipo para que te escriba.";
 const INTRO_VENTA = "Compramos propiedades en Capital Federal, sobre todo las que tienen alguna complicación. Te hago unas preguntas cortas y, si es un caso para nosotros, le paso tu caso a Mati.";
 const NO_ENTENDI = "No te entendí. ¿Me elegís una de las opciones o me lo escribís con otras palabras?";
-const AUDIO = "Todavía no puedo escuchar audios ni ver fotos. ¿Me lo escribís?";
+const AUDIO = "Todavía no puedo escuchar audios. ¿Me lo escribís?";
 const PASO_A_MATI = "Esa no la tengo resuelta: se la paso a Mati y te la responde él por acá.";
 
 const etiqueta = (lista: Opcion[], id?: string) => lista.find((o) => o.id === id)?.titulo || id || "—";
@@ -394,8 +394,9 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
     return listo();
   }
   if (!t && !e.payload) {
-    estado.fallos++;
-    if (estado.fallos >= 2) return derivar(estado, salidas, acciones, e, "Mandó audio, foto o algo que el asistente no puede leer", "Te paso con Mati, que lo mira y te responde por acá.");
+    // Audio o video sin texto: se avisa una sola vez. Reacciones, stickers y fotos sueltas no se contestan.
+    if (!e.media || v.audio_avisado) return listo();
+    v.audio_avisado = true;
     salidas.push({ texto: AUDIO });
     if (estado.nodo !== "INICIO") salidas.push(NODOS[estado.nodo]?.pregunta(v, e.canal) || { texto: "" });
     return listo();
@@ -488,7 +489,7 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
     return listo();
   }
   estado.fallos++;
-  if (estado.fallos >= 2) return derivar(estado, salidas, acciones, e, `El asistente no entendió dos respuestas seguidas (última: "${(e.texto || "").slice(0, 200)}")`, "Mejor te paso con Mati, que lo sigue con vos por acá.");
+  if (estado.fallos >= 3) return derivar(estado, salidas, acciones, e, `El asistente no entendió tres respuestas seguidas (última: "${(e.texto || "").slice(0, 200)}")`, "Mejor te paso con Mati, que lo sigue con vos por acá.");
   salidas.push({ texto: NO_ENTENDI }, nodo.pregunta(v, e.canal));
   return listo();
 }
@@ -565,4 +566,30 @@ function avanzar(sig: string, estado: Estado, salidas: Salida[], acciones: Accio
     return { estado, salidas, acciones };
   }
   return preguntar(sig, estado, salidas, e, acciones);
+}
+
+// ---------- utilidades para los canales ----------
+// Une lo que hay que contestar en un solo mensaje por turno (una respuesta por mensaje que entra).
+// Si el texto es largo y lleva opciones, la pregunta con opciones va en un segundo mensaje.
+export function unir(salidas: Salida[]): Salida[] {
+  const s = salidas.filter((x) => x.texto).filter((x, i, arr) => !(i > 0 && x.texto === arr[i - 1].texto));
+  if (s.length <= 1) return s;
+  const ultima = s[s.length - 1];
+  const opciones = ultima.opciones;
+  const todo = s.map((x) => x.texto).join("\n\n");
+  if (todo.length <= 950) return [{ texto: todo, opciones }];
+  return [{ texto: s.slice(0, -1).map((x) => x.texto).join("\n\n") }, ultima];
+}
+
+// Mensajes de Instagram tal como los da la API de conversaciones
+export type MsgIG = { id: string; from?: { id: string }; message?: string; created_time: string; attachments?: { data?: { mime_type?: string }[] } };
+export const fechaIG = (s: string) => Date.parse(String(s || "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+const esMediaIG = (m: MsgIG) => (m.attachments?.data || []).some((a) => /^(audio|video)\//.test(a.mime_type || ""));
+// Separa los mensajes entrantes que no vimos: los anteriores al límite (activación o más viejos que 30 min) y los que
+// no traen texto ni audio (reacciones, stickers, fotos, historias) solo se registran; el resto se contesta en un solo turno.
+export function entrantesIG(msgs: MsgIG[], igPropio: string, vistos: Set<string>, limite: number) {
+  const nuevos = msgs.filter((m) => m.from?.id !== igPropio && !vistos.has(m.id));
+  const procesar = nuevos.filter((m) => fechaIG(m.created_time) >= limite && ((m.message || "").trim() || esMediaIG(m)));
+  const ids = new Set(procesar.map((m) => m.id));
+  return { soloRegistrar: nuevos.filter((m) => !ids.has(m.id)), procesar: procesar.map((m) => ({ ...m, media: esMediaIG(m) })) };
 }

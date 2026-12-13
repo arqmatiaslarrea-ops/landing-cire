@@ -10,7 +10,7 @@
 //   Manda con la Cloud API (WHATSAPP_TOKEN, WHATSAPP_PHONE_ID). Queda listo para cuando esté la línea.
 // En modo prueba no carga leads reales en el CRM: le manda a Mati por mail lo que habría cargado.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
-import { procesar, ESTADO_INICIAL, norm, type Accion, type Canal, type Estado, type Faq, type Salida } from "../_shared/asistente.ts";
+import { procesar, ESTADO_INICIAL, norm, unir, entrantesIG, type MsgIG, type Accion, type Canal, type Estado, type Faq, type Salida } from "../_shared/asistente.ts";
 import { FAQ_BASE } from "../_shared/asistente-faq.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -129,36 +129,41 @@ async function aplicar(conv: any, acciones: Accion[], estado: Estado) {
 }
 
 // ---------- procesar una tanda de mensajes entrantes ----------
-type Entrante = { mid: string; texto: string; payload?: string; at: string; nombre?: string };
+// Todo lo que la persona mandó desde la última vuelta se contesta en un solo turno y un solo mensaje.
+type Entrante = { mid: string; texto: string; payload?: string; at: string; nombre?: string; media?: boolean };
 async function atender(conv: any, entrantes: Entrante[], fs: Faq[], enviar: (salidas: Salida[]) => Promise<{ mid?: string; error?: string }[]>, palabraPrueba?: string) {
   let estado: Estado = conv.estado && conv.estado.nodo ? conv.estado : structuredClone(ESTADO_INICIAL);
   if (conv.ig_usuario) estado.vars.ig_usuario = conv.ig_usuario;
-  const salidas: Salida[] = [];
-  const todas: Accion[] = [];
+  const nuevos: Entrante[] = [];
   for (const m of entrantes) {
-    let texto = m.texto;
-    if (palabraPrueba) texto = texto.replace(new RegExp(palabraPrueba, "ig"), "").trim() || (estado.nodo === "INICIO" ? "hola" : "");
-    const nuevo = await registrar(conv, { direccion: "entrante", autor: "persona", mid: m.mid, texto: m.texto, payload: m.payload || null, nodo: estado.nodo, created_at: m.at });
-    if (!nuevo) continue;
-    if (["humano", "baja"].includes(conv.modo)) continue;
-    const r = procesar(estado, { canal: conv.canal, texto, payload: m.payload, telefono: conv.canal === "whatsapp" ? conv.externo_id : undefined, nombre: m.nombre }, fs);
-    estado = r.estado;
-    salidas.push(...r.salidas);
-    todas.push(...r.acciones);
+    const ok = await registrar(conv, { direccion: "entrante", autor: "persona", mid: m.mid, texto: m.texto, payload: m.payload || null, nodo: estado.nodo, created_at: m.at });
+    if (ok) nuevos.push(m);
   }
-  if (!salidas.length && !todas.length) return { enviados: 0 };
-  // Evita repetir la misma pregunta dos veces seguidas cuando la persona mandó varios mensajes juntos
-  const limpias = salidas.filter((s, i) => !(i > 0 && s.texto === salidas[i - 1].texto));
-  const res = await enviar(limpias);
-  for (let i = 0; i < limpias.length; i++) {
-    await registrar(conv, { direccion: "saliente", autor: "asistente", mid: res[i]?.mid || null, texto: limpias[i].texto, nodo: estado.nodo, error: res[i]?.error || null,
-      payload: limpias[i].opciones ? JSON.stringify(limpias[i].opciones) : null });
+  if (!nuevos.length || ["humano", "baja"].includes(conv.modo)) return { enviados: 0 };
+  const re = palabraPrueba ? new RegExp(palabraPrueba, "ig") : null;
+  const textos = nuevos.map((m) => {
+    if (re && re.test(m.texto)) return m.texto.replace(re, "").trim() || (estado.nodo === "INICIO" ? "hola" : "");
+    return m.texto.trim();
+  }).filter(Boolean);
+  const ultimo = nuevos[nuevos.length - 1];
+  const r = procesar(estado, { canal: conv.canal, texto: textos.join("\n"), payload: nuevos.length === 1 ? ultimo.payload : undefined,
+    telefono: conv.canal === "whatsapp" ? conv.externo_id : undefined, nombre: ultimo.nombre, media: !textos.length && nuevos.some((m) => m.media) }, fs);
+  estado = r.estado;
+  const salidas = unir(r.salidas);
+  if (!salidas.length && !r.acciones.length) {
+    await sb.from("asis_conversaciones").update({ estado, nodo: estado.nodo, updated_at: new Date().toISOString() }).eq("id", conv.id);
+    return { enviados: 0 };
+  }
+  const res = salidas.length ? await enviar(salidas) : [];
+  for (let i = 0; i < salidas.length; i++) {
+    await registrar(conv, { direccion: "saliente", autor: "asistente", mid: res[i]?.mid || null, texto: salidas[i].texto, nodo: estado.nodo, error: res[i]?.error || null,
+      payload: salidas[i].opciones ? JSON.stringify(salidas[i].opciones) : null });
   }
   const modo = estado.nodo === "HUMANO" ? "humano" : estado.nodo === "BAJA" ? "baja" : estado.nodo === "CERRADO" ? "cerrado" : "bot";
   await sb.from("asis_conversaciones").update({ estado, nodo: estado.nodo, modo, humano_at: modo === "humano" ? new Date().toISOString() : conv.humano_at,
     ultimo_saliente_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", conv.id);
-  await aplicar(conv, todas, estado);
-  return { enviados: limpias.length, errores: res.filter((x) => x.error).length };
+  if (conv.cuenta !== "simulacion") await aplicar(conv, r.acciones, estado);
+  return { enviados: salidas.length, errores: res.filter((x) => x.error).length, salidas, acciones: r.acciones.map((a) => a.tipo) };
 }
 
 // ---------- Instagram ----------
@@ -192,6 +197,7 @@ async function instagram(aj: Ajustes) {
   const esperaMs = Number(aj.espera_otro_minutos || 2) * 60000;
   const silencioMs = Number(aj.silencio_humano_horas || 72) * 3600000;
   const ventana = Date.now() - 20 * 60000; // conversaciones con movimiento en los últimos 20 min
+  const limite = Math.max(Date.parse(aj.ig_desde || "") || 0, Date.now() - 30 * 60000);
   const r = await (await fetch(`${G}/${IG_CUENTA.pagina}/conversations?platform=instagram&fields=id,updated_time,participants,messages.limit(12){id,from,message,created_time,attachments}&limit=25&access_token=${tok}`)).json();
   if (r.error) return { ig: `error: ${r.error.message}` };
   const fs = await faqs();
@@ -233,15 +239,18 @@ async function instagram(aj: Ajustes) {
       if (conv.modo !== "humano") await sb.from("asis_conversaciones").update({ modo: "humano", humano_at: new Date(ultimoOtro).toISOString() }).eq("id", conv.id);
       // Igual registramos lo que entra, sin contestar
       for (const m of msgs.filter((m: any) => m.from?.id !== IG_CUENTA.ig && !vistos.has(m.id)))
-        await registrar(conv, { direccion: "entrante", autor: "persona", mid: m.id, texto: m.message || null, created_at: m.created_time });
+        await registrar(conv, { direccion: "entrante", autor: "persona", mid: m.id, texto: m.message || null, nodo: "silencio", created_at: m.created_time });
       continue;
     }
     if (conv.modo === "humano" && conv.humano_at && Date.now() - new Date(conv.humano_at).getTime() >= silencioMs) {
       await sb.from("asis_conversaciones").update({ modo: "bot", estado: ESTADO_INICIAL, nodo: "INICIO" }).eq("id", conv.id);
       conv.modo = "bot"; conv.estado = ESTADO_INICIAL;
     }
-    const nuevos: Entrante[] = msgs.filter((m: any) => m.from?.id !== IG_CUENTA.ig && !vistos.has(m.id))
-      .map((m: any) => ({ mid: m.id, texto: m.message || "", at: m.created_time }));
+    // Solo se contesta lo que llegó después de prender el asistente y en los últimos 30 minutos;
+    // reacciones, stickers, fotos sueltas e historias se registran sin contestar.
+    const { soloRegistrar, procesar: aContestar } = entrantesIG(msgs as MsgIG[], IG_CUENTA.ig, vistos, limite);
+    for (const m of soloRegistrar) await registrar(conv, { direccion: "entrante", autor: "persona", mid: m.id, texto: m.message || null, nodo: "ignorado", created_at: m.created_time });
+    const nuevos: Entrante[] = aContestar.map((m) => ({ mid: m.id, texto: m.message || "", at: m.created_time, media: m.media }));
     if (!nuevos.length) continue;
     // Primer contacto de una conversación nueva: esperamos unos minutos por si contesta ManyChat o el equipo
     const primero = !conv.estado?.nodo || conv.estado.nodo === "INICIO";
@@ -307,5 +316,27 @@ Deno.serve(async (req) => {
   }
   const { data: tok } = await sb.rpc("crm_secreto", { p_nombre: "agenda_token" });
   if (!tok || req.headers.get("x-agenda-token") !== tok) return new Response("no autorizado", { status: 401 });
-  try { return Response.json(await instagram(aj)); } catch (e) { return Response.json({ error: (e as Error).message }, { status: 500 }); }
+  const cuerpo = await req.json().catch(() => ({}));
+  try { return Response.json(cuerpo.simular ? await simular(cuerpo.simular, aj) : await instagram(aj)); } catch (e) { return Response.json({ error: (e as Error).message }, { status: 500 }); }
 });
+
+// ---------- simulación (pruebas de punta a punta sin Instagram) ----------
+// Corre la misma selección de mensajes, el motor y el guardado que Instagram, con un envío falso y sin tocar el CRM.
+// Body: { simular: { externo: "sim-1", reiniciar: true, msgs: [MsgIG...] } } con x-agenda-token.
+async function simular(b: any, aj: Ajustes) {
+  const externo = String(b.externo || "sim-1");
+  if (b.reiniciar) await sb.from("asis_conversaciones").delete().eq("cuenta", "simulacion").eq("externo_id", externo);
+  const conv = await conversacion("instagram", "simulacion", externo, { ig_usuario: "simulacion", prueba: true });
+  const msgs: MsgIG[] = (b.msgs || []).map((m: any) => ({ ...m, from: { id: m.yo ? IG_CUENTA.ig : externo } }));
+  const mids = msgs.map((m) => m.id);
+  const { data: reg } = await sb.from("asis_mensajes").select("mid").in("mid", mids.length ? mids : ["-"]);
+  const vistos = new Set((reg || []).map((x: any) => x.mid));
+  const limite = Math.max(Date.parse(aj.ig_desde || "") || 0, Date.now() - 30 * 60000);
+  const { soloRegistrar, procesar: aContestar } = entrantesIG(msgs, IG_CUENTA.ig, vistos, limite);
+  for (const m of soloRegistrar) await registrar(conv, { direccion: "entrante", autor: "persona", mid: m.id, texto: m.message || null, nodo: "ignorado", created_at: m.created_time });
+  const nuevos: Entrante[] = aContestar.map((m) => ({ mid: m.id, texto: m.message || "", at: m.created_time, media: m.media }));
+  const enviar = async (s: Salida[]) => s.map(() => ({ mid: `sim-${crypto.randomUUID()}` }));
+  const r = nuevos.length ? await atender(conv, nuevos, await faqs(), enviar, (aj.palabra_prueba || "PRUEBACIRE").trim()) : { enviados: 0 };
+  const { data: c } = await sb.from("asis_conversaciones").select("nodo,modo").eq("id", conv.id).single();
+  return { ignorados: soloRegistrar.length, contestados: nuevos.length, ...r, nodo: c?.nodo, modo: c?.modo };
+}
