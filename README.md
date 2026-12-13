@@ -2,7 +2,7 @@
 
 | Carpeta | Sitio | Proyecto Vercel |
 |---|---|---|
-| `inversores/` | cireinversores.org | cire-inversores |
+| `inversores/` | cireinversores.com | cire-inversores |
 | `inmobiliaria/` | cireinmobiliaria.com (Lead Accelerator Hub) | cire-inmobiliaria |
 | `crm/` | CRM del holding (proyecto Vercel landing-cire) | landing-cire |
 | `supabase/` | Funciones del backend compartido (proyecto Supabase `cire-landing`) | — |
