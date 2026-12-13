@@ -48,7 +48,7 @@ const Operaciones = () => (
           <h3 className="text-3xl md:text-[2.8rem] font-extrabold text-foreground leading-[1] tracking-tight text-balance">Amenábar: la que no salió como planeamos</h3>
           <div className="space-y-4 text-lg text-foreground/85 leading-relaxed">
             <p>La reformamos completa y estuvo 8 meses publicada antes de venderse. Tuvimos errores en la estrategia de venta y en el diseño del producto.</p>
-            <p>Decidimos vender igual y ya tenemos comprador. Aprendimos a ajustar el producto y la estrategia de venta desde el día uno.</p>
+            <p>Decidimos vender igual. Aprendimos a ajustar el producto y la estrategia de venta desde el día uno.</p>
             <p className="text-foreground font-semibold">Te lo cuento porque es lo primero que tenés que saber de alguien a quien le vas a confiar tus dólares: qué hace cuando algo sale mal.</p>
           </div>
         </div>
