@@ -4,7 +4,7 @@ import Comparador from "./Comparador";
 // Fotos: Amenábar 2790, carpeta "FOTOS ANTES/DESPUES" de Rocío en Drive; Benito Juárez 4546, fotos de obra de Drive.
 const OPERACIONES = [
   { nombre: "Vidal", barrio: "Belgrano", estado: "Cerrada", texto: "Mi primer flip. Compra, obra y venta en unos 7 meses." },
-  { nombre: "Amenábar", barrio: "Belgrano", estado: "Vendida", texto: "Tardamos 8 meses en venderla. La pérdida la absorbimos los socios: el capital de los inversores vuelve completo." },
+  { nombre: "Amenábar", barrio: "Belgrano", estado: "En escritura", texto: "Tardamos 8 meses en encontrar comprador. Te cuento abajo qué salió mal." },
   { nombre: "Benito Juárez", barrio: "Villa Devoto", estado: "En obra", texto: "Un PH que se convierte en tríplex de unos 169 m². Rendición mensual a sus inversores." },
 ];
 
@@ -48,7 +48,7 @@ const Operaciones = () => (
           <h3 className="text-3xl md:text-[2.8rem] font-extrabold text-foreground leading-[1] tracking-tight text-balance">Amenábar: la que no salió como planeamos</h3>
           <div className="space-y-4 text-lg text-foreground/85 leading-relaxed">
             <p>La reformamos completa y estuvo 8 meses publicada antes de venderse. Tuvimos errores en la estrategia de venta y en el diseño del producto.</p>
-            <p>Decidimos vender. La pérdida la absorbimos los socios y el capital de los inversores vuelve completo.</p>
+            <p>Decidimos vender igual y ya tenemos comprador. Aprendimos a ajustar el producto y la estrategia de venta desde el día uno.</p>
             <p className="text-foreground font-semibold">Te lo cuento porque es lo primero que tenés que saber de alguien a quien le vas a confiar tus dólares: qué hace cuando algo sale mal.</p>
           </div>
         </div>
