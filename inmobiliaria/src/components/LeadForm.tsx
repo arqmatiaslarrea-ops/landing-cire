@@ -3,12 +3,14 @@ import { supabase } from "@/integrations/supabase/client";
 import AgendaLlamada from "@/components/AgendaLlamada";
 import { track, getAttribution } from "@/lib/tracking";
 import {
-  AFECTACIONES, AMBIENTES, BARRIOS, DATOS_VACIOS, FUERA_DE_CABA, PLAZOS, PRECIOS, RELACIONES, SITUACIONES, TIPOS,
+  AFECTACIONES, AMBIENTES, AUTORIZACIONES, BARRIOS, DATOS_VACIOS, FUERA_DE_CABA, PLAZOS, PRECIOS, QUIEN_CARGA, RELACIONES, SITUACIONES, TIPOS,
   calificar, leerAngulo, urlWhatsApp, mensajeFicha, URGENCIAS, type Datos,
 } from "@/data/formulario";
 
 // Formulario v2 (06/12/2026): con fricción a propósito. Filtra y califica antes de que hable una persona.
 // Lo que se pregunta acá el bot no lo vuelve a preguntar: viaja al perfil del vendedor en el CRM.
+// 13/12: en "Quién vende" se pregunta primero quién carga la ficha. Si es una inmobiliaria o corredor que trae
+// la propiedad de un cliente, se piden su nombre y la autorización del dueño, y los textos dejan de hablarle como dueño.
 
 const DUPLICATE_KEY = "cire_form_submitted";
 const ACTION_TIMEOUT_MS = 5 * 60 * 1000;
@@ -75,9 +77,11 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
     return () => { if (alertaRef.current) clearTimeout(alertaRef.current); };
   }, []);
 
-  // Situación elegida en otra parte de la página: precarga la respuesta
+  // Situación elegida en otra parte de la página: precarga la respuesta.
+  // El perfil "inmobiliaria" no es una situación: precarga quién carga la ficha.
   useEffect(() => {
-    if (situacion) setD((p) => ({ ...p, problemType: situacion }));
+    if (situacion === "inmobiliaria") setD((p) => ({ ...p, quienCarga: "inmobiliaria", ownership: p.ownership === "familiar" ? "" : p.ownership }));
+    else if (situacion) setD((p) => ({ ...p, problemType: situacion }));
   }, [situacion]);
 
   const set = <K extends keyof Datos>(k: K, v: Datos[K]) => {
@@ -86,6 +90,14 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
       track("lead_form_start", { form_name: "CIRE vendedores", form_id: "lead_form", form_version: "v2" });
     }
     setD((p) => ({ ...p, [k]: v }));
+  };
+
+  // Cambiar quién carga: la inmobiliaria no ve la opción "familiar" y el dueño no tiene datos de inmobiliaria
+  const elegirQuien = (v: string) => {
+    set("quienCarga", v);
+    setD((p) => v === "inmobiliaria"
+      ? { ...p, ownership: p.ownership === "familiar" ? "" : p.ownership, ownersAgree: p.ownership === "familiar" ? "" : p.ownersAgree }
+      : { ...p, inmobiliariaNombre: "", autorizacionDueno: "" });
   };
 
   // Si deja de ser urgente, se borra la respuesta de 30-45 días (no aplica: plazo estándar de 90)
@@ -104,6 +116,8 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
   };
 
   // ---------- validación por paso ----------
+  const inmo = d.quienCarga === "inmobiliaria";
+  const tx = (dueno: string, inmobiliaria: string) => (inmo ? inmobiliaria : dueno); // texto según quién carga
   const fueraDeCaba = d.neighborhood === FUERA_DE_CABA;
   const ocupada = d.afectaciones.includes("ocupada");
   const varios = d.ownership === "copropietario" || d.ownership === "heredero_declaratoria";
@@ -119,21 +133,24 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
       !d.propertySize.trim() && "los metros aproximados",
     ].filter(Boolean) as string[],
     [
-      !d.ownership && "tu relación con la propiedad",
+      !d.quienCarga && "quién carga la ficha",
+      inmo && !d.inmobiliariaNombre.trim() && "el nombre de la inmobiliaria",
+      inmo && !d.autorizacionDueno && "si tenés autorización del dueño",
+      !d.ownership && tx("tu relación con la propiedad", "quiénes son los dueños"),
       varios && !d.ownersCount && "cuántos dueños son",
       (varios || d.ownership === "familiar") && !d.ownersAgree && "si están de acuerdo en vender",
     ].filter(Boolean) as string[],
     [
-      !d.problemType && "qué describe tu caso",
+      !d.problemType && tx("qué describe tu caso", "qué describe el caso"),
       d.afectaciones.length === 0 && "si tiene alguna afectación",
       !d.listed && "si está publicada",
       !linkOk && "el link de la publicación",
     ].filter(Boolean) as string[],
     [
-      !d.urgency && "para cuándo necesitás vender",
-      d.urgency === "urgente" && !d.closeIn45 && "si avanzarías en 30 a 45 días",
+      !d.urgency && tx("para cuándo necesitás vender", "para cuándo necesita vender el dueño"),
+      d.urgency === "urgente" && !d.closeIn45 && tx("si avanzarías en 30 a 45 días", "si el dueño avanzaría en 30 a 45 días"),
       d.urgency === "urgente" && d.closeIn45 === "con_restriccion" && !d.timeRestriction.trim() && "cuál es la restricción",
-      !d.priceExpectation && "qué esperás del precio",
+      !d.priceExpectation && tx("qué esperás del precio", "qué espera el dueño del precio"),
     ].filter(Boolean) as string[],
     [
       d.name.trim().length < 2 && "tu nombre",
@@ -163,6 +180,9 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
 
   const payload = () => ({
     formVersion: "v2",
+    quienCarga: d.quienCarga,
+    inmobiliariaNombre: inmo ? d.inmobiliariaNombre.trim() : "",
+    autorizacionDueno: inmo ? d.autorizacionDueno : "",
     name: d.name.trim(), email: d.email.trim(), phone: d.phone.trim(),
     propertyAddress: d.propertyAddress.trim(), neighborhood: d.neighborhood,
     propertyType: d.propertyType, roomsCount: d.roomsCount, propertySize: d.propertySize.trim(), hasExpenses: d.hasExpenses.trim(),
@@ -191,6 +211,7 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
       track("lead_form_submit", {
         form_name: "CIRE vendedores", form_id: "lead_form", form_version: "v2", lead_id: id,
         calificacion: calificar(d), problem_type: d.problemType || null, angulo: angulo.current || null,
+        quien_carga: d.quienCarga || null,
       });
       return true;
     } catch (e) {
@@ -255,10 +276,11 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
 
   if (enviado && agendando) {
     const ubicacion = [d.propertyAddress, d.neighborhood].filter(Boolean).join(", ");
+    const nota = [ubicacion && `Propiedad: ${ubicacion}`, inmo && `Carga una inmobiliaria: ${d.inmobiliariaNombre.trim()}`].filter(Boolean).join(" · ");
     return (
       <AgendaLlamada
         leadId={leadId} origenLead="inmo" nombre={d.name} telefono={d.phone} email={d.email || undefined}
-        unidad="inmobiliaria" origen="cireinmobiliaria.com" nota={ubicacion ? `Propiedad: ${ubicacion}` : undefined}
+        unidad="inmobiliaria" origen="cireinmobiliaria.com" nota={nota || undefined}
         onVolver={() => setAgendando(false)}
         onAgendado={() => { accion(); track("call_scheduled", { location: "post_form", lead_id: leadId }); }}
       />
@@ -376,16 +398,43 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
 
         {paso === 1 && (
           <>
-            <div role="radiogroup" aria-labelledby="p-rel">
-              <Pregunta id="p-rel" titulo="¿Qué relación tenés con la propiedad?" ayuda="Para comprar necesitamos que vendan todos los titulares." />
+            <div role="radiogroup" aria-labelledby="p-quien">
+              <Pregunta id="p-quien" titulo="¿Quién está cargando la ficha?" />
               <div className="grid gap-2">
-                {RELACIONES.map((r) => (
+                {QUIEN_CARGA.map((q) => (
+                  <Opcion key={q.valor} activo={d.quienCarga === q.valor} onClick={() => elegirQuien(q.valor)}>{q.texto}</Opcion>
+                ))}
+              </div>
+            </div>
+            {inmo && (
+              <>
+                <Campo id="inmobiliaria" label="Nombre de la inmobiliaria">
+                  <input id="inmobiliaria" className="campo" autoComplete="organization" placeholder="Si trabajás por tu cuenta, poné tu nombre"
+                    value={d.inmobiliariaNombre} onChange={(e) => set("inmobiliariaNombre", e.target.value)} />
+                </Campo>
+                <div role="radiogroup" aria-labelledby="p-autorizacion">
+                  <Pregunta id="p-autorizacion" titulo="¿Tenés autorización del dueño para ofrecerla?" />
+                  <div className="grid grid-cols-3 gap-2">
+                    {AUTORIZACIONES.map((a) => (
+                      <Opcion key={a.valor} activo={d.autorizacionDueno === a.valor} onClick={() => set("autorizacionDueno", a.valor)}>{a.texto}</Opcion>
+                    ))}
+                  </div>
+                </div>
+                <Aviso>Respetamos tu comisión. Te decimos rápido si podemos comprar y, si aplica, coordinamos la visita con vos.</Aviso>
+              </>
+            )}
+            {d.quienCarga && (
+            <div role="radiogroup" aria-labelledby="p-rel">
+              <Pregunta id="p-rel" titulo={tx("¿Qué relación tenés con la propiedad?", "¿Quiénes son los dueños?")} ayuda="Para comprar necesitamos que vendan todos los titulares." />
+              <div className="grid gap-2">
+                {RELACIONES.filter((r) => !inmo || r.textoInmo).map((r) => (
                   <Opcion key={r.valor} activo={d.ownership === r.valor} onClick={() => { set("ownership", r.valor); set("ownersAgree", ""); set("ownersCount", ""); }}>
-                    {r.texto}
+                    {inmo ? r.textoInmo : r.texto}
                   </Opcion>
                 ))}
               </div>
             </div>
+            )}
             {varios && (
               <div role="radiogroup" aria-labelledby="p-cuantos">
                 <Pregunta id="p-cuantos" titulo="¿Cuántos son en total?" />
@@ -408,7 +457,8 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
               <Aviso>Podés empezar vos. En la llamada vemos cómo sumar a tus padres a la conversación.</Aviso>
             )}
             {d.ownership === "heredero_sin_declaratoria" && (
-              <Aviso>Para comprar necesitamos la declaratoria de herederos. Podés seguir: te orientamos sobre cómo avanzar con la sucesión.</Aviso>
+              <Aviso>{tx("Para comprar necesitamos la declaratoria de herederos. Podés seguir: te orientamos sobre cómo avanzar con la sucesión.",
+                "Para comprar necesitamos la declaratoria de herederos. Podés seguir: lo vemos con vos y orientamos a los herederos sobre cómo avanzar.")}</Aviso>
             )}
           </>
         )}
@@ -416,9 +466,9 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
         {paso === 2 && (
           <>
             <div role="radiogroup" aria-labelledby="p-sit">
-              <Pregunta id="p-sit" titulo="¿Qué describe mejor tu caso?" />
+              <Pregunta id="p-sit" titulo={tx("¿Qué describe mejor tu caso?", "¿Qué describe mejor el caso?")} />
               <div className="grid grid-cols-2 gap-2">
-                {SITUACIONES.map((s) => <Opcion key={s.valor} activo={d.problemType === s.valor} onClick={() => set("problemType", s.valor)}>{s.texto}</Opcion>)}
+                {SITUACIONES.map((s) => <Opcion key={s.valor} activo={d.problemType === s.valor} onClick={() => set("problemType", s.valor)}>{inmo ? s.textoInmo : s.texto}</Opcion>)}
               </div>
             </div>
             <div role="group" aria-labelledby="p-afec">
@@ -439,7 +489,7 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
             )}
             {!ocupada && (
               <div role="radiogroup" aria-labelledby="p-pub">
-                <Pregunta id="p-pub" titulo="¿Está publicada con una inmobiliaria?" />
+                <Pregunta id="p-pub" titulo={tx("¿Está publicada con una inmobiliaria?", "¿Está publicada?")} />
                 <div className="grid grid-cols-2 gap-2">
                   <Opcion activo={d.listed === "si"} onClick={() => set("listed", "si")}>Sí, te paso el link</Opcion>
                   <Opcion activo={d.listed === "no"} onClick={() => { set("listed", "no"); set("listingUrl", ""); }}>No está publicada</Opcion>
@@ -459,7 +509,7 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
         {paso === 3 && (
           <>
             <div role="radiogroup" aria-labelledby="p-urgencia">
-              <Pregunta id="p-urgencia" titulo="¿Para cuándo necesitás vender?" />
+              <Pregunta id="p-urgencia" titulo={tx("¿Para cuándo necesitás vender?", "¿Para cuándo necesita vender el dueño?")} />
               <div className="grid gap-2">
                 {URGENCIAS.map((u) => <Opcion key={u.valor} activo={d.urgency === u.valor} onClick={() => elegirUrgencia(u.valor)}>{u.texto}</Opcion>)}
               </div>
@@ -467,14 +517,15 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
             {/* Solo si es urgente: si no, el plazo es el estándar de 90 días (Mati, 06/12) */}
             {d.urgency === "urgente" && (
             <div role="radiogroup" aria-labelledby="p-plazo">
-              <Pregunta id="p-plazo" titulo="Si llegamos a un valor de común acuerdo, ¿podrías avanzar en los próximos 30 a 45 días?" />
+              <Pregunta id="p-plazo" titulo={tx("Si llegamos a un valor de común acuerdo, ¿podrías avanzar en los próximos 30 a 45 días?",
+                "Si llegamos a un valor de común acuerdo, ¿el dueño podría avanzar en los próximos 30 a 45 días?")} />
               <div className="grid gap-2">
                 {PLAZOS.map((p) => <Opcion key={p.valor} activo={d.closeIn45 === p.valor} onClick={() => set("closeIn45", p.valor)}>{p.texto}</Opcion>)}
               </div>
               {d.closeIn45 === "con_restriccion" && (
                 <div className="mt-3">
                   <Campo id="restriccion" label="¿Cuál?">
-                    <input id="restriccion" className="campo" placeholder="Ej.: necesito mudarme antes de marzo"
+                    <input id="restriccion" className="campo" placeholder={tx("Ej.: necesito mudarme antes de marzo", "Ej.: tiene que mudarse antes de marzo")}
                       value={d.timeRestriction} onChange={(e) => set("timeRestriction", e.target.value)} />
                   </Campo>
                 </div>
@@ -482,20 +533,22 @@ const LeadForm = ({ situacion = "" }: { situacion?: string }) => {
             </div>
             )}
             {d.urgency && d.urgency !== "urgente" && (
-              <p className="text-sm text-muted-foreground -mt-2">Perfecto. En ese caso trabajamos con el plazo estándar: escritura en hasta 90 días desde que aceptás la oferta.</p>
+              <p className="text-sm text-muted-foreground -mt-2">{tx("Perfecto. En ese caso trabajamos con el plazo estándar: escritura en hasta 90 días desde que aceptás la oferta.",
+                "Perfecto. En ese caso trabajamos con el plazo estándar: escritura en hasta 90 días desde que el dueño acepta la oferta.")}</p>
             )}
             <div role="radiogroup" aria-labelledby="p-precio">
-              <Pregunta id="p-precio" titulo="¿Qué esperás del precio?" />
+              <Pregunta id="p-precio" titulo={tx("¿Qué esperás del precio?", "¿Qué espera el dueño del precio?")} />
               <div className="grid gap-2">
                 {PRECIOS.map((p) => <Opcion key={p.valor} activo={d.priceExpectation === p.valor} onClick={() => set("priceExpectation", p.valor)}>{p.texto}</Opcion>)}
               </div>
             </div>
             {d.priceExpectation === "maximo" && (
               <Aviso>
-                Compramos con descuento porque asumimos el riesgo, la obra y los trámites. Si lo que buscás es el precio máximo y podés esperar, quizás te convenga otra opción. Igual podés seguir.
+                {tx("Compramos con descuento porque asumimos el riesgo, la obra y los trámites. Si lo que buscás es el precio máximo y podés esperar, quizás te convenga otra opción. Igual podés seguir.",
+                  "Compramos con descuento porque asumimos el riesgo, la obra y los trámites. Si el dueño busca el precio máximo y puede esperar, quizás le convenga otra opción. Igual podés seguir.")}
               </Aviso>
             )}
-            <Campo id="valor" label="¿Cuánto pretendés, en dólares?" opcional>
+            <Campo id="valor" label={tx("¿Cuánto pretendés, en dólares?", "¿Cuánto pretende el dueño, en dólares?")} opcional>
               <input id="valor" className="campo" inputMode="numeric" placeholder="Ej.: 95.000"
                 value={d.expectedPrice} onChange={(e) => set("expectedPrice", e.target.value.replace(/[^\d.,]/g, ""))} />
             </Campo>

@@ -21,22 +21,40 @@ export const FUERA_DE_CABA = "Fuera de CABA";
 export const TIPOS = ["Departamento", "PH", "Casa", "Lote", "Local", "Otro"];
 export const AMBIENTES = ["Monoambiente", "2 ambientes", "3 ambientes", "4 ambientes", "5 o más"];
 
-export const RELACIONES = [
-  { valor: "unico_dueno", texto: "Soy el único dueño" },
-  { valor: "copropietario", texto: "Somos varios dueños" },
-  { valor: "heredero_declaratoria", texto: "Soy heredero y hay declaratoria" },
-  { valor: "heredero_sin_declaratoria", texto: "Soy heredero y todavía no hay declaratoria" },
-  { valor: "familiar", texto: "Es de mis padres o de un familiar" },
-  { valor: "otro", texto: "Otra relación (apoderado, inquilino, etc.)" },
+// Quién carga la ficha (13/12): el dueño o un familiar, o una inmobiliaria o corredor que trae la propiedad de un cliente.
+// Viaja al perfil del contacto en el CRM como datos.quien_carga ("propietario" | "inmobiliaria"): el CRM lo lee para el avatar A6.
+export const QUIEN_CARGA = [
+  { valor: "propietario", texto: "Soy el dueño o un familiar" },
+  { valor: "inmobiliaria", texto: "Soy inmobiliaria o corredor y traigo la propiedad de un cliente" },
 ] as const;
 
+export const AUTORIZACIONES = [
+  { valor: "exclusiva", texto: "Sí, con exclusiva" },
+  { valor: "autorizacion", texto: "Sí, sin exclusiva" },
+  { valor: "no", texto: "Todavía no" },
+] as const;
+
+// textoInmo: cómo se ve la opción cuando carga una inmobiliaria (no le hablamos como dueño). El valor no cambia.
+// "familiar" no se muestra a la inmobiliaria.
+export const RELACIONES = [
+  { valor: "unico_dueno", texto: "Soy el único dueño", textoInmo: "Tiene un único dueño" },
+  { valor: "copropietario", texto: "Somos varios dueños", textoInmo: "Tiene varios dueños" },
+  { valor: "heredero_declaratoria", texto: "Soy heredero y hay declaratoria", textoInmo: "Es una herencia y hay declaratoria" },
+  { valor: "heredero_sin_declaratoria", texto: "Soy heredero y todavía no hay declaratoria", textoInmo: "Es una herencia y todavía no hay declaratoria" },
+  { valor: "familiar", texto: "Es de mis padres o de un familiar", textoInmo: "" },
+  { valor: "otro", texto: "Otra relación (apoderado, inquilino, etc.)", textoInmo: "Otra situación (apoderado, etc.)" },
+] as const;
+
+// "frustrado" e "inversion" (13/12): avatar A5, vendedor frustrado o cansado.
 export const SITUACIONES = [
-  { valor: "herencia", texto: "Herencia o sucesión" },
-  { valor: "deterioro", texto: "Necesita mucha obra" },
-  { valor: "legal", texto: "Deudas o embargos" },
-  { valor: "urgencia", texto: "Tengo que vender rápido" },
-  { valor: "familia", texto: "Es la casa de mis viejos" },
-  { valor: "otro", texto: "Otra situación" },
+  { valor: "herencia", texto: "Herencia o sucesión", textoInmo: "Herencia o sucesión" },
+  { valor: "deterioro", texto: "Necesita mucha obra", textoInmo: "Necesita mucha obra" },
+  { valor: "legal", texto: "Deudas o embargos", textoInmo: "Deudas o embargos" },
+  { valor: "urgencia", texto: "Tengo que vender rápido", textoInmo: "El dueño necesita vender rápido" },
+  { valor: "familia", texto: "Es la casa de mis viejos", textoInmo: "Dueño mayor o casa de familia" },
+  { valor: "frustrado", texto: "Está publicada y no se vende", textoInmo: "Está publicada y no se vende" },
+  { valor: "inversion", texto: "Fue una inversión que no funcionó", textoInmo: "Fue una inversión que no funcionó" },
+  { valor: "otro", texto: "Otra situación", textoInmo: "Otra situación" },
 ] as const;
 
 export const AFECTACIONES = [
@@ -69,6 +87,9 @@ export const PRECIOS = [
 ] as const;
 
 export type Datos = {
+  quienCarga: string;         // propietario | inmobiliaria
+  inmobiliariaNombre: string; // solo inmobiliaria
+  autorizacionDueno: string;  // solo inmobiliaria: exclusiva | autorizacion | no
   propertyAddress: string;
   neighborhood: string;
   propertyType: string;
@@ -96,6 +117,7 @@ export type Datos = {
 };
 
 export const DATOS_VACIOS: Datos = {
+  quienCarga: "", inmobiliariaNombre: "", autorizacionDueno: "",
   propertyAddress: "", neighborhood: "", propertyType: "", roomsCount: "", propertySize: "", hasExpenses: "", urgency: "",
   ownership: "", ownersCount: "", ownersAgree: "", problemType: "", afectaciones: [], listed: "", listingUrl: "",
   closeIn45: "", timeRestriction: "", priceExpectation: "", expectedPrice: "",
@@ -140,13 +162,19 @@ export const mensajeDirecto = () => {
 };
 
 const etiqueta = (lista: readonly { valor: string; texto: string }[], v: string) => lista.find((x) => x.valor === v)?.texto || v;
+// Igual, pero con el texto para inmobiliarias cuando corresponde (no le hablamos como dueño)
+export const etiquetaSegun = (lista: readonly { valor: string; texto: string; textoInmo: string }[], v: string, inmo: boolean) => {
+  const x = lista.find((o) => o.valor === v);
+  return (inmo && x?.textoInmo) || x?.texto || v;
+};
 
 // Mensaje completo para WhatsApp con todo lo que cargó en la ficha (mismo orden que el formulario anterior + lo nuevo de v2)
 export const mensajeFicha = (d: Datos, ref: string | null, angulo: string) => {
   const nd = "No especificado";
+  const inmo = d.quienCarga === "inmobiliaria";
   const precio = PRECIOS.find((p) => p.valor === d.priceExpectation)?.etiqueta || d.priceExpectation || nd;
   const duenos = [
-    etiqueta(RELACIONES, d.ownership) || nd,
+    etiquetaSegun(RELACIONES, d.ownership, inmo) || nd,
     d.ownersCount && `${d.ownersCount} dueños`,
     d.ownersAgree && `de acuerdo en vender: ${d.ownersAgree === "si" ? "sí" : d.ownersAgree === "no" ? "no" : "no sé"}`,
   ].filter(Boolean).join(" · ");
@@ -155,8 +183,8 @@ export const mensajeFicha = (d: Datos, ref: string | null, angulo: string) => {
   const plazo = d.urgency !== "urgente" ? "No aplica (plazo estándar de 90 días)"
     : d.closeIn45 ? `${etiqueta(PLAZOS, d.closeIn45)}${d.timeRestriction.trim() ? ` (${d.timeRestriction.trim()})` : ""}` : nd;
   return [
-    `Hola CIRE, ¿cómo están? Soy ${d.name.trim()}.`,
-    "Quisiera que analicen si les interesa comprar mi propiedad.",
+    `Hola CIRE, ¿cómo están? Soy ${d.name.trim()}${inmo && d.inmobiliariaNombre.trim() ? `, de ${d.inmobiliariaNombre.trim()}` : ""}.`,
+    inmo ? "Les traigo la propiedad de un cliente para que analicen si les interesa comprarla." : "Quisiera que analicen si les interesa comprar mi propiedad.",
     ref ? `Ficha: ${ref}${angulo ? ` · ${angulo}` : ""}` : angulo ? `(${angulo})` : "",
     "",
     `Dirección: ${d.propertyAddress.trim() || "—"}`,
@@ -165,8 +193,9 @@ export const mensajeFicha = (d: Datos, ref: string | null, angulo: string) => {
     `Ambientes: ${d.roomsCount || nd}`,
     `Paga expensas: ${d.hasExpenses.trim() || nd}`,
     `Tamaño (m²): ${d.propertySize.trim() || nd}`,
+    ...(inmo ? [`Carga: inmobiliaria o corredor · Autorización del dueño: ${etiqueta(AUTORIZACIONES, d.autorizacionDueno) || nd}`] : []),
     `Quién vende: ${duenos}`,
-    `Situación: ${etiqueta(SITUACIONES, d.problemType) || nd}`,
+    `Situación: ${etiquetaSegun(SITUACIONES, d.problemType, inmo) || nd}`,
     `Afectaciones: ${afect}`,
     `Publicada: ${publicada}`,
     `Urgencia: ${etiqueta(URGENCIAS, d.urgency) || nd}`,
