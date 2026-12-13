@@ -26,7 +26,7 @@ const Historias = () => (
         </a>
       </div>
 
-      <div className="-mx-4 mt-14 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 md:mx-0 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible md:px-0 md:pb-0">
+      <div className="-mx-6 mt-14 flex snap-x snap-mandatory scroll-px-6 gap-5 overflow-x-auto px-6 pb-4 md:mx-0 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible md:px-0 md:pb-0">
         {REELS.map((r, i) => (
           <article key={r.id} className="flex w-[80%] shrink-0 snap-start flex-col sm:w-[55%] md:w-auto">
             <div className="flex items-baseline gap-3 border-t-2 border-[#1C1C1C] pt-4">
