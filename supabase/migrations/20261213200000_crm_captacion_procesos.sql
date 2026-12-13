@@ -503,7 +503,7 @@ create or replace function public.crm_temperatura(r crm_relations)
 $function$;
 
 -- ── Vista de relaciones: suma avatar, carril, secuencia y baja (al final, para no romper a quien ya la lee) ──
-create or replace view crm_vista_relaciones as
+create or replace view crm_vista_relaciones with (security_invoker = true) as
  SELECT r.id, r.contact_id, r.unidad, r.embudo, r.estado, r.etapa, r.responsable, r.origen, r.semaforo, r.proximo_paso, r.proximo_paso_fecha,
     r.created_at, r.updated_at, r.primer_contacto_at, r.etapa_desde, c.nombre, c.telefono, c.email, c.barrio,
     crm_temperatura(r.*) AS temperatura,
