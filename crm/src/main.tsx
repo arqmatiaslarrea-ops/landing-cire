@@ -27,6 +27,9 @@ import FinanzasRanka from "./paginas/FinanzasRanka";
 import Notificaciones from "./componentes/Notificaciones";
 import Equipo from "./paginas/Equipo";
 import Captacion from "./paginas/Captacion";
+import { iniciarPostHog } from "./posthog";
+
+iniciarPostHog();
 
 export type Yo = { email: string; nombre: string; clave: string; unidades: Unidad[]; admin: boolean };
 const YoCtx = createContext<Yo | null>(null);
