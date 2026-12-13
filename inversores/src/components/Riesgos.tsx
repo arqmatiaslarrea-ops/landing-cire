@@ -74,7 +74,15 @@ const Riesgos = () => (
         </figure>
       </div>
 
-      <div className="mt-24 grid lg:grid-cols-[0.8fr_1.2fr] gap-10 lg:gap-20 items-start">
+    </div>
+  </section>
+);
+
+// "Esto no es para vos si…" va en su propia sección, justo después de la CAFI (pedido de Mati, 13/12).
+export const NoEsParaVos = () => (
+  <section className="seccion-clara py-20 md:py-28 border-b border-[#1C1C1C]/15" id="no-es-para-vos">
+    <div className="container">
+      <div className="grid lg:grid-cols-[0.8fr_1.2fr] gap-10 lg:gap-20 items-start">
         <div>
           <h2 className="text-4xl md:text-5xl text-[#1C1C1C] text-balance">Esto no es para vos si…</h2>
           <p className="mt-6 text-lg text-[#444] leading-relaxed max-w-md">

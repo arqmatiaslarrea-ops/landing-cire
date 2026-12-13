@@ -6,7 +6,7 @@ import Historias from "@/components/Historias";
 import Prensa, { PrensaBarra } from "@/components/Prensa";
 import Operaciones from "@/components/Operaciones";
 import QuienOpera from "@/components/QuienOpera";
-import Riesgos from "@/components/Riesgos";
+import Riesgos, { NoEsParaVos } from "@/components/Riesgos";
 import Preguntas from "@/components/Preguntas";
 import CierreLlave from "@/components/CierreLlave";
 import Footer from "@/components/Footer";
@@ -26,6 +26,7 @@ const Index = () => {
       <Operaciones />
       <QuienOpera />
       <Prensa />
+      <NoEsParaVos />
       <Riesgos />
       <Preguntas />
       <CierreLlave />
