@@ -149,7 +149,7 @@ async function secuencias() {
 
 // Tiempo máximo por etapa (crm_etapas_sla). Vencida una vez: tarea roja a quien lleva la etapa. Vencida dos veces: aviso a Mati.
 // Solo cuenta lo que entró a su etapa desde el parámetro sla_desde (lo anterior lo limpia el barrido).
-const NOMBRE_ETAPA: Record<string, string> = { nuevo: "Nuevo", intentando_contactar: "Intentando contactar", contactado: "Contactado", descubrimiento: "Descubrimiento", reunion_familiar: "Reunión familiar", calificado: "Motivación detectada", visita: "Visita", oferta_enviada: "Oferta enviada", propuesta_exclusiva: "Propuesta de exclusiva", negociacion: "Negociación", reserva: "Reserva / contrato", lista_espera: "Lista de espera", interesado: "Brief enviado", reunion: "Reunión", comprometido: "Comprometido" };
+const NOMBRE_ETAPA: Record<string, string> = { nuevo: "Nuevo", intentando_contactar: "Intentando contactar", contactado: "Contactado", descubrimiento: "Descubrimiento", reunion_familiar: "Reunión familiar", calificado: "Motivación detectada", visita: "Visita", oferta_enviada: "Oferta enviada", propuesta_exclusiva: "Propuesta de exclusiva", negociacion: "Negociación", reserva: "Reserva / contrato" };
 async function etapasVencidas() {
   const { data: par } = await sb.from("crm_parametros").select("valor").eq("clave", "sla_desde").maybeSingle();
   const desde = par?.valor ? String(par.valor).replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") + "T00:00:00-03:00" : null;
@@ -160,7 +160,7 @@ async function etapasVencidas() {
     await tareaUnica(v.contact_id, v.relation_id, v.unidad, `Etapa vencida (${NOMBRE_ETAPA[v.etapa] || v.etapa}): ${v.sale_cuando || "mover o dejar el próximo paso"}`, resp, "revisar", "alta");
     if (v.vencida2) {
       const { data: c } = await sb.from("crm_contacts").select("nombre").eq("id", v.contact_id).maybeSingle();
-      await sb.from("crm_notificaciones").upsert({ para: "mati", tipo: "alerta", titulo: `Etapa vencida dos veces: ${c?.nombre || (v.embudo === "inversores" ? "un inversor" : "un vendedor")}`, detalle: `${NOMBRE_ETAPA[v.etapa] || v.etapa} desde ${HORA(v.etapa_desde)}${v.responsable ? ` · lo lleva ${v.responsable}` : ""}`, link: `/contactos/${v.contact_id}?rel=${v.relation_id}`, clave_unica: `sla2:${v.relation_id}:${v.etapa_desde}` }, { onConflict: "clave_unica", ignoreDuplicates: true });
+      await sb.from("crm_notificaciones").upsert({ para: "mati", tipo: "alerta", titulo: `Etapa vencida dos veces: ${c?.nombre || "un vendedor"}`, detalle: `${NOMBRE_ETAPA[v.etapa] || v.etapa} desde ${HORA(v.etapa_desde)}${v.responsable ? ` · lo lleva ${v.responsable}` : ""}`, link: `/contactos/${v.contact_id}?rel=${v.relation_id}`, clave_unica: `sla2:${v.relation_id}:${v.etapa_desde}` }, { onConflict: "clave_unica", ignoreDuplicates: true });
     }
   }
 }
