@@ -15,14 +15,11 @@ import { InvestmentForm } from "@/components/InvestmentForm";
 import { ChatWidget } from "@/components/ChatWidget";
 import { MobileCTABar } from "@/components/MobileCTABar";
 import { WhatsAppQualifyForm } from "@/components/WhatsAppQualifyForm";
-import { ExitIntentModal } from "@/components/ExitIntentModal";
 import { useTrackVisit } from "@/hooks/useTrackVisit";
-import { useExitIntent } from "@/hooks/useExitIntent";
 
 const Index = () => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isWhatsAppFormOpen, setIsWhatsAppFormOpen] = useState(false);
-  const exitIntent = useExitIntent(true);
   useTrackVisit();
 
   const handleOpenForm = () => {
@@ -70,12 +67,11 @@ const Index = () => {
       <Footer />
       <InvestmentForm isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
       <WhatsAppQualifyForm isOpen={isWhatsAppFormOpen} onClose={() => setIsWhatsAppFormOpen(false)} />
-      <ExitIntentModal open={exitIntent.show} onClose={exitIntent.close} />
       <ChatWidget onOpenForm={handleOpenForm} />
       <MobileCTABar
         onCtaClick={handleOpenForm}
         onWhatsAppClick={handleOpenWhatsAppForm}
-        hidden={isFormOpen || isWhatsAppFormOpen || exitIntent.show}
+        hidden={isFormOpen || isWhatsAppFormOpen}
       />
     </div>
   );
