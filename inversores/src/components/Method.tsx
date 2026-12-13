@@ -45,8 +45,7 @@ export const Method = () => {
             <span className="bg-gradient-to-r from-cire-orange to-cire-orange-deep bg-clip-text text-transparent">riesgo controlado</span>
           </h2>
           <p className="text-lg text-warm-400 max-w-2xl mx-auto">
-            Cada proyecto sigue un proceso riguroso diseñado para proteger el capital 
-            y cuidar el capital en cada etapa.
+            Cada proyecto sigue un proceso riguroso diseñado para cuidar el capital en cada etapa.
           </p>
         </div>
 
