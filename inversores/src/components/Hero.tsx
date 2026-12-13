@@ -46,8 +46,8 @@ const Hero = ({ perfil }: { perfil: string }) => (
       <div className="grid lg:grid-cols-[1fr_30rem] lg:grid-rows-[auto_auto_1fr] gap-x-14 gap-y-9 items-start pt-2 pb-16 md:pt-6 md:pb-20">
         <div className="lg:col-start-1 lg:row-start-1">
           <p className="dato text-primary">Fix &amp; Flip en CABA</p>
-          <h1 className="mt-4 titular-hero titular-hero--compacto text-foreground">Tu capital, con un arquitecto al frente</h1>
-          <h2 className="mt-6 !normal-case !tracking-tight text-[1.3rem] sm:text-2xl lg:text-[1.7rem] font-extrabold leading-[1.15] text-primary text-balance max-w-[36rem]">
+          <h1 className="mt-4 titular-hero titular-hero--compacto lg:!text-[4.1rem] text-foreground">Tu capital, con un arquitecto al frente</h1>
+          <h2 className="mt-5 !normal-case !tracking-tight text-[1.3rem] sm:text-2xl lg:text-[1.5rem] font-extrabold leading-[1.15] text-primary text-balance max-w-[36rem]">
             Compramos propiedades con problemas, las reformamos y las vendemos. Vos participás con contrato y un mutuo a tu nombre.
           </h2>
         </div>
