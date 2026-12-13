@@ -17,7 +17,7 @@ const ETAPAS = [
 const Estructura = () => (
   <section className="bg-background py-20 md:py-28" id="estructura">
     <div className="container">
-      <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-10 lg:gap-20 items-end">
+      <div className="grid gap-6 max-w-4xl">
         <div>
           <p className="dato text-primary">Cómo entra tu capital</p>
           <h2 className="mt-4 text-4xl md:text-6xl text-foreground text-balance leading-[0.95]">Todo por escrito, antes de transferir</h2>

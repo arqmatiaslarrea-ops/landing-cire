@@ -5,7 +5,7 @@ import { INSTAGRAM } from "@/data/inversores";
 // recortado al video: el embed muestra el reel en una caja 4:5 con encabezado de 54 px; ensanchándolo 142,2 %
 // y corriéndolo, queda solo el video 9:16, sin barras, sin encabezado y sin el pie con likes.
 const REELS = [
-  { id: "Df-tsZIhvU9", lugar: "Vidal · Belgrano", titulo: "Mi primer flip: el PH que muchos hubieran descartado" },
+  { id: "DbUC-qSppxz", lugar: "Propiedad ocupada", titulo: "Sergio: un departamento ocupado y un conflicto familiar" },
   { id: "DbJwmM0p_Hn", lugar: "Villa General Mitre", titulo: "La oferta más baja que hice en mi vida" },
   { id: "DfayyeQpLPF", lugar: "Benito Juárez · Villa Devoto", titulo: "Semana 14 de obra: estructura nueva y otra distribución" },
 ];
@@ -18,7 +18,7 @@ const Historias = () => (
           <p className="dato text-[#C73D08]">Contadas en Instagram</p>
           <h2 className="mt-4 text-4xl md:text-6xl text-[#1C1C1C] text-balance leading-[0.95]">Historias reales de Fix &amp; Flip</h2>
           <p className="mt-6 text-lg text-[#444] leading-relaxed">
-            Cómo encontramos cada propiedad, cómo negociamos y cómo avanza la obra. Sin renders y sin guion de vendedor.
+            Cómo encontramos, negociamos y reformamos cada propiedad, contado por mí.
           </p>
         </div>
         <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer" className="recorte-chico inline-flex w-fit items-center gap-2 bg-[#1C1C1C] px-5 py-3 font-bold text-[#EFEFEF] hover:bg-[#333]">

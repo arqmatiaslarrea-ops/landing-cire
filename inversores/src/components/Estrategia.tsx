@@ -1,30 +1,31 @@
 // Estrategia de negocio (pedido de Mati, 13/12): CIRE capta propiedades en distress, tiene un embudo propio para
-// encontrarlas y hace ofertas agresivas de forma sistemática. Sin cifras: el embudo se dibuja, no se cuantifica.
+// encontrarlas (Ranka Agency hace el marketing, siempre escrito "Ranka Agency") y hace ofertas agresivas de forma
+// sistemática. Sin cifras: el embudo se dibuja, no se cuantifica.
 const PROBLEMAS = ["Sucesiones y herencias", "Embargos y deudas", "Ocupantes", "Deterioro y obra parada", "Urgencia de venta"];
 
 const PILARES = [
   {
     n: "01",
     titulo: "Buscamos propiedades con problemas",
-    texto: "Donde el mercado ve un dolor de cabeza, nosotros vemos el descuento. Sabemos resolver lo legal y lo técnico, y eso nos deja comprar por debajo del valor de mercado.",
+    texto: "Resolvemos lo legal y lo técnico que frena a otros compradores. Eso nos deja comprar por debajo del valor de mercado.",
   },
   {
     n: "02",
-    titulo: "Tenemos un embudo propio para encontrarlas",
-    texto: "Una web y campañas para propietarios que necesitan vender, contenido que nos trae casos todas las semanas y una red de inmobiliarias. Cada contacto entra a nuestro CRM y se sigue hasta comprar o descartar.",
+    titulo: "Las encontramos con un embudo propio",
+    texto: "Ranka Agency, la agencia de marketing de nuestro holding, hace las campañas y el contenido para cada tipo de caso. Los propietarios llegan a cireinmobiliaria.com, entran a nuestro CRM y los calificamos. Sumamos una red de inmobiliarias.",
   },
   {
     n: "03",
     titulo: "Ofertamos con método, todas las semanas",
-    texto: "Hacemos ofertas agresivas, y muchas veces nos dicen que no. Está bien así: compramos solo cuando el número deja margen para la obra, la venta y los imprevistos.",
+    texto: "Ofertamos agresivo y muchas veces nos dicen que no. Compramos solo si el número deja margen para la obra, la venta y los imprevistos.",
   },
 ];
 
 const EMBUDO = [
-  { etapa: "Propietarios con un problema" },
-  { etapa: "Propiedades analizadas" },
-  { etapa: "Ofertas agresivas" },
-  { etapa: "Compras que cierran" },
+  { etapa: "Campañas por caso", detalle: "Ranka Agency" },
+  { etapa: "Calificación en el CRM", detalle: "cireinmobiliaria.com" },
+  { etapa: "Visita y oferta agresiva", detalle: "todas las semanas" },
+  { etapa: "Compras que cierran", detalle: "las que dejan margen" },
 ];
 
 const Estrategia = () => (
@@ -35,7 +36,7 @@ const Estrategia = () => (
           <p className="dato text-primary">De dónde salen las oportunidades</p>
           <h2 className="mt-4 text-4xl md:text-6xl text-foreground text-balance leading-[0.95]">El negocio se gana en la compra</h2>
           <p className="mt-6 text-lg text-muted-foreground leading-relaxed max-w-xl">
-            La rentabilidad de un flip se define el día que comprás. Por eso no esperamos que las oportunidades lleguen: las salimos a buscar, con un sistema.
+            La rentabilidad de un flip se define el día que comprás. Por eso salimos a buscar las oportunidades, con un sistema.
           </p>
         </div>
         <blockquote className="border-l-2 border-primary pl-6">
@@ -77,16 +78,19 @@ const Estrategia = () => (
                       background: ultimo ? "#FF551A" : ["#3A3A3A", "#444", "#4F4F4F"][i],
                     }}
                   >
-                    <span style={{ paddingInline: `${arriba + 6}%` }} className={`text-sm md:text-base font-bold leading-tight ${ultimo ? "text-white" : "text-foreground/90"}`}>{e.etapa}</span>
+                    <span style={{ paddingInline: `${arriba + 6}%` }} className={`leading-tight ${ultimo ? "text-white" : "text-foreground/90"}`}>
+                      <span className="block text-sm md:text-base font-bold">{e.etapa}</span>
+                      <span className={`dato block text-[0.68rem] ${ultimo ? "text-white/80" : "text-foreground/55"}`}>{e.detalle}</span>
+                    </span>
                   </div>
                 </div>
               );
             })}
           </div>
           <figcaption className="mt-7 text-sm text-muted-foreground leading-relaxed">
-            Miramos muchas propiedades para comprar pocas. Cuando una llega a la lista de inversores, ya pasó por el análisis y por la negociación.
+            Miramos muchas para comprar pocas. Lo que llega a los inversores ya pasó el análisis y la negociación.
           </figcaption>
-          <p className="sr-only">Etapas: propietarios con un problema, propiedades analizadas, ofertas agresivas y compras que cierran.</p>
+          <p className="sr-only">Etapas: campañas por caso hechas por Ranka Agency, calificación en el CRM, visita y oferta agresiva, y compras que cierran.</p>
         </figure>
       </div>
     </div>

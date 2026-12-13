@@ -21,7 +21,7 @@ const salida = (t: number) => 1 - Math.pow(1 - t, 3);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 const PROBLEMAS = [
-  { texto: "Dólares quietos", x: 12, y: 30, desde: 0.06 },
+  { texto: "Dólares quietos", x: 6, y: 50, desde: 0.06 },
   { texto: "¿Y si la obra se estira?", x: 30, y: 62, desde: 0.1 },
   { texto: "Contratos que no entendés", x: 8, y: 74, desde: 0.14 },
   { texto: "¿En quién confío?", x: 34, y: 40, desde: 0.18 },
@@ -149,8 +149,8 @@ const CierreLlave = () => {
         {/* texto */}
         <div className="container relative z-10 h-full flex flex-col justify-between pt-14 pb-28 md:pt-20 md:pb-14 pointer-events-none">
           <h2 id="cierre-titulo" className="titular-hero !text-[clamp(2.2rem,5vw,4.6rem)] !leading-[0.92] text-[#EFEFEF] max-w-[44rem]">
-            <span className={`cl-tachable cl-tachable--claro ${resuelto ? "cl-tachado" : ""}`}>Tus dólares, quietos.</span>
-            <span className={`cl-respuesta block !text-primary ${resuelto ? "cl-respuesta--visible" : ""}`}>Nosotros, la llave.</span>
+            <span className="block">Vos ponés el capital.</span>
+            <span className={`cl-respuesta block !text-primary ${resuelto ? "cl-respuesta--visible" : ""}`}>Nosotros, la obra y la llave.</span>
           </h2>
           <div
             className="max-w-xl transition-all duration-500"
@@ -159,7 +159,7 @@ const CierreLlave = () => {
             <div className="bg-[#1C1C1C]/85 p-6 md:p-7 backdrop-blur-sm recorte">
               <p className="font-mono text-[0.7rem] uppercase tracking-[0.18em] text-primary">Terraza en Amenábar · antes y después</p>
               <p className="mt-3 text-lg md:text-xl text-[#EFEFEF] leading-relaxed">
-                Así compramos y así dejamos esta propiedad. Sumate a la lista y te muestro la próxima operación con los números a la vista.
+                Así quedó esta terraza después de la obra. Sumate a la lista y te muestro la próxima operación con sus números.
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
                 <a href="#formulario" className="recorte inline-block bg-primary text-white text-base md:text-lg font-bold px-7 py-4 hover:bg-[#E8440C] transition-colors">
