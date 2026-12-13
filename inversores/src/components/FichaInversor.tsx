@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { utmActual } from "@/lib/utm";
 import {
-  PERFILES, CAPITAL, DISPONIBILIDAD, PLAZO, ESTIRA, CONTRATO, DECISION,
+  PERFILES, CAPITAL, DISPONIBILIDAD, PLAZO, ESTIRA, DECISION,
   DECISION_POR_PERFIL, EXPERIENCIA_POR_PERFIL, semaforo, urlWhatsApp, type Perfil,
 } from "@/data/inversores";
 
@@ -64,7 +64,7 @@ const FichaInversor = ({ perfilInicial = "" }: { perfilInicial?: string }) => {
   const completo = useMemo(() => {
     if (actual === "perfil") return !!d.perfil;
     if (actual === "capital") return !!d.capital && !!d.disponibilidad;
-    if (actual === "plazos") return !!d.plazo && !!d.estira && !!d.contrato && (!pideDecision || !!d.decision);
+    if (actual === "plazos") return !!d.plazo && !!d.estira && (!pideDecision || !!d.decision);
     return (
       d.nombre.trim().length >= 2 &&
       /^[\d\s\-+()]{7,20}$/.test(d.telefono.trim()) &&
@@ -73,7 +73,7 @@ const FichaInversor = ({ perfilInicial = "" }: { perfilInicial?: string }) => {
     );
   }, [actual, d, consentimiento, pideDecision]);
 
-  const luz = colega ? "amarillo" : semaforo({ capital: d.capital, disponibilidad: d.disponibilidad, plazo: d.plazo, estira: d.estira, contrato: d.contrato });
+  const luz = colega ? "amarillo" : semaforo({ capital: d.capital, disponibilidad: d.disponibilidad, plazo: d.plazo, estira: d.estira });
 
   const enviar = async () => {
     setEnviando(true);
@@ -90,7 +90,6 @@ const FichaInversor = ({ perfilInicial = "" }: { perfilInicial?: string }) => {
           telefono: d.telefono.trim(),
           ciudad: d.ciudad.trim(),
           capital: d.capital,
-          perfil: d.contrato || undefined,
           experiencia: experiencia || undefined,
           decision,
           plazo: colega ? `Fondos: ${d.disponibilidad}` : `${d.plazo} · Fondos: ${d.disponibilidad}`,
@@ -101,7 +100,6 @@ const FichaInversor = ({ perfilInicial = "" }: { perfilInicial?: string }) => {
             disponibilidad: d.disponibilidad,
             plazo_inmoviliza: d.plazo,
             si_se_estira: d.estira,
-            contrato_a_su_nombre: d.contrato,
             decision,
             experiencia,
             consentimiento_whatsapp: "Sí",
@@ -197,11 +195,6 @@ const FichaInversor = ({ perfilInicial = "" }: { perfilInicial?: string }) => {
           </Pregunta>
           <Pregunta titulo="Si la operación se estira 3 meses, ¿qué pasa?">
             {ESTIRA.map((o) => <Opcion key={o.value} activa={d.estira === o.value} onClick={() => set("estira", o.value)}>{o.label}</Opcion>)}
-          </Pregunta>
-          <Pregunta titulo="¿El capital puede ir a un contrato y un mutuo a tu nombre?">
-            <div className="grid grid-cols-2 gap-2">
-              {CONTRATO.map((o) => <Opcion key={o.value} activa={d.contrato === o.value} onClick={() => set("contrato", o.value)}>{o.label}</Opcion>)}
-            </div>
           </Pregunta>
           {pideDecision && (
             <Pregunta titulo="¿Con quién decidís?">

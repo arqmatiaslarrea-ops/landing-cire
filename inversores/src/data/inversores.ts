@@ -195,19 +195,17 @@ export const EXPERIENCIA_POR_PERFIL: Partial<Record<Perfil["id"], string>> = {
 // Espejo del semáforo de la base (crm_semaforo_inversor), solo para elegir el mensaje final.
 export type Semaforo = "verde" | "amarillo" | "rojo";
 export const semaforo = (d: {
-  capital: string; disponibilidad: string; plazo: string; estira: string; contrato: string;
+  capital: string; disponibilidad: string; plazo: string; estira: string;
 }): Semaforo => {
   if (
     d.capital.startsWith("Menos de") ||
     d.plazo.startsWith("Menos de 6") ||
-    d.estira === "No puedo esperar" ||
-    d.contrato === "No por ahora"
+    d.estira === "No puedo esperar"
   ) return "rojo";
   if (
     ["Disponible ahora", "En menos de 30 días"].includes(d.disponibilidad) &&
     d.plazo === "12 meses o más" &&
-    d.estira === "Lo puedo esperar" &&
-    d.contrato === "Sí, sin problema"
+    d.estira === "Lo puedo esperar"
   ) return "verde";
   return "amarillo";
 };
