@@ -1,6 +1,9 @@
 // Medición y atribución de cireinmobiliaria.com
 // - track(): empuja eventos al dataLayer de GTM (GTM-M4KFVJ67). Nunca enviar datos personales.
 // - captureAttribution(): guarda primer y último toque (UTMs, click ids, referrer) en localStorage.
+// - Cada evento de track() también va a PostHog (lib/posthog.ts), con el mismo nombre y las mismas propiedades.
+
+import { enviarAPostHog } from "./posthog";
 
 type Params = Record<string, string | number | boolean | null | undefined>;
 
@@ -9,6 +12,7 @@ export const track = (event: string, params: Params = {}) => {
   const w = window as any;
   w.dataLayer = w.dataLayer || [];
   w.dataLayer.push({ event, page: window.location.pathname, ...params });
+  enviarAPostHog(event, { page: window.location.pathname, ...params });
 };
 
 const KEY = "cire_attribution";
