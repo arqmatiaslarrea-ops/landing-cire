@@ -2,6 +2,7 @@ import { PERFILES } from "@/data/perfiles";
 
 // Perfiles: la persona se reconoce por el título, ve su dolor dicho con sus palabras, nuestra respuesta
 // en una palabra y, al lado, las dos preguntas que más nos hacen en su situación.
+// "Es mi caso" precarga la ficha: la situación, o que carga una inmobiliaria (perfil "inmobiliaria").
 const ProblemsSection = ({ onElegir }: { onElegir: (valor: string) => void }) => {
   return (
     <section className="seccion-clara py-20 md:py-28" id="casos">
@@ -29,7 +30,7 @@ const ProblemsSection = ({ onElegir }: { onElegir: (valor: string) => void }) =>
                   onClick={() => onElegir(p.documentos ? "otro" : p.id)}
                   className="recorte-chico mt-5 bg-[#1C1C1C] px-5 py-3 font-bold text-[#EFEFEF] hover:bg-[#333]"
                 >
-                  {p.documentos ? "Quiero que los revisen" : "Es mi caso"}
+                  {p.boton || (p.documentos ? "Quiero que los revisen" : "Es mi caso")}
                 </button>
               </div>
 
