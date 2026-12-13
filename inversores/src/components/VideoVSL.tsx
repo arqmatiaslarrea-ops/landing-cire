@@ -31,13 +31,15 @@ const VideoVSL = () => {
               alt="" width={1280} height={720} decoding="async"
               className="h-full w-full object-cover object-center opacity-85 transition-opacity group-hover:opacity-100"
             />
-            <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-            <span aria-hidden="true" className="recorte-chico absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-primary transition-transform group-hover:scale-105 md:h-20 md:w-20">
-              <svg viewBox="0 0 24 24" className="ml-1 h-7 w-7 fill-white md:h-8 md:w-8"><path d="M7 4.5v15l12-7.5z" /></svg>
-            </span>
-            <span className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-left">
-              <span className="font-extrabold text-white text-xl leading-tight">Cómo invertir<br />en Fix &amp; Flip</span>
-              <span className="dato text-white/80">4:39</span>
+            <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
+            <span className="absolute bottom-5 left-5 right-5 flex items-center gap-4 text-left">
+              <span aria-hidden="true" className="recorte-chico flex h-14 w-14 shrink-0 items-center justify-center bg-primary transition-transform group-hover:scale-105">
+                <svg viewBox="0 0 24 24" className="ml-1 h-6 w-6 fill-white"><path d="M7 4.5v15l12-7.5z" /></svg>
+              </span>
+              <span className="flex-1">
+                <span className="block font-extrabold text-white text-lg leading-tight">Cómo invertir en Fix &amp; Flip</span>
+                <span className="dato text-white/75">Video · 4:39</span>
+              </span>
             </span>
           </button>
         )}

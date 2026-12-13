@@ -21,10 +21,10 @@ const PILARES = [
 ];
 
 const EMBUDO = [
-  { etapa: "Propietarios con un problema", ancho: "100%" },
-  { etapa: "Propiedades analizadas", ancho: "78%" },
-  { etapa: "Ofertas agresivas", ancho: "56%" },
-  { etapa: "Compras que cierran", ancho: "32%" },
+  { etapa: "Propietarios con un problema" },
+  { etapa: "Propiedades analizadas" },
+  { etapa: "Ofertas agresivas" },
+  { etapa: "Compras que cierran" },
 ];
 
 const Estrategia = () => (
@@ -64,17 +64,24 @@ const Estrategia = () => (
 
         <figure className="recorte bg-[#242424] p-6 md:p-9 shadow-[inset_0_0_0_1px_#383838] lg:sticky lg:top-10">
           <p className="dato text-muted-foreground">El embudo de CIRE</p>
-          <div className="mt-7 space-y-3" aria-hidden="true">
-            {EMBUDO.map((e, i) => (
-              <div key={e.etapa} className="flex justify-center">
-                <div
-                  className={`recorte-chico flex h-14 items-center justify-center px-3 text-center text-sm md:text-base font-bold ${i === EMBUDO.length - 1 ? "bg-primary text-white" : "bg-[#333] text-foreground/90"}`}
-                  style={{ width: e.ancho, opacity: i === EMBUDO.length - 1 ? 1 : 0.55 + i * 0.15 }}
-                >
-                  {e.etapa}
+          <div className="mt-7" aria-hidden="true">
+            {EMBUDO.map((e, i) => {
+              const arriba = i * 8, abajo = (i + 1) * 8;
+              const ultimo = i === EMBUDO.length - 1;
+              return (
+                <div key={e.etapa} className="mt-1.5 first:mt-0">
+                  <div
+                    className="flex h-[4.6rem] items-center justify-center text-center"
+                    style={{
+                      clipPath: `polygon(${arriba}% 0, ${100 - arriba}% 0, ${100 - abajo}% 100%, ${abajo}% 100%)`,
+                      background: ultimo ? "#FF551A" : ["#3A3A3A", "#444", "#4F4F4F"][i],
+                    }}
+                  >
+                    <span style={{ paddingInline: `${arriba + 6}%` }} className={`text-sm md:text-base font-bold leading-tight ${ultimo ? "text-white" : "text-foreground/90"}`}>{e.etapa}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <figcaption className="mt-7 text-sm text-muted-foreground leading-relaxed">
             Miramos muchas propiedades para comprar pocas. Cuando una llega a la lista de inversores, ya pasó por el análisis y por la negociación.
