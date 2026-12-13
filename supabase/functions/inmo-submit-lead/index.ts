@@ -49,6 +49,36 @@ function v2(d: any) {
   };
 }
 
+// Quién carga la ficha (13/12/2026): el dueño o una inmobiliaria que trae la propiedad de un cliente.
+// No hay columna en inmo_leads: va directo al perfil vendedor_motivado del contacto (crm_contact_profiles.datos),
+// que el trigger trg_inmo_lead_to_crm ya creó al insertar. El CRM lee datos.quien_carga = "inmobiliaria" (avatar A6).
+const AUTORIZACIONES: Record<string, string> = { exclusiva: "Sí, con exclusiva", autorizacion: "Sí, sin exclusiva", no: "Todavía no" };
+function quienCarga(d: any) {
+  const q = uno(d?.quienCarga, ["propietario", "inmobiliaria"]);
+  if (!q) return null;
+  const extra: Record<string, string> = { quien_carga: q };
+  if (q === "inmobiliaria") {
+    const nombre = t(d.inmobiliariaNombre, 120);
+    const aut = AUTORIZACIONES[s(d.autorizacionDueno)];
+    if (nombre) extra.inmobiliaria_nombre = nombre;
+    if (aut) extra.autorizacion_dueno = aut;
+  }
+  return extra;
+}
+// Si falla, no rompe el envío: el lead ya quedó guardado.
+async function guardarQuienCarga(sb: any, leadId: string, extra: Record<string, string>) {
+  const { data: act } = await sb.from("crm_activities").select("contact_id")
+    .eq("detalle->>lead_id", leadId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!act?.contact_id) { console.error("quien_carga: no encontré el contacto del lead", leadId); return; }
+  const { data: perfil } = await sb.from("crm_contact_profiles").select("datos")
+    .eq("contact_id", act.contact_id).eq("perfil", "vendedor_motivado").maybeSingle();
+  if (!perfil) { console.error("quien_carga: el contacto no tiene perfil vendedor_motivado", act.contact_id); return; }
+  const { error } = await sb.from("crm_contact_profiles")
+    .update({ datos: { ...(perfil.datos || {}), ...extra }, updated_at: new Date().toISOString() })
+    .eq("contact_id", act.contact_id).eq("perfil", "vendedor_motivado");
+  if (error) console.error("quien_carga: update error", error);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -72,6 +102,8 @@ Deno.serve(async (req) => {
       ...v2(d),
     }).select("id, codigo_ref, calificacion").single();
     if (error) { console.error("insert error", error); return json({ error: "No pudimos guardar tus datos. Intentá nuevamente." }, 500); }
+    const extra = quienCarga(d);
+    if (extra) await guardarQuienCarga(sb, data.id, extra).catch((e) => console.error("quien_carga", e));
     return json({ success: true, id: data.id, ref: data.codigo_ref, calificacion: data.calificacion });
   } catch (e) { console.error(e); return json({ error: "No pudimos guardar tus datos. Intentá nuevamente." }, 500); }
 });
