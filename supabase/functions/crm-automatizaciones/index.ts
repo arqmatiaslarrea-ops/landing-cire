@@ -3,13 +3,15 @@
 // - "aviso_tanda" L a V 8:55: tanda de 5 recontactos, alertas del día y compradores nuevos.
 // - "reporte_semanal" lunes 8:00: actividad propia y de los socios, solo a Mati.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
+import { configurado as waConfigurado, enviar as enviarWa, telefonoWa, tieneConsentimiento } from "../_shared/whatsapp.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const CRM = "https://landing-cire.vercel.app";
 const FN = "https://dhbyfrjkeecuvlkqlbne.supabase.co/functions/v1";
 const REMITENTE = (Deno.env.get("CRM_REMITENTE") || "").trim() || "CIRE <crm@rankaagency.com>"; // secreto CRM_REMITENTE
 let RESPONDER_A = (Deno.env.get("CRM_RESPONDER_A") || "").trim(); // secreto CRM_RESPONDER_A; si falta, el mail del usuario "mati"
-const WHATSAPP = "https://wa.me/5491154950446";
+// Número público de CIRE en los mails. Al pasar al número nuevo de la API: secreto WHATSAPP_PUBLICO (solo dígitos, 549...).
+const WHATSAPP = `https://wa.me/${(Deno.env.get("WHATSAPP_PUBLICO") || "5491154950446").replace(/\D/g, "")}`;
 // Video de nutrición antes de la llamada (secreto CRM_VIDEO_PRELLAMADA). Si falta, los recordatorios salen sin el link.
 const VIDEO = (Deno.env.get("CRM_VIDEO_PRELLAMADA") || "").trim();
 const bloqueVideo = () => VIDEO ? `<p><a href="${VIDEO}" style="background:#ff551a;color:#fff;padding:10px 16px;text-decoration:none;font-weight:bold">Mirá el video antes de la llamada</a></p>` : "";
@@ -98,11 +100,11 @@ async function tareaUnica(contact_id: string, relation_id: string | null, unidad
 const RIESGO = /suces|hered|herenc|deud|embarg|legal|ocupa|remate/i;
 async function secuencias() {
   const { data: secs } = await sb.from("crm_secuencias").select("*").eq("activa", true);
-  const { data: ins } = await sb.from("crm_inscripciones").select("*, crm_contacts(nombre,email), crm_relations(unidad,responsable,etapa,estado)").eq("estado", "activa");
+  const { data: ins } = await sb.from("crm_inscripciones").select("*, crm_contacts(nombre,email,telefono), crm_relations(unidad,responsable,etapa,estado)").eq("estado", "activa");
   for (const i of ins || []) {
     const s = secs?.find((x: any) => x.id === i.secuencia_id);
     const c = i.crm_contacts, r = i.crm_relations;
-    if (!s || !c?.email || !r) continue;
+    if (!s || !c || !r) continue;
     if (r.estado === "descartado") { await sb.from("crm_inscripciones").update({ estado: "terminada", motivo_fin: "Contacto descartado" }).eq("id", i.id); continue; }
     if (i.paso_actual === 1 && s.id === "vendedores") {
       const { data: p } = await sb.from("crm_contact_profiles").select("datos").eq("contact_id", i.contact_id).eq("perfil", "vendedor_motivado").maybeSingle();
@@ -120,6 +122,19 @@ async function secuencias() {
     const { data: ya } = await sb.from("crm_envios").select("id").eq("inscripcion_id", i.id).eq("paso", i.paso_actual).neq("estado", "descartado").limit(1);
     if (ya && ya.length) continue;
     const nombre = propio(c.nombre).split(" ")[0];
+    // Canal: WhatsApp (plantilla aprobada) si el paso tiene plantilla, la API está conectada, hay celular y dio su
+    // consentimiento en el formulario. Si no, mail como hasta ahora. Sin mail ni WhatsApp posible, se saltea.
+    const porWa = !!paso.wa_plantilla && waConfigurado() && !!telefonoWa(c.telefono) && await tieneConsentimiento(sb, i.contact_id);
+    if (!porWa && !c.email) continue;
+    if (porWa) {
+      await sb.from("crm_envios").insert({
+        inscripcion_id: i.id, contact_id: i.contact_id, canal: "whatsapp", destino: telefonoWa(c.telefono), paso: i.paso_actual,
+        plantilla: paso.wa_plantilla, asunto: `WhatsApp · ${paso.wa_plantilla}`, cuerpo: String(paso.wa_texto || paso.cuerpo).replaceAll("{{nombre}}", nombre),
+        // Misma regla que los mails: sale solo con 3 tandas aprobadas y el paso revisado al menos una vez
+        estado: s.tandas_aprobadas >= 3 && (s.pasos_revisados || []).includes(i.paso_actual) ? "aprobado" : "pendiente_aprobacion",
+      });
+      continue;
+    }
     let texto = { asunto: paso.asunto.replaceAll("{{nombre}}", nombre), cuerpo: paso.cuerpo.replaceAll("{{nombre}}", nombre) };
     let faltan = "";
     if (s.id === "compradores") ({ texto, faltan } = await mailComprador(i.contact_id, c.nombre, paso));
@@ -137,10 +152,16 @@ async function secuencias() {
     // Si la inscripción se pausó o terminó mientras el mail esperaba (por ejemplo, el lead agendó), no se manda
     const { data: ins2 } = await sb.from("crm_inscripciones").select("estado,paso_actual").eq("id", e.inscripcion_id).maybeSingle();
     if (ins2 && ins2.estado !== "activa") { await sb.from("crm_envios").update({ estado: "descartado", respuesta: `Inscripción ${ins2.estado}` }).eq("id", e.id); continue; }
-    const r = await mail(e.destino, e.asunto, envolver(parrafos(e.cuerpo)), true);
+    let r: { ok: boolean; txt: string };
+    if (e.canal === "whatsapp") {
+      // La plantilla lleva el primer nombre como única variable ({{1}})
+      const { data: ct } = await sb.from("crm_contacts").select("nombre").eq("id", e.contact_id).maybeSingle();
+      const w = await enviarWa(sb, { contactId: e.contact_id, telefono: e.destino, enviadoPor: "secuencia", plantilla: e.plantilla, parametros: [propio(ct?.nombre).split(" ")[0] || "¿cómo estás?"] });
+      r = { ok: w.ok, txt: String(w.error || w.id || "").slice(0, 300) };
+    } else r = await mail(e.destino, e.asunto, envolver(parrafos(e.cuerpo)), true);
     await sb.from("crm_envios").update({ estado: r.ok ? "enviado" : "error", enviado_at: new Date().toISOString(), respuesta: r.txt }).eq("id", e.id);
     if (r.ok) {
-      await sb.from("crm_activities").insert({ contact_id: e.contact_id, tipo: "email_secuencia", detalle: { asunto: e.asunto, paso: e.paso } });
+      await sb.from("crm_activities").insert({ contact_id: e.contact_id, tipo: e.canal === "whatsapp" ? "whatsapp_secuencia" : "email_secuencia", detalle: { asunto: e.asunto, paso: e.paso } });
       if (ins2 && ins2.paso_actual === e.paso) await sb.from("crm_inscripciones").update({ paso_actual: e.paso + 1 }).eq("id", e.inscripcion_id);
     }
   }
