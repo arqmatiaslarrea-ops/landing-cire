@@ -29,16 +29,20 @@ export const EMBUDOS: Embudo[] = [
     id: "vendedores_motivados", unidad: "inmobiliaria", nombre: "Vendedores motivados",
     etapas: [
       { id: "nuevo", nombre: "Nuevo" },
+      { id: "intentando_contactar", nombre: "Intentando contactar" },
       { id: "contactado", nombre: "Contactado" },
       { id: "descubrimiento", nombre: "Descubrimiento" },
+      { id: "reunion_familiar", nombre: "Reunión familiar" },
       { id: "calificado", nombre: "Motivación detectada → Mati" },
       { id: "visita", nombre: "Visita" },
       { id: "oferta_enviada", nombre: "Oferta enviada" },
+      { id: "propuesta_exclusiva", nombre: "Propuesta de exclusiva" },
       { id: "negociacion", nombre: "Negociación" },
       { id: "reserva", nombre: "Reserva / contrato" },
       { id: "cerrado", nombre: "Cerrado", cierre: true },
       { id: "derivado_inmobiliaria", nombre: "Derivado a inmobiliaria", cierre: true },
       { id: "derivado_abogado", nombre: "Derivado a abogado", cierre: true },
+      { id: "nutricion", nombre: "Nutrición", cierre: true },
       { id: "descartado", nombre: "Descartado", cierre: true },
     ],
   },
@@ -118,7 +122,7 @@ export const waLink = (tel: string | null, texto = "") => {
   return `https://wa.me/${d}${texto ? "?text=" + encodeURIComponent(texto) : ""}`;
 };
 
-// Motivos de descarte: se guardan en el historial y alimentan el aprendizaje de campañas y embudos
+// Motivos de descarte de los otros embudos (Vendedores motivados usa MOTIVOS_DESCARTE_VENDEDOR, en captacion.ts): se guardan en el historial y alimentan el aprendizaje de campañas y embudos
 export const MOTIVOS_DESCARTE = [
   "No responde (3 intentos)", "No le interesa", "Sin capital o financiación", "Busca otra zona o tipo",
   "Precio fuera de rango", "Ya compró o vendió", "Dato falso o duplicado", "Problema legal sin solución", "Otro",
@@ -127,12 +131,16 @@ export const MOTIVOS_DESCARTE = [
 // Próximo hito sugerido por etapa: qué hacer ahora para llevar el lead a la etapa siguiente
 export const PROXIMO_HITO: Record<string, Record<string, string>> = {
   vendedores_motivados: {
-    nuevo: "Primer contacto en menos de 5 minutos: WhatsApp y llamada",
-    contactado: "Hacer el guion de descubrimiento y poner semáforo",
-    descubrimiento: "Cerrar el semáforo: verde pasa a Mati, amarillo a seguimiento",
+    nuevo: "Primer contacto en menos de 5 minutos: WhatsApp de su avatar y llamada (en la Tanda)",
+    intentando_contactar: "Segundo mensaje al día siguiente y tercero con llamada el día 3. Sin respuesta en 72 h: Nutrición fría",
+    contactado: "Hacer el guion de descubrimiento y poner semáforo (menos de 48 h)",
+    descubrimiento: "Cerrar el semáforo en 5 días hábiles: verde pasa a Mati, amarillo a nutrición, rojo a descarte o abogado",
+    reunion_familiar: "Charla con quien decide en menos de 14 días y completar el guion con esa persona",
     calificado: "Coordinar visita y calcular la oferta máxima (menos de 48 h)",
     visita: "Cargar ARV, obra y gastos; generar la oferta",
-    oferta_enviada: "Seguimiento a las 24 h: ¿qué le pareció el número?",
+    oferta_enviada: "Seguimiento a las 24 h: ¿qué le pareció el número? Si rechaza, propuesta de exclusiva",
+    propuesta_exclusiva: "Autorización firmada en 7 días; si no, Nutrición tibia",
+    nutricion: "Toque del carril cuando vence la fecha: una pregunta corta y la baja. Si responde, vuelve a Contactado",
     negociacion: "Definir contraoferta dentro de la oferta máxima",
     reserva: "Escribano, documentación y difusión a inversores",
   },

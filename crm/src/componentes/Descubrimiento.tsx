@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { supabase } from "../config";
 import { useYo } from "../main";
+import { AVATARES, CARRILES, type Avatar, type Carril } from "../captacion";
 
 // Guion de llamada a vendedores en distress (documento "Guion de llamada — Captación de vendedores").
 type P = { id: string; texto: string; tipo?: "si_no" | "escala" | "opciones"; opciones?: string[] };
@@ -46,8 +47,8 @@ const BLOQUES: { titulo: string; nota?: string; preguntas: P[] }[] = [
 export function semaforoSugerido(r: Record<string, string>): { color: "verde" | "amarillo" | "rojo"; razon: string } {
   const urg = Number(r.urgencia || 0);
   if (r.ocupante_conflicto === "Sí") return { color: "rojo", razon: "Ocupada con conflicto: CIRE no compra así. Derivar a gestión legal." };
-  if (r.declaratoria === "Herederos en desacuerdo") return { color: "rojo", razon: "Herederos en desacuerdo total." };
-  if (urg && urg <= 4) return { color: "rojo", razon: "Sin urgencia real (está tanteando precio)." };
+  if (r.declaratoria === "Herederos en desacuerdo") return { color: "rojo", razon: "Herederos en desacuerdo: se ofrece el abogado." };
+  if (urg && urg <= 4) return { color: "amarillo", razon: "Sin urgencia real (está tanteando precio): Nutrición tibia y ofrecer tasación sin costo." };
   if (r.decide_rapido === "No") return { color: "amarillo", razon: "La decisión de vender no está confirmada o falta quien decide." };
   if (r.declaratoria === "Sin declaratoria") return { color: "amarillo", razon: "Sucesión sin declaratoria: dar tiempo a que avance el trámite." };
   if (urg >= 8) return { color: "verde", razon: "Urgencia alta y sin trabas legales serias: oferta agresiva, visita en menos de 48 h." };
@@ -55,13 +56,33 @@ export function semaforoSugerido(r: Record<string, string>): { color: "verde" | 
   return { color: "amarillo", razon: "Faltan datos clave para decidir." };
 }
 
-export default function Descubrimiento({ contactId, relationId, nombre, alCerrar }: { contactId: string; relationId: string | null; nombre: string; alCerrar: (c: boolean) => void }) {
+// Reclasificación del avatar con lo que se habló ("Otra situación compleja" no es un avatar)
+function avatarDeRespuestas(r: Record<string, string>, actual: string | null): string {
+  if (actual) return actual;
+  if (r.titularidad === "En sucesión" || /suces|hered/i.test(r.motivo || "")) return "A1";
+  if (/padre|madre|viejos|mam[aá]|pap[aá]/i.test(r.quien_decide || "")) return "A2";
+  if (/embarg|deuda|hipotec|remate/i.test(`${r.deudas || ""} ${r.fecha_limite || ""}`) || Number(r.urgencia || 0) >= 8) return "A3";
+  if (r.estado === "Bastante deteriorada") return "A4";
+  if (r.intento_previo && r.intento_previo !== "No") return "A5";
+  return "";
+}
+function carrilSugerido(r: Record<string, string>, avatar: string): Carril {
+  if (r.declaratoria === "Sin declaratoria") return "N3";
+  if (avatar === "A2" && r.decide_rapido === "No") return "N4";
+  return "N2";
+}
+
+export default function Descubrimiento({ contactId, relationId, nombre, avatar: avatarActual = null, alCerrar }: { contactId: string; relationId: string | null; nombre: string; avatar?: string | null; alCerrar: (c: boolean) => void }) {
   const yo = useYo();
   const [r, setR] = useState<Record<string, string>>({});
   const [forzado, setForzado] = useState<"" | "verde" | "amarillo" | "rojo">("");
   const [guardando, setGuardando] = useState(false);
   const sug = useMemo(() => semaforoSugerido(r), [r]);
   const final = forzado || sug.color;
+  const [avatarElegido, setAvatarElegido] = useState<string | null>(null);
+  const avatar = avatarElegido ?? avatarDeRespuestas(r, avatarActual);
+  const [carrilElegido, setCarrilElegido] = useState<string | null>(null);
+  const carril = carrilElegido ?? carrilSugerido(r, avatar);
   const set = (k: string, v: string) => setR({ ...r, [k]: v });
 
   const guardar = async () => {
@@ -75,13 +96,27 @@ export default function Descubrimiento({ contactId, relationId, nombre, alCerrar
     if (perfil) await supabase.from("crm_contact_profiles").update({ datos }).eq("contact_id", contactId).eq("perfil", "vendedor_motivado");
     else await supabase.from("crm_contact_profiles").insert({ contact_id: contactId, perfil: "vendedor_motivado", datos });
     if (relationId) {
-      const etapa = final === "verde" ? "calificado" : final === "rojo" ? (ocupada ? "derivado_abogado" : "descartado") : "descubrimiento";
-      await supabase.from("crm_relations").update({ semaforo: final, etapa, estado: final === "rojo" && !ocupada ? "descartado" : "prospecto", updated_at: new Date().toISOString() }).eq("id", relationId);
+      const abogado = final === "rojo" && (ocupada || r.declaratoria === "Herederos en desacuerdo");
+      const cambios: any = { semaforo: final, updated_at: new Date().toISOString() };
+      if (avatar && avatar !== avatarActual) { cambios.avatar = avatar; cambios.avatar_manual = true; }
       const en = (dias: number) => new Date(Date.now() + dias * 864e5).toISOString();
-      if (final === "verde")
+      if (final === "verde") {
+        await supabase.from("crm_relations").update({ ...cambios, etapa: "calificado", estado: "prospecto", proximo_paso: "Coordinar visita y armar oferta (menos de 48 h)", proximo_paso_fecha: en(1) }).eq("id", relationId);
         await supabase.from("crm_tareas").insert({ contact_id: contactId, relation_id: relationId, unidad: "inmobiliaria", tipo: "visita", titulo: `Caso VERDE de ${yo.nombre.split(" ")[0]}: coordinar visita y armar oferta (menos de 48 h)`, vence: en(1), responsable: "mati", prioridad: "alta", origen: "descubrimiento" });
-      if (final === "amarillo")
-        await supabase.from("crm_tareas").insert({ contact_id: contactId, relation_id: relationId, unidad: "inmobiliaria", tipo: "seguimiento", titulo: "Seguimiento del caso amarillo (documentación o trámite pendiente)", vence: en(10), responsable: yo.clave, origen: "descubrimiento" });
+      } else if (final === "amarillo") {
+        await supabase.from("crm_relations").update(cambios).eq("id", relationId);
+        if (carril === "seguir") {
+          await supabase.from("crm_relations").update({ etapa: "descubrimiento", proximo_paso: "Seguimiento del caso amarillo", proximo_paso_fecha: en(10) }).eq("id", relationId);
+          await supabase.from("crm_tareas").insert({ contact_id: contactId, relation_id: relationId, unidad: "inmobiliaria", tipo: "seguimiento", titulo: "Seguimiento del caso amarillo (documentación o trámite pendiente)", vence: en(10), responsable: yo.clave, origen: "descubrimiento" });
+        } else {
+          await supabase.rpc("crm_a_nutricion", { p_relation: relationId, p_carril: carril, p_motivo: `Amarillo en el descubrimiento: ${sug.razon}` });
+        }
+      } else if (abogado) {
+        await supabase.from("crm_relations").update({ ...cambios, etapa: "derivado_abogado", estado: "prospecto", proximo_paso: null, proximo_paso_fecha: null }).eq("id", relationId);
+      } else {
+        await supabase.from("crm_relations").update(cambios).eq("id", relationId);
+        await supabase.rpc("crm_descartar", { p_relation: relationId, p_motivo: `Rojo en el descubrimiento: ${forzado ? "elegido a mano" : sug.razon}` });
+      }
     }
     setGuardando(false); alCerrar(true);
   };
@@ -119,7 +154,21 @@ export default function Descubrimiento({ contactId, relationId, nombre, alCerrar
             {(["verde", "amarillo", "rojo"] as const).map((c) => <button key={c} className={final === c ? "activo" : ""} onClick={() => setForzado(c === sug.color ? "" : c)}>{c}</button>)}
           </div>
         </div>
-        <p className="sub chico">Al guardar: verde pasa a "Motivación detectada" y te crea a vos (Mati) la tarea de visita y oferta; amarillo queda en descubrimiento con seguimiento a 10 días; rojo se descarta o se deriva a abogado si es por ocupación.</p>
+        <div className="fila">
+          <label className="campo chico" style={{ flex: 1 }}>Avatar del caso
+            <select value={avatar} onChange={(e) => setAvatarElegido(e.target.value)}>
+              <option value="">Sin avatar</option>
+              {(Object.keys(AVATARES) as Avatar[]).map((a) => <option key={a} value={a}>{a} · {AVATARES[a].nombre}</option>)}
+            </select></label>
+          {final === "amarillo" && (
+            <label className="campo chico" style={{ flex: 1 }}>Amarillo va a
+              <select value={carril} onChange={(e) => setCarrilElegido(e.target.value)}>
+                {(["N2", "N3", "N4"] as Carril[]).map((c) => <option key={c} value={c}>{CARRILES[c].nombre}</option>)}
+                <option value="seguir">Seguir en descubrimiento (seguimiento a 10 días)</option>
+              </select></label>
+          )}
+        </div>
+        <p className="sub chico">Al guardar: verde pasa a "Motivación detectada" y te crea a vos (Mati) la tarea de visita y oferta; amarillo pasa al carril de nutrición elegido; rojo se deriva a abogado si es por ocupación o herederos en desacuerdo, y si no se descarta.</p>
         <div className="fila" style={{ justifyContent: "flex-end" }}>
           <button onClick={() => alCerrar(false)}>Cancelar</button>
           <button className="primario" disabled={guardando} onClick={guardar}>{guardando ? "Guardando…" : "Guardar descubrimiento"}</button>

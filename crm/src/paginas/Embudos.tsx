@@ -147,7 +147,7 @@ export default function Embudos() {
                         <select className="chico" aria-label="Mover a otra etapa" value={r.etapa} onChange={(e) => mover(r.id, e.target.value)}>
                           {etapas.map((x) => <option key={x.id} value={x.id}>{x.id === r.etapa ? "Mover a…" : x.nombre}</option>)}
                         </select>
-                        {!et.cierre && <Descartar relationId={r.id} nombre={r.nombre.split(" ")[0]} alCambiar={cargar} />}
+                        {!et.cierre && <Descartar relationId={r.id} embudo={r.embudo} nombre={r.nombre.split(" ")[0]} alCambiar={cargar} />}
                       </div>
                     )}
                   </div>

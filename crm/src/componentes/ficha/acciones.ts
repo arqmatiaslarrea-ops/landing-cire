@@ -11,8 +11,11 @@ export type Accion = {
   mover?: string;                 // etapa destino
   tarea?: { titulo: string; tipo: string; enDias?: number; enHoras?: number; pedirFecha?: boolean };
   responsable?: string;           // reasigna la oportunidad
-  secuencia?: string;             // inscribe en la secuencia de nutrición
-  abrir?: "registro" | "descubrimiento" | "oferta" | "propiedad" | "descartar";
+  tareaPara?: string;             // la tarea va a otra persona sin reasignar la oportunidad
+  secuencia?: string;             // inscribe en la secuencia de nutrición por mail (compradores)
+  nutricion?: string;             // pasa al carril de nutrición por WhatsApp (N1 a N5, R)
+  respondio?: boolean;            // respondió: vuelve a Contactado con tarea a 5 minutos
+  abrir?: "registro" | "descubrimiento" | "oferta" | "propiedad" | "descartar" | "sonda";
 };
 
 const WA_VENDEDOR = "Hola {nombre}, soy {yo} de CIRE. Vi que nos dejaste los datos de tu propiedad. ¿Tenés 5 minutos para que te haga unas preguntas cortas y ver si podemos ayudarte?";
@@ -21,31 +24,49 @@ const WA_COMPRADOR = "Hola {nombre}, soy {yo} de CIRE. Te paso fotos y video de 
 export const ACCIONES: Record<string, Record<string, Accion[]>> = {
   vendedores_motivados: {
     nuevo: [
-      { id: "wa1", label: "Primer WhatsApp", ayuda: "Abre el chat con el mensaje armado, lo pasa a Contactado y deja seguimiento para mañana", principal: true, wa: WA_VENDEDOR, registrar: { tipo: "whatsapp", resultado: "Mensaje enviado" }, mover: "contactado", tarea: { titulo: "Seguimiento del primer contacto", tipo: "seguimiento", enDias: 1 } },
+      { id: "wa1", label: "Primer WhatsApp", ayuda: "El mensaje de su avatar está armado en la Tanda; desde acá abre el chat con el genérico, lo pasa a Intentando contactar y deja la llamada", principal: true, wa: WA_VENDEDOR, registrar: { tipo: "whatsapp", resultado: "Mensaje enviado" }, mover: "intentando_contactar", tarea: { titulo: "Llamar: acompaña el primer WhatsApp", tipo: "llamar", enHoras: 0.08 } },
       { id: "llamar", label: "Llamar ahora", ayuda: "Abre el registro de la llamada", abrir: "registro" },
-      { id: "noatiende", label: "No atendió", ayuda: "Lo registra y deja un reintento en 2 días", registrar: { tipo: "llamada", resultado: "No atendió" }, tarea: { titulo: "Reintento de primer contacto", tipo: "llamar", enDias: 2 } },
+      { id: "noatiende", label: "No atendió", ayuda: "Lo registra, pasa a Intentando contactar y deja la segunda llamada a las 4 h", registrar: { tipo: "llamada", resultado: "No atendió" }, mover: "intentando_contactar", tarea: { titulo: "Segunda llamada", tipo: "llamar", enHoras: 4 } },
+    ],
+    intentando_contactar: [
+      { id: "resp", label: "Respondió", ayuda: "Pasa a Contactado con tarea de llamar en 5 minutos y hacer el descubrimiento", principal: true, respondio: true },
+      { id: "llamar", label: "Llamar ahora", ayuda: "Abre el registro de la llamada", abrir: "registro" },
+      { id: "n1", label: "Sin respuesta: Nutrición fría", ayuda: "3 intentos en 72 h sin respuesta. No se descarta: recibe un mensaje los días 7, 21 y 45, y uno por mes hasta los 6 meses", nutricion: "N1" },
     ],
     contactado: [
       { id: "desc", label: "Hacer el descubrimiento", ayuda: "Abre el guion y pone el semáforo", principal: true, abrir: "descubrimiento" },
       { id: "agendar", label: "Agendar llamada", ayuda: "Tarea de llamada para la fecha que elijas", tarea: { titulo: "Llamada de descubrimiento", tipo: "llamar", pedirFecha: true } },
-      { id: "nutrir", label: "Nutrir por mail", ayuda: "Lo inscribe en la secuencia de vendedores", secuencia: "vendedores" },
+      { id: "familia", label: "Reunión familiar", ayuda: "Decide otra persona (padres, hermanos): pasa a Reunión familiar y agendás la charla", mover: "reunion_familiar", tarea: { titulo: "Charla con quien decide", tipo: "reunion", pedirFecha: true } },
+      { id: "sonda", label: "Sonda con número", ayuda: "Valor de referencia dentro del rango de la zona. Cuenta como oferta del 5+5+5", abrir: "sonda" },
     ],
     descubrimiento: [
       { id: "verde", label: "Verde: pasar a Mati", ayuda: "Pasa a Motivación detectada, a nombre de Mati, con tarea de coordinar visita hoy", principal: true, mover: "calificado", responsable: "mati", tarea: { titulo: "Coordinar visita", tipo: "visita", enHoras: 2 } },
-      { id: "amarillo", label: "Amarillo: nutrir", ayuda: "Secuencia de mails y seguimiento en 7 días", secuencia: "vendedores", tarea: { titulo: "Seguimiento de vendedor en nutrición", tipo: "seguimiento", enDias: 7 } },
-      { id: "rojo", label: "Rojo: descartar", ayuda: "Descarta con motivo", abrir: "descartar" },
+      { id: "n2", label: "Amarillo: Nutrición tibia", ayuda: "Sin urgencia o \"no por ahora\": cada 15 días por 2 meses y ofrecer tasación sin costo", nutricion: "N2" },
+      { id: "n3", label: "Amarillo: por trámite", ayuda: "Sucesión sin declaratoria o falta el acuerdo de un dueño", nutricion: "N3" },
+      { id: "rojo", label: "Rojo: descartar", ayuda: "Solo por motivos duros", abrir: "descartar" },
+    ],
+    reunion_familiar: [
+      { id: "desc", label: "Descubrimiento con quien decide", ayuda: "Completa el guion con esa persona", principal: true, abrir: "descubrimiento" },
+      { id: "n4", label: "Todavía no lo hablaron: Nutrición familiar", ayuda: "Guía, video de Mati y kit para los padres", nutricion: "N4" },
     ],
     calificado: [
-      { id: "visita", label: "Agendar visita", ayuda: "Pasa a Visita y deja la tarea en la fecha que elijas", principal: true, mover: "visita", tarea: { titulo: "Visita a la propiedad", tipo: "visita", pedirFecha: true } },
+      { id: "visita", label: "Agendar visita", ayuda: "Pasa a Visita y deja la tarea en la fecha que elijas (menos de 48 h del verde)", principal: true, mover: "visita", tarea: { titulo: "Visita a la propiedad", tipo: "visita", pedirFecha: true } },
       { id: "prop", label: "Crear la propiedad", ayuda: "La crea con los datos del inmueble para calcular la oferta", abrir: "propiedad" },
     ],
     visita: [
-      { id: "oferta", label: "Cargar la oferta", ayuda: "Registra el monto ofertado y la pasa a Oferta enviada", principal: true, abrir: "oferta" },
-      { id: "visitahecha", label: "Visita hecha", ayuda: "Registra la visita", registrar: { tipo: "visita", resultado: "Visita hecha" } },
+      { id: "oferta", label: "A) Oferta", ayuda: "Registra el monto ofertado y la pasa a Oferta enviada (menos de 48 h de la visita)", principal: true, abrir: "oferta" },
+      { id: "exclusiva", label: "B) Propuesta de exclusiva", ayuda: "No da con la oferta máxima: la vendemos con video y pauta", mover: "propuesta_exclusiva", registrar: { tipo: "visita", resultado: "Visita hecha" }, tarea: { titulo: "Presentar la propuesta de exclusiva", tipo: "reunion", enDias: 1 } },
+      { id: "abogado", label: "C) Abogado", ayuda: "Hay un problema legal que destrabar primero", mover: "derivado_abogado", registrar: { tipo: "visita", resultado: "Visita hecha" } },
+      { id: "n5", label: "D) Nutrición post-visita", ayuda: "No quiere oferta ni exclusiva por ahora: mensajes a los 15, 30, 60 y 90 días", nutricion: "N5" },
     ],
     oferta_enviada: [
       { id: "seg24", label: "Seguimiento en 24 h", ayuda: "Tarea: ¿qué le pareció el número?", principal: true, tarea: { titulo: "Seguimiento de la oferta: ¿qué le pareció el número?", tipo: "seguimiento", enDias: 1 } },
       { id: "contra", label: "Registrar respuesta", ayuda: "Contraoferta, aceptación o rechazo", abrir: "oferta" },
+      { id: "rechazo", label: "Rechazó: propuesta de exclusiva", ayuda: "El número no le cierra: le ofrecemos venderla nosotros", mover: "propuesta_exclusiva", tarea: { titulo: "Presentar la propuesta de exclusiva", tipo: "reunion", enDias: 1 } },
+    ],
+    propuesta_exclusiva: [
+      { id: "firmo", label: "Firmó la autorización", ayuda: "Deja la tarea de publicarla a Juan (comercializa)", principal: true, registrar: { tipo: "reunion", resultado: "Firmó la autorización de venta" }, tareaPara: "juan_buceta", tarea: { titulo: "Publicar la exclusiva con video y pauta", tipo: "revisar", enDias: 1 } },
+      { id: "n2", label: "No firmó: Nutrición tibia", ayuda: "Casos reales y tasación sin costo cada 15 días", nutricion: "N2" },
     ],
     negociacion: [
       { id: "contra2", label: "Cargar contraoferta", ayuda: "Suma el número al historial de la negociación", principal: true, abrir: "oferta" },
@@ -53,6 +74,9 @@ export const ACCIONES: Record<string, Record<string, Accion[]>> = {
     ],
     reserva: [
       { id: "cerrar", label: "Escriturado: cerrar", ayuda: "Pasa a Cerrado", principal: true, mover: "cerrado" },
+    ],
+    nutricion: [
+      { id: "resp", label: "Respondió", ayuda: "Vuelve a Contactado con tarea de llamar en 5 minutos", principal: true, respondio: true },
     ],
   },
   compradores: {
@@ -80,7 +104,7 @@ export const ACCIONES: Record<string, Record<string, Accion[]>> = {
 
 // Etapa LOACC (Lead, Oferta, Aceptación/visita, Contrato, Cierre) que corresponde a cada etapa del embudo de vendedores.
 export const LOACC_DE_ETAPA: Record<string, string> = {
-  nuevo: "L", contactado: "L", descubrimiento: "L", calificado: "L",
+  nuevo: "L", intentando_contactar: "L", contactado: "L", descubrimiento: "L", reunion_familiar: "L", calificado: "L", propuesta_exclusiva: "A",
   visita: "A", oferta_enviada: "O", negociacion: "O", reserva: "C1", cerrado: "C2",
 };
 const ORDEN = ["L", "O", "A", "C1", "C2"];
