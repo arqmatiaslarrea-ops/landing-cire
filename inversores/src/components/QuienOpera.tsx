@@ -6,7 +6,7 @@ const HITOS = [
   { titulo: "Posgrado en desarrollo inmobiliario", texto: "Cada compra la analizo con números: valor de venta, costo de obra, plazos y riesgo." },
   { titulo: "Mi primer flip, en Belgrano", texto: "Lo compré, lo remodelé y se vendió en una semana. Con ese negocio dejé la relación de dependencia." },
   { titulo: "Cerca de USD 1 millón de inversores", texto: "Levantado en menos de dos años para comprar, reformar y vender propiedades en CABA." },
-  { titulo: "Miembro de la CAFI", texto: "Integro la comisión revisora de cuentas de la Cámara Argentina de Flipping Inmobiliario desde su fundación." },
+  { titulo: "Comité directivo de la CAFI", texto: "Integro el comité directivo de la Cámara Argentina de Flipping Inmobiliario, fundada en mayo de 2026." },
   { titulo: "Hoy, en Villa Devoto", texto: "Estoy convirtiendo un PH en un tríplex, y armando la próxima operación." },
 ];
 

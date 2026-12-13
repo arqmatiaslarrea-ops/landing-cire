@@ -2,15 +2,18 @@
 // Los títulos son descripciones nuestras: algunos titulares de los medios hablan de porcentajes de ganancia
 // y la landing no promete rentabilidad. Sin logos de medios: solo el nombre, en tipografía.
 const NOTAS = [
-  { medio: "Ámbito", fecha: "5 may 2026", texto: "Nace la Cámara Argentina de Flipping Inmobiliario, con Matías Larrea en su comisión revisora de cuentas.", url: "https://www.ambito.com/real-estate/que-es-el-flipping-inmobiliario-y-que-se-creo-una-camara-impulsar-la-renovacion-propiedades-n6274104" },
+  { medio: "Ámbito", fecha: "5 may 2026", texto: "Nace la Cámara Argentina de Flipping Inmobiliario, con Matías Larrea entre sus fundadores.", url: "https://www.ambito.com/real-estate/que-es-el-flipping-inmobiliario-y-que-se-creo-una-camara-impulsar-la-renovacion-propiedades-n6274104" },
   { medio: "Revista Mercado", fecha: "11 may 2026", texto: "Se constituye la CAFI y empieza su trámite legal.", url: "https://mercado.com.ar/ladrillos-y-proyectos/se-constituyo-la-camara-argentina-de-flipping-inmobiliario-y-comenzo-el-tramite-legal" },
   { medio: "Ámbito", fecha: "19 jun 2026", texto: "La guía para entrar al flipping sin errores, con Matías Larrea, de CIRE y la CAFI.", url: "https://www.ambito.com/real-estate/propiedades-y-costos-la-guia-ingresar-al-flipping-inmobiliario-cometer-errores-y-no-perder-dinero-n6290352" },
   { medio: "iProfesional", fecha: "13 sep 2026", texto: "Cómo se evalúa un flip: por qué un departamento barato no siempre es una oportunidad.", url: "https://www.iprofesional.com/realestate/464156-flipping-inmobiliario-como-ganar-hasta-30-por-ciento-reciclando-vivienda" },
   { medio: "Ámbito", fecha: "24 sep 2026", texto: "Qué reformar en un departamento y qué dejar como está.", url: "https://www.ambito.com/real-estate/flipping-inmobiliario-cuanto-hay-que-invertir-renovar-un-departamento-y-ganar-30-n6325789" },
+  { medio: "Ladrillo.info", fecha: "2026", texto: "Qué es el flipping inmobiliario y por qué en la Argentina ya tiene su propia cámara.", url: "https://ladrillo.info/que-es-el-flipping-inmobiliario-el-negocio-de-reciclar-casas-gana-escala-y-en-argentina-se-armo-su-propia-camara" },
+  { medio: "Urgente24", fecha: "2026", texto: "Qué es la CAFI y qué cambia para el mercado inmobiliario.", url: "https://urgente24.com/zona-/monitor/que-es-cafi-y-que-revoluciona-el-mercado-inmobiliario-argentino-n624210" },
   { medio: "Construya", fecha: "oct 2026", texto: "Qué conviene reformar y por qué es un buen momento para el flipping.", url: "https://www.grupoconstruya.com.ar/notas/Informes_Detalles?CCTN=8605&CINF=910" },
+  { medio: "Flipping Master, el podcast", fecha: "Episodio 36", texto: "Todo puede salir mal: cómo salvé mi primer flip, conversando con Virgilio Raiden.", url: "https://music.youtube.com/podcast/-GZ8UsCpRPI" },
 ];
 
-const MEDIOS = ["Ámbito", "Revista Mercado", "iProfesional", "Construya"];
+const MEDIOS = ["Ámbito", "Revista Mercado", "iProfesional", "Construya", "Urgente24"];
 
 export const PrensaBarra = () => (
   <div className="bg-background-darker border-y border-[#2A2A2A]">
@@ -20,7 +23,7 @@ export const PrensaBarra = () => (
         {MEDIOS.map((m) => (
           <li key={m} className="text-lg md:text-xl font-extrabold tracking-tight text-foreground/55">{m}</li>
         ))}
-        <li className="recorte-chico bg-[#2A2A2A] px-3 py-1.5 text-sm font-bold text-foreground/85">Miembro de la CAFI</li>
+        <li className="recorte-chico bg-[#2A2A2A] px-3 py-1.5 text-sm font-bold text-foreground/85">Comité directivo de la CAFI</li>
       </ul>
     </div>
   </div>
@@ -44,7 +47,7 @@ const Prensa = () => (
             <p className="dato text-primary">CAFI</p>
             <p className="mt-3 text-2xl font-extrabold leading-tight text-foreground">Cámara Argentina de Flipping Inmobiliario</p>
             <p className="mt-3 text-muted-foreground leading-relaxed">
-              Integro su comisión revisora de cuentas desde que se fundó, en mayo de 2026. La cámara se creó para impulsar el flipping y la renovación de propiedades.
+              Integro su comité directivo. La cámara se fundó en mayo de 2026 para impulsar el flipping y la renovación de propiedades.
             </p>
           </div>
         </div>

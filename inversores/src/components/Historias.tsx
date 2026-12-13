@@ -5,7 +5,7 @@ import { INSTAGRAM } from "@/data/inversores";
 // recortado al video: el embed muestra el reel en una caja 4:5 con encabezado de 54 px; ensanchándolo 142,2 %
 // y corriéndolo, queda solo el video 9:16, sin barras, sin encabezado y sin el pie con likes.
 const REELS = [
-  { id: "Df-tsZIhvU9", lugar: "Vidal · Belgrano", titulo: "Mi primer flip: el PH que muchos hubieran descartado" },
+  { id: "DbUC-qSppxz", lugar: "Propiedad ocupada", titulo: "Sergio: un departamento ocupado y un conflicto familiar" },
   { id: "DbJwmM0p_Hn", lugar: "Villa General Mitre", titulo: "La oferta más baja que hice en mi vida" },
   { id: "DfayyeQpLPF", lugar: "Benito Juárez · Villa Devoto", titulo: "Semana 14 de obra: estructura nueva y otra distribución" },
 ];
