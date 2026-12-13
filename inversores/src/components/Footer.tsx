@@ -8,7 +8,8 @@ const Footer = () => (
           <img src="/cire-logo.png" alt="CIRE" width={48} height={48} className="h-12 w-12" loading="lazy" />
           <span className="text-sm text-muted-foreground">CIRE · Círculo de Inversión en Real Estate · Ciudad de Buenos Aires</span>
         </div>
-        <div className="flex gap-6 text-sm">
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <a href="/guias/" className="text-foreground/80 hover:text-primary">Guías para inversores</a>
           <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer" className="text-foreground/80 hover:text-primary">@arq_matilarrea</a>
           <a href="https://www.cireinmobiliaria.com" className="text-foreground/80 hover:text-primary">¿Querés vender? cireinmobiliaria.com</a>
         </div>
