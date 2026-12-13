@@ -21,7 +21,7 @@ const salida = (t: number) => 1 - Math.pow(1 - t, 3);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 const PROBLEMAS = [
-  { texto: "Dólares quietos", x: 12, y: 30, desde: 0.06 },
+  { texto: "Dólares quietos", x: 6, y: 50, desde: 0.06 },
   { texto: "¿Y si la obra se estira?", x: 30, y: 62, desde: 0.1 },
   { texto: "Contratos que no entendés", x: 8, y: 74, desde: 0.14 },
   { texto: "¿En quién confío?", x: 34, y: 40, desde: 0.18 },
