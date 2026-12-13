@@ -10,7 +10,6 @@ const NO_ES = [
   "Necesitás el capital antes de 6 meses",
   "Buscás una renta mensual: lo tuyo es comprar para alquilar",
   "Querés una rentabilidad garantizada",
-  "El capital no puede ir a un contrato y un mutuo a tu nombre",
   "Tenés menos de USD 20.000 para invertir",
 ];
 
