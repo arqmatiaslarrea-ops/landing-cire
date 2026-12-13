@@ -25,8 +25,8 @@ const steps = [
   {
     icon: TrendingUp,
     number: "04",
-    title: "Salida en 90 días",
-    description: "Vendemos a precios competitivos para cerrar la operación en máximo 90 días desde la publicación.",
+    title: "Venta planificada",
+    description: "El precio de venta se define antes de comprar y el plan comercial arranca el primer día.",
     gradient: "from-cire-orange/10 to-cire-orange-light/5",
   },
 ];
@@ -46,7 +46,7 @@ export const Method = () => {
           </h2>
           <p className="text-lg text-warm-400 max-w-2xl mx-auto">
             Cada proyecto sigue un proceso riguroso diseñado para proteger el capital 
-            y maximizar las oportunidades de retorno.
+            y cuidar el capital en cada etapa.
           </p>
         </div>
 

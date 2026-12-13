@@ -4,9 +4,9 @@ import { Hero } from "@/components/Hero";
 import { HeroMetrics } from "@/components/HeroMetrics";
 import { Method } from "@/components/Method";
 import { WhyInvest } from "@/components/WhyInvest";
-import { InvestmentChart } from "@/components/InvestmentChart";
+import { Estructura } from "@/components/Estructura";
 import { ExitStrategy } from "@/components/ExitStrategy";
-import { Testimonials } from "@/components/Testimonials";
+import { ComoInvertir } from "@/components/ComoInvertir";
 import { TrustSection } from "@/components/TrustSection";
 import { CtaSection } from "@/components/CtaSection";
 import { Footer } from "@/components/Footer";
@@ -61,9 +61,9 @@ const Index = () => {
       <HeroMetrics />
       <Method />
       <WhyInvest />
-      <InvestmentChart />
+      <Estructura />
       <ExitStrategy />
-      <Testimonials />
+      <ComoInvertir onCtaClick={handleOpenForm} />
       <TrustSection />
       <CtaSection onCtaClick={handleOpenForm} />
       <ContactSection />

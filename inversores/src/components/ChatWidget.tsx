@@ -24,14 +24,14 @@ const chatFlows = {
     ],
   },
   exploring: {
-    message: "Entendido. Te recomiendo revisar nuestra sección de método para entender cómo operamos. Cuando estés listo, puedes completar el formulario de evaluación.",
+    message: "Entendido. Te recomiendo revisar nuestra sección de método para entender cómo operamos. Cuando estés listo, podés completar el formulario de evaluación.",
     options: [
       { label: "Ver el método", action: "scrollToMethod" },
       { label: "Completar formulario", next: "redirect" as ChatStep },
     ],
   },
   redirect: {
-    message: "Excelente. Completa el formulario y te contactaremos para una conversación sin compromiso.",
+    message: "Excelente. Completá el formulario y te escribo para una conversación sin compromiso.",
     options: [{ label: "Ir al formulario", action: "openForm" }],
   },
 };

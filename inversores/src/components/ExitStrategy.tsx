@@ -3,20 +3,20 @@ import { Target, Clock, DollarSign, TrendingUp } from "lucide-react";
 const strategies = [
   {
     icon: Target,
-    title: "Precio competitivo",
-    description: "Posicionamos cada propiedad un 5-10% por debajo del mercado para garantizar velocidad de venta.",
+    title: "Empezamos por el final",
+    description: "Definimos el precio de venta antes de comprar. Si los números no cierran a ese valor, no compramos.",
     iconGradient: "from-cire-blue to-cire-blue-light",
   },
   {
     icon: Clock,
-    title: "90 días desde publicación",
-    description: "Nuestro objetivo es cerrar cada operación en máximo 90 días desde que sale al mercado.",
+    title: "Plazo estimado por escrito",
+    description: "Cada operación tiene un plazo de venta estimado. Si se estira, el contrato ya dice qué pasa.",
     iconGradient: "from-cire-blue-light to-cire-yellow",
   },
   {
     icon: DollarSign,
-    title: "Margen protegido",
-    description: "El precio de salida ya contempla el margen del inversor. No hay sorpresas.",
+    title: "Producto vendible",
+    description: "Reformamos para vender a ese precio, no para dejarlo impecable. El arquitecto cuida que la obra no se coma el margen.",
     iconGradient: "from-cire-yellow to-cire-orange",
   },
   {
@@ -34,15 +34,14 @@ export const ExitStrategy = () => {
         {/* Section header */}
         <div className="text-center mb-16">
           <span className="inline-block text-sm font-semibold text-cire-blue-light uppercase tracking-wider mb-4">
-            Estrategia de Salida
+            Estrategia de salida
           </span>
           <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-bold text-cire-blue-deep mb-6">
-            Vendemos rápido,{" "}
-            <span className="bg-gradient-to-r from-cire-orange to-cire-yellow bg-clip-text text-transparent">sin comprometer margen</span>
+            La salida se piensa{" "}
+            <span className="bg-gradient-to-r from-cire-orange to-cire-yellow bg-clip-text text-transparent">antes de comprar</span>
           </h2>
           <p className="text-lg text-warm-400 max-w-2xl mx-auto">
-            Nuestra estrategia de salida está diseñada para cerrar operaciones en 90 días 
-            manteniendo la rentabilidad proyectada.
+            El valor está en la compra y en la venta, más que en la obra. Por eso la venta se planifica desde el primer día.
           </p>
         </div>
 
@@ -66,22 +65,13 @@ export const ExitStrategy = () => {
           ))}
         </div>
 
-        {/* Highlight box */}
+        {/* Riesgo dicho de frente */}
         <div className="max-w-3xl mx-auto mt-12 p-6 bg-gradient-to-br from-cire-blue/8 to-cire-blue-light/5 border border-cire-blue/15 rounded-2xl">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-            <div className="text-center md:text-left">
-              <p className="font-display text-2xl font-bold text-cire-blue-deep mb-1">
-                Tiempo promedio de venta
-              </p>
-              <p className="text-warm-400">
-                Desde la publicación hasta la escritura
-              </p>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="font-display text-5xl font-bold bg-gradient-to-r from-cire-blue to-cire-blue-light bg-clip-text text-transparent">45</span>
-              <span className="text-xl text-warm-400">días</span>
-            </div>
-          </div>
+          <p className="font-display text-xl font-bold text-cire-blue-deep mb-2">Lo que puede salir mal</p>
+          <p className="text-warm-400">
+            La obra se puede atrasar y la venta también puede tardar más de lo estimado. Por eso cada operación tiene
+            contrato de desarrollo y mutuo, y te contamos el avance cada mes, también cuando algo se atrasa.
+          </p>
         </div>
       </div>
     </section>

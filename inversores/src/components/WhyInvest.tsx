@@ -2,8 +2,8 @@ import { Check, X, TrendingUp, Percent, Clock, Target } from "lucide-react";
 import cireLogo from "@/assets/cire-logo.png";
 const comparisons = [
   {
-    traditional: "Renta fija: 4-6% anual con capital atado",
-    cire: "17-24% anual proyectado con ciclos de 6 meses",
+    traditional: "Renta fija: tasa conocida, pero el capital queda atado y rinde poco",
+    cire: "Rentabilidad estimada por operación, con el escenario proyectado y sus supuestos por escrito",
     icon: Percent,
   },
   {
@@ -17,8 +17,8 @@ const comparisons = [
     icon: Target,
   },
   {
-    traditional: "Renta variable según el esquema macroeconómico (hace no mucho tenían rendimiento real negativo)",
-    cire: "Ciclos cortos de 6 meses con visibilidad completa",
+    traditional: "Inversiones que no podés ver ni visitar",
+    cire: "Una propiedad concreta en CABA, que podés visitar, con avance de obra mensual",
     icon: Clock,
   },
 ];
@@ -40,9 +40,8 @@ export const WhyInvest = () => {
             </span>
           </h2>
           <p className="text-lg text-warm-400 max-w-3xl mx-auto">
-            Nuestros proyectos rinden <span className="font-semibold text-cire-orange">8.5-12% en 6 meses</span>, 
-            equivalente a <span className="font-semibold text-cire-orange">17-24% anualizado</span>.
-            Sin la volatilidad del mercado financiero.
+            Cada operación tiene su <span className="font-semibold text-cire-orange">escenario proyectado</span>, con los supuestos
+            y los riesgos escritos antes de que pongas un dólar. Sin promesas: números que podés revisar.
           </p>
         </div>
 
@@ -95,13 +94,12 @@ export const WhyInvest = () => {
           <div className="absolute inset-0 bg-gradient-to-br from-cire-orange/10 via-transparent to-cire-yellow/10" />
           
           <div className="relative z-10">
-            <p className="text-cire-blue-muted text-sm uppercase tracking-wider mb-3">Para inversores con capital inicial</p>
+            <p className="text-cire-blue-muted text-sm uppercase tracking-wider mb-3">Para tu primera inversión</p>
             <p className="font-display text-xl md:text-2xl font-bold text-white mb-4">
-              ¿Sabías que <span className="text-cire-yellow-soft">USD 20.000</span> invertidos durante 7 años 
-              en Fix & Flip pueden convertirse en <span className="text-cire-yellow-soft">USD 72.000</span>?
+              Hay operaciones desde <span className="text-cire-yellow-soft">USD 20.000</span>.
             </p>
             <p className="text-cire-blue-muted">
-              Convertite en propietario y dejá de alquilar. El interés compuesto trabaja para vos.
+              Antes de entrar te explico el contrato punto por punto. Si no lo entendés, no entres.
             </p>
           </div>
         </div>

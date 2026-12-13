@@ -1,4 +1,4 @@
-import { avatarSugerido, llenarGuion, pasoQueToca, rangoSonda, dentroDelRango, toqueDeNutricion, calleSinAltura, exigeProximoPaso, rangosAlDia, type Guion } from "../src/captacion.ts";
+import { avatarInversor, avatarSugerido, llenarGuion, pasoQueToca, rangoSonda, dentroDelRango, toqueDeNutricion, calleSinAltura, exigeProximoPaso, rangosAlDia, type Guion } from "../src/captacion.ts";
 const ok = (c: boolean, m: string) => { if (!c) throw new Error(m); };
 
 Deno.test("avatar desde el formulario", () => {
@@ -51,4 +51,13 @@ Deno.test("varios", () => {
   ok(calleSinAltura("Av. Monroe 3311 UF 4") === "Av. Monroe", "calle sin altura");
   ok(exigeProximoPaso("contactado") && !exigeProximoPaso("nutricion") && !exigeProximoPaso("cerrado"), "próximo paso obligatorio en etapas abiertas");
   ok(rangosAlDia("2026-12-14T12:00:00-03:00", new Date("2026-12-16T10:00:00-03:00")) && !rangosAlDia("2026-12-11T12:00:00-03:00", new Date("2026-12-16T10:00:00-03:00")), "rangos de esta semana");
+});
+
+Deno.test("avatar inversor: misma regla que crm_avatar_inversor()", () => {
+  ok(avatarInversor({ capital: "USD 50k - 100k", experiencia: "Compré 1 propiedad", decision: "Decido solo/a" }) === "I1", "esperaba I1");
+  ok(avatarInversor({ capital: "USD 20k - 50k", experiencia: "Varias operaciones" }) === "I2", "esperaba I2");
+  ok(avatarInversor({ capital: "Más de USD 200k", experiencia: "Sin experiencia" }) === "I2", "esperaba I2");
+  ok(avatarInversor({ capital: "Más de USD 200k", decision: "Invierto por un grupo, empresa o family office" }) === "I3", "esperaba I3");
+  ok(avatarInversor({ capital: "USD 50k - 100k", decision: "Soy asesor o inmobiliario y traigo clientes" }) === "I4", "esperaba I4");
+  ok(avatarInversor({}) === null, "esperaba null");
 });
