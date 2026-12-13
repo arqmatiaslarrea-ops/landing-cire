@@ -110,39 +110,37 @@ export const PERFILES: Perfil[] = [
   },
 ];
 
+// Preguntas frecuentes: una sola lista corta (Mati pidió menos, 13/12). Las de cada perfil quedaron fusionadas acá.
 export const FAQS_GENERALES: Faq[] = [
   {
     question: "¿Cuánto rinde?",
     answer:
-      "Depende de cada operación: precio de compra, costo de obra, plazo y precio de venta. Antes de invertir te mando el análisis de una operación concreta con su escenario proyectado, sus supuestos y sus riesgos, y decidís vos. No hay rentabilidad garantizada.",
+      "Depende de cada operación. Antes de invertir te mando el análisis con su escenario proyectado, sus supuestos y sus riesgos. Cuando se vende, primero vuelve el capital, después se pagan los costos de salida y la ganancia se reparte 50-50. No hay rentabilidad garantizada.",
   },
   {
     question: "¿Qué respalda mi capital?",
     answer:
-      "Cada operación se firma con dos documentos: un mutuo a tu nombre que respalda el capital que aportás y un contrato de desarrollo que deja escrito cómo se reparten las utilidades. Los dos se revisan con escribano y contador en cada operación.",
+      "Un mutuo a tu nombre y un contrato de desarrollo, revisados con escribano y contador. Cada mes te rindo cuentas de la obra y la podés visitar cuando quieras.",
   },
   {
-    question: "¿Cuánto dura una operación?",
+    question: "¿Cuánto dura y qué pasa si se estira?",
     answer:
-      "Entre 6 y 12 meses según la obra y la venta. Puede estirarse: por eso solo conviene si podés esperar unos meses más sin que te complique.",
+      "Entre 6 y 12 meses estimados. Si la obra o la venta se estiran, el contrato dice cómo se maneja. Por eso solo conviene si podés esperar unos meses más.",
   },
   {
-    question: "¿Qué pasa si la obra o la venta se estiran?",
+    question: "¿Cuál es el monto mínimo? ¿Puede invertir una sociedad?",
     answer:
-      "Está previsto en el contrato: dice qué pasa con los plazos y cómo se reparte si la operación se estira.",
+      "Hay operaciones desde USD 20.000. Puede invertir una persona o una sociedad, en una o en varias operaciones por año.",
   },
   {
-    question: "¿Cobran honorarios por adelantado?",
-    answer: "No. CIRE gana si la operación gana, con el reparto que queda escrito en el contrato.",
-  },
-  {
-    question: "¿Puedo visitar la obra?",
-    answer: "Sí. Antes de invertir y durante la obra. La coordinamos por WhatsApp.",
+    question: "Tengo clientes con capital, ¿cómo participo?",
+    answer:
+      "Presentás a tu cliente y te reconocemos la gestión, acordada por escrito antes de que invierta. El contrato y la rendición los manejo yo directamente con él.",
   },
   {
     question: "¿Esto es una oferta pública?",
     answer:
-      "No. Son operaciones privadas, una por una, con un grupo chico de inversores que conocemos personalmente. Nada de esta página es una oferta pública ni un asesoramiento de inversión.",
+      "No. Son operaciones privadas, una por una, con un grupo chico de inversores. Nada de esta página es una oferta pública ni un asesoramiento de inversión.",
   },
 ];
 
@@ -195,19 +193,17 @@ export const EXPERIENCIA_POR_PERFIL: Partial<Record<Perfil["id"], string>> = {
 // Espejo del semáforo de la base (crm_semaforo_inversor), solo para elegir el mensaje final.
 export type Semaforo = "verde" | "amarillo" | "rojo";
 export const semaforo = (d: {
-  capital: string; disponibilidad: string; plazo: string; estira: string; contrato: string;
+  capital: string; disponibilidad: string; plazo: string; estira: string;
 }): Semaforo => {
   if (
     d.capital.startsWith("Menos de") ||
     d.plazo.startsWith("Menos de 6") ||
-    d.estira === "No puedo esperar" ||
-    d.contrato === "No por ahora"
+    d.estira === "No puedo esperar"
   ) return "rojo";
   if (
     ["Disponible ahora", "En menos de 30 días"].includes(d.disponibilidad) &&
     d.plazo === "12 meses o más" &&
-    d.estira === "Lo puedo esperar" &&
-    d.contrato === "Sí, sin problema"
+    d.estira === "Lo puedo esperar"
   ) return "verde";
   return "amarillo";
 };
