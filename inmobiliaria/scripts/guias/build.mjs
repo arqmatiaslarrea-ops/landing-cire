@@ -249,7 +249,7 @@ ${
   <ul class="checklist">
     ${g.papeles.map((p) => `<li>${c.html(p)}</li>`).join("\n    ")}
   </ul>
-  <p class="nota"><strong>Antes de decidir, consultá con un abogado o un escribano.</strong> Esta guía describe procedimientos legales y requisitos de organismos en términos generales, con sus fuentes. Tu caso puede tener particularidades que cambian el camino.</p>
+  <p class="nota"><strong>Información general, a validar con profesional matriculado.</strong> Lo que esta guía dice sobre leyes, trámites y requisitos de organismos es información general con sus fuentes, y tiene que validarlo un abogado o un escribano matriculado para tu caso. Tu caso puede tener particularidades que cambian el camino.</p>
 </section>
 
 <section class="cire" id="cire" aria-labelledby="cire-titulo">
@@ -271,7 +271,7 @@ ${
   const fuentesHtml = `
 <section id="fuentes">
   <h2>Fuentes</h2>
-  <p>Consultadas el <time datetime="${ACTUALIZADO}">${fechaLarga(ACTUALIZADO)}</time>.</p>
+  <p>Consultadas el <time datetime="${ACTUALIZADO}">${fechaLarga(ACTUALIZADO)}</time>. Los artículos del Código Civil y Comercial citados se verificaron contra el texto oficial publicado en InfoLEG.</p>
   <ol class="fuentes">
     ${c.orden.map((k) => `<li>${esc(FUENTES[k].nombre)}. ${esc(FUENTES[k].org)}${FUENTES[k].prensa ? " (nota de prensa; la ley todavía no tenía texto oficial consolidado al cierre de esta guía)" : ""}. <a href="${esc(FUENTES[k].url)}" rel="noopener">${esc(FUENTES[k].url)}</a></li>`).join("\n    ")}
   </ol>
