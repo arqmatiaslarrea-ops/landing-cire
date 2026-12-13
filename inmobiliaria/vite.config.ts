@@ -19,7 +19,8 @@ const seoHtml = (): Plugin => ({
     const shell =
       `<main style="font-family:system-ui,sans-serif;background:#1C1C1C;color:#EFEFEF;min-height:100vh;padding:48px 24px;max-width:860px;margin:0 auto">` +
       `<h1>${esc(hero.h1)}</h1><p>${esc(hero.sub)}</p><p>${esc(hero.summary)}</p>` +
-      `<h2>${esc(hero.faqTitle)}</h2>${faqHtml}</main>`;
+      `<h2>${esc(hero.faqTitle)}</h2>${faqHtml}` +
+      `<p><a href="/guias/" style="color:#FF551A">Guías para vender una propiedad con problemas en CABA</a></p></main>`;
     return html
       .replace("</head>", `<script type="application/ld+json">${ld}</script>\n  </head>`)
       .replace('<div id="root"></div>', `<div id="root">${shell}</div>`);
