@@ -77,6 +77,12 @@ async function guardarQuienCarga(sb: any, leadId: string, extra: Record<string, 
     .update({ datos: { ...(perfil.datos || {}), ...extra }, updated_at: new Date().toISOString() })
     .eq("contact_id", act.contact_id).eq("perfil", "vendedor_motivado");
   if (error) console.error("quien_carga: update error", error);
+  // Una inmobiliaria siempre va como A6, aunque el formulario haya cargado una situación (sucesión, obra...)
+  if (extra.quien_carga === "inmobiliaria") {
+    const { error: e2 } = await sb.from("crm_relations").update({ avatar: "A6" })
+      .eq("contact_id", act.contact_id).eq("embudo", "vendedores_motivados").eq("avatar_manual", false);
+    if (e2) console.error("quien_carga: avatar error", e2);
+  }
 }
 
 Deno.serve(async (req) => {
