@@ -133,9 +133,9 @@ export const Hero = ({ onCtaClick, onWhatsAppClick }: HeroProps) => {
           {/* Subheadline */}
           <RevealBlock delay={350}>
             <p className="text-base md:text-lg text-cire-blue-muted max-w-[50ch] leading-relaxed">
-              Oportunidades estructuradas de{" "}
-              <span className="text-white font-medium">Fix & Flip</span>:
-              máximo retorno, mínima fricción operativa.
+              Operaciones de{" "}
+              <span className="text-white font-medium">Fix & Flip</span> en CABA:
+              vos ponés el capital, nosotros compramos, reformamos y vendemos, y te rendimos cuentas cada mes.
             </p>
           </RevealBlock>
 
@@ -182,18 +182,18 @@ export const Hero = ({ onCtaClick, onWhatsAppClick }: HeroProps) => {
               {[
                 {
                   accent: false,
-                  title: "Capital protegido",
-                  sub: "Respaldado en activos",
+                  title: "Capital respaldado",
+                  sub: "Contrato y mutuo",
                 },
                 {
                   accent: true,
-                  title: "Proyectos estructurados",
-                  sub: "Due diligence exhaustivo",
+                  title: "Números por escrito",
+                  sub: "Escenario y riesgos",
                 },
                 {
                   accent: false,
-                  title: "Ciclos de 6-12 meses",
-                  sub: "Alta liquidez",
+                  title: "Plazo estimado 6-12 meses",
+                  sub: "Capital inmovilizado en obra",
                 },
               ].map((item, i) => (
                 <div

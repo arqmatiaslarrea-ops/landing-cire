@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { suppressExitIntent } from "@/hooks/useExitIntent";
 import { openWhatsApp } from "@/lib/whatsapp";
+import { utmActual } from "@/lib/utm";
 
 interface InvestmentFormProps {
   isOpen: boolean;
@@ -36,11 +37,12 @@ type FieldKey =
   | "phone"
   | "city"
   | "capitalRange"
-  | "timing"
   | "funds"
+  | "lockup"
+  | "stretch"
   | "decision"
+  | "contract"
   | "experience"
-  | "profile"
   | "goal"
   | "notes";
 
@@ -56,11 +58,12 @@ const validators: Partial<Record<FieldKey, (v: string) => string>> = {
       : "Ingresá un teléfono válido (mínimo 8 dígitos)",
   city: required("Contanos dónde vivís"),
   capitalRange: required("Seleccioná un rango de capital"),
-  timing: required("Indicá cuándo querrías invertir"),
-  funds: required("Indicá la disponibilidad del capital"),
+  funds: required("Indicá cuándo tenés el capital disponible"),
+  lockup: required("Indicá cuánto tiempo podés tener el capital invertido"),
+  stretch: required("Contanos qué pasa si la operación se estira"),
   decision: required("Indicá quién toma la decisión"),
+  contract: required("Indicá si el capital puede ir a un contrato a tu nombre"),
   experience: required("Contanos tu experiencia previa"),
-  profile: required("Seleccioná tu perfil"),
   goal: required("Seleccioná tu objetivo principal"),
 };
 
@@ -71,43 +74,58 @@ const STEPS: { title: string; subtitle: string; fields: FieldKey[] }[] = [
     fields: ["name", "email", "phone", "city"],
   },
   {
-    title: "Capital y timing",
-    subtitle: "Nos ayuda a saber si hay encaje con los proyectos activos.",
-    fields: ["capitalRange", "funds", "timing", "decision"],
+    title: "Capital y plazo",
+    subtitle: "Una obra inmoviliza el capital varios meses. Mejor saberlo desde el principio.",
+    fields: ["capitalRange", "funds", "lockup", "stretch"],
   },
   {
-    title: "Tu situación y objetivo",
-    subtitle: "Últimas preguntas para entender qué buscás.",
-    fields: ["experience", "profile", "goal", "notes"],
+    title: "Cómo invertís",
+    subtitle: "Últimas preguntas para preparar la llamada.",
+    fields: ["decision", "contract", "experience", "goal", "notes"],
   },
 ];
 
+// Los valores viajan tal cual al CRM, que calcula el avatar y el semáforo con ellos (crm_avatar_inversor, crm_semaforo_inversor).
 const CAPITAL_OPTIONS = [
-  { value: "USD 10k - 50k", label: "USD 10.000 - USD 50.000", score: 1 },
+  { value: "Menos de USD 20k", label: "Menos de USD 20.000", score: 0 },
+  { value: "USD 20k - 50k", label: "USD 20.000 - USD 50.000", score: 1 },
   { value: "USD 50k - 100k", label: "USD 50.000 - USD 100.000", score: 2 },
   { value: "USD 100k - 200k", label: "USD 100.000 - USD 200.000", score: 3 },
   { value: "Más de USD 200k", label: "Más de USD 200.000", score: 4 },
 ];
 
 const FUNDS_OPTIONS = [
-  { value: "Disponible ahora", label: "Disponible ahora", score: 3 },
-  { value: "Disponible en 1-7 días", label: "Disponible en 1 a 7 días", score: 2 },
-  { value: "Disponible en unas semanas", label: "En un par de semanas", score: 1 },
+  { value: "Disponible ahora", label: "Lo tengo disponible ahora", score: 3 },
+  { value: "En menos de 30 días", label: "En menos de 30 días", score: 2 },
+  { value: "En 1 a 3 meses", label: "En 1 a 3 meses", score: 1 },
   { value: "Todavía no definido", label: "Todavía no está definido", score: 0 },
 ];
 
-const TIMING_OPTIONS = [
-  { value: "Este mes", label: "Este mes", score: 3 },
-  { value: "Próximos 3 meses", label: "En los próximos 3 meses", score: 2 },
-  { value: "Este año", label: "En algún momento de este año", score: 1 },
-  { value: "Solo estoy explorando", label: "Solo estoy explorando", score: 0 },
+const LOCKUP_OPTIONS = [
+  { value: "12 meses o más", label: "12 meses o más", score: 2 },
+  { value: "6 a 12 meses", label: "Entre 6 y 12 meses", score: 1 },
+  { value: "Menos de 6 meses", label: "Lo necesito antes de 6 meses", score: 0 },
+];
+
+const STRETCH_OPTIONS = [
+  { value: "Lo puedo esperar", label: "Lo puedo esperar", score: 2 },
+  { value: "Me complica pero puedo", label: "Me complica, pero puedo", score: 1 },
+  { value: "No puedo esperar", label: "No podría esperar", score: 0 },
 ];
 
 const DECISION_OPTIONS = [
-  { value: "Decido solo/a", label: "Decido solo/a", score: 2 },
-  { value: "Decido con mi pareja/familia", label: "Decido con mi pareja o familia", score: 1 },
-  { value: "Decido con un socio", label: "Decido junto a un socio", score: 1 },
-  { value: "Invierto por un tercero", label: "Invierto en nombre de un tercero", score: 1 },
+  { value: "Decido solo/a", label: "Decido solo/a" },
+  { value: "Decido con mi pareja/familia", label: "Decido con mi pareja o familia" },
+  { value: "Decido con un socio", label: "Decido junto a un socio" },
+  { value: "Invierto por un grupo, empresa o family office", label: "Invierto por un grupo, una empresa o un family office" },
+  { value: "Soy asesor o inmobiliario y traigo clientes", label: "Soy asesor o inmobiliario y tengo clientes inversores" },
+];
+
+const CONTRACT_OPTIONS = [
+  { value: "Sí, sin problema", label: "Sí, sin problema" },
+  { value: "Parte sí, parte no", label: "Una parte sí y otra no" },
+  { value: "Prefiero conversarlo", label: "Prefiero conversarlo" },
+  { value: "No por ahora", label: "No por ahora" },
 ];
 
 const EXPERIENCE_OPTIONS = [
@@ -117,18 +135,11 @@ const EXPERIENCE_OPTIONS = [
   { value: "Fix & Flip previo", label: "Ya participé en un Fix & Flip", score: 3 },
 ];
 
-const PROFILE_OPTIONS = [
-  { value: "Capital declarado", label: "Capital 100% declarado (en blanco)" },
-  { value: "Capital mixto", label: "Una combinación de capital declarado y sin declarar" },
-  { value: "Capital sin declarar", label: "Capital sin declarar" },
-  { value: "Prefiero conversarlo", label: "Prefiero conversarlo personalmente" },
-];
-
 const GOAL_OPTIONS = [
-  { value: "Plusvalía en el corto plazo", label: "Plusvalía en el corto plazo (Fix & Flip)" },
-  { value: "Renta mensual", label: "Renta mensual" },
-  { value: "Dolarizar ahorros", label: "Dolarizar y resguardar ahorros" },
+  { value: "Ganancia por operación", label: "Ganancia por operación (Fix & Flip)" },
+  { value: "Dolarizar ahorros", label: "Poner a trabajar mis dólares" },
   { value: "Diversificar cartera", label: "Diversificar mi cartera" },
+  { value: "Renta mensual", label: "Renta mensual (alquiler)" },
 ];
 
 const scoreOf = (
@@ -149,15 +160,18 @@ export const InvestmentForm = ({ isOpen, onClose }: InvestmentFormProps) => {
     phone: "",
     city: "",
     capitalRange: "",
-    timing: "",
     funds: "",
+    lockup: "",
+    stretch: "",
     decision: "",
+    contract: "",
     experience: "",
-    profile: "",
     goal: "",
     notes: "",
   });
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({});
+  const [consent, setConsent] = useState(false);
+  const [consentError, setConsentError] = useState(false);
 
   const currentStep = STEPS[stepIndex];
   const isLastStep = stepIndex === STEPS.length - 1;
@@ -192,12 +206,17 @@ export const InvestmentForm = ({ isOpen, onClose }: InvestmentFormProps) => {
   const computeScore = () =>
     scoreOf(CAPITAL_OPTIONS, formData.capitalRange) +
     scoreOf(FUNDS_OPTIONS, formData.funds) +
-    scoreOf(TIMING_OPTIONS, formData.timing) +
-    scoreOf(DECISION_OPTIONS, formData.decision) +
+    scoreOf(LOCKUP_OPTIONS, formData.lockup) +
+    scoreOf(STRETCH_OPTIONS, formData.stretch) +
     scoreOf(EXPERIENCE_OPTIONS, formData.experience);
 
   const submitLead = async () => {
     if (!validateStep()) return;
+    if (!consent) {
+      setConsentError(true);
+      toast.error("Necesitamos tu autorización para escribirte por WhatsApp");
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -208,15 +227,27 @@ export const InvestmentForm = ({ isOpen, onClose }: InvestmentFormProps) => {
           email: formData.email.trim(),
           telefono: formData.phone.trim(),
           capital: formData.capitalRange,
-          perfil: formData.profile,
+          perfil: formData.contract,
           experiencia: formData.experience,
-          plazo: `${formData.timing} · Fondos: ${formData.funds}`,
+          plazo: `${formData.lockup} · Fondos: ${formData.funds}`,
           objetivo: formData.goal,
           decision: formData.decision,
           ciudad: formData.city.trim(),
           notas: formData.notes.trim(),
           score: computeScore(),
           fuente: "investment_form",
+          datos: {
+            capital: formData.capitalRange,
+            disponibilidad: formData.funds,
+            plazo_inmoviliza: formData.lockup,
+            si_se_estira: formData.stretch,
+            contrato_a_su_nombre: formData.contract,
+            decision: formData.decision,
+            experiencia: formData.experience,
+            objetivo: formData.goal,
+            consentimiento_whatsapp: "Sí",
+            ...utmActual(),
+          },
         },
       });
 
@@ -269,7 +300,7 @@ export const InvestmentForm = ({ isOpen, onClose }: InvestmentFormProps) => {
         `* Ciudad: ${formData.city}\n` +
         `* Capital: ${formData.capitalRange}\n` +
         `* Fondos: ${formData.funds}\n` +
-        `* Timing: ${formData.timing}\n` +
+        `* Plazo: ${formData.lockup}\n` +
         `* Experiencia: ${formData.experience}\n` +
         `* Objetivo: ${formData.goal}\n\n` +
         `Quedo atento/a para coordinar una conversación.`;
@@ -299,15 +330,18 @@ export const InvestmentForm = ({ isOpen, onClose }: InvestmentFormProps) => {
       phone: "",
       city: "",
       capitalRange: "",
-      timing: "",
       funds: "",
+      lockup: "",
+      stretch: "",
       decision: "",
+      contract: "",
       experience: "",
-      profile: "",
       goal: "",
       notes: "",
     });
     setErrors({});
+    setConsent(false);
+    setConsentError(false);
     onClose();
   };
 
@@ -427,7 +461,7 @@ export const InvestmentForm = ({ isOpen, onClose }: InvestmentFormProps) => {
                 <>
                   {renderSelect(
                     "capitalRange",
-                    "Capital disponible estimado",
+                    "Capital que evaluás invertir",
                     CAPITAL_OPTIONS,
                     "Seleccioná un rango",
                   )}
@@ -438,15 +472,15 @@ export const InvestmentForm = ({ isOpen, onClose }: InvestmentFormProps) => {
                     "Seleccioná una opción",
                   )}
                   {renderSelect(
-                    "timing",
-                    "¿Cuándo te gustaría invertir?",
-                    TIMING_OPTIONS,
+                    "lockup",
+                    "¿Cuánto tiempo podés tener el capital invertido?",
+                    LOCKUP_OPTIONS,
                     "Seleccioná una opción",
                   )}
                   {renderSelect(
-                    "decision",
-                    "¿Quién toma la decisión de inversión?",
-                    DECISION_OPTIONS,
+                    "stretch",
+                    "Si la operación se estira 3 meses más de lo previsto…",
+                    STRETCH_OPTIONS,
                     "Seleccioná una opción",
                   )}
                 </>
@@ -455,15 +489,21 @@ export const InvestmentForm = ({ isOpen, onClose }: InvestmentFormProps) => {
               {stepIndex === 2 && (
                 <>
                   {renderSelect(
-                    "experience",
-                    "Experiencia previa en real estate",
-                    EXPERIENCE_OPTIONS,
+                    "decision",
+                    "¿Quién toma la decisión de inversión?",
+                    DECISION_OPTIONS,
                     "Seleccioná una opción",
                   )}
                   {renderSelect(
-                    "profile",
-                    "¿El capital que invertirías tiene alguna condición fiscal a tener en cuenta?",
-                    PROFILE_OPTIONS,
+                    "contract",
+                    "¿El capital puede ir a un contrato y un mutuo a tu nombre?",
+                    CONTRACT_OPTIONS,
+                    "Seleccioná una opción",
+                  )}
+                  {renderSelect(
+                    "experience",
+                    "Experiencia previa en real estate",
+                    EXPERIENCE_OPTIONS,
                     "Seleccioná una opción",
                   )}
                   {renderSelect(
@@ -488,6 +528,17 @@ export const InvestmentForm = ({ isOpen, onClose }: InvestmentFormProps) => {
                       className="text-base"
                     />
                   </div>
+                  <label className="flex items-start gap-2 text-xs text-muted-foreground pt-1">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={consent}
+                      onChange={(e) => { setConsent(e.target.checked); setConsentError(false); }}
+                    />
+                    <span className={consentError ? "text-destructive" : ""}>
+                      Acepto que el Arq. Matías Larrea me escriba por WhatsApp sobre esta consulta.
+                    </span>
+                  </label>
                 </>
               )}
 
@@ -526,7 +577,7 @@ export const InvestmentForm = ({ isOpen, onClose }: InvestmentFormProps) => {
                 )}
 
                 <p className="text-xs text-center text-muted-foreground pt-1">
-                  Tu información es confidencial. Te contactamos dentro de las 24hs hábiles.
+                  Tu información es confidencial. Te escribo dentro de las 24 h hábiles.
                 </p>
               </div>
             </form>

@@ -25,6 +25,10 @@ export const Footer = () => {
             © {currentYear} CIRE. Todos los derechos reservados.
           </p>
         </div>
+        <p className="mt-8 text-xs text-white/40 max-w-3xl mx-auto text-center leading-relaxed">
+          La información de este sitio es orientativa y no constituye oferta pública ni asesoramiento de inversión.
+          Las rentabilidades mencionadas en cada operación son estimadas y dependen de sus supuestos. Toda inversión tiene riesgos.
+        </p>
       </div>
     </footer>
   );

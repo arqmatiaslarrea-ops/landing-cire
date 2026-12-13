@@ -3,26 +3,26 @@ import { Shield, Eye, Users, FileText } from "lucide-react";
 const trustPoints = [
   {
     icon: Shield,
-    title: "Capital Protegido",
-    description: "Estructura legal clara con garantías definidas desde el inicio del proyecto.",
+    title: "Capital respaldado",
+    description: "Contrato de desarrollo y mutuo firmados antes de poner un dólar. El respaldo queda por escrito.",
     gradient: "from-cire-blue-light/20 to-cire-blue/10",
   },
   {
     icon: Eye,
-    title: "Transparencia Total",
-    description: "Reportes periódicos con acceso al estado real de cada operación.",
+    title: "Rendición mensual",
+    description: "Cada mes te contamos cómo va la obra y la venta, con fotos y números.",
     gradient: "from-cire-yellow/15 to-cire-orange/10",
   },
   {
     icon: Users,
-    title: "Selección Rigurosa",
+    title: "Selección rigurosa",
     description: "Trabajamos con inversores que entienden el modelo. No es para todos.",
     gradient: "from-cire-orange/15 to-cire-yellow/10",
   },
   {
     icon: FileText,
-    title: "Documentación Clara",
-    description: "Contratos detallados, proyecciones conservadoras, sin letra pequeña.",
+    title: "Documentación clara",
+    description: "Reparto de utilidades escrito, sin honorarios por adelantado y sin letra chica.",
     gradient: "from-cire-blue/15 to-cire-blue-light/10",
   },
 ];

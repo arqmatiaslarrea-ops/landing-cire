@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { suppressExitIntent } from "@/hooks/useExitIntent";
 import { openWhatsApp } from "@/lib/whatsapp";
+import { utmActual } from "@/lib/utm";
 
 const WHATSAPP_NUMBER = "5491154950446";
 
@@ -46,11 +47,12 @@ interface WhatsAppQualifyFormProps {
 const PROFILE_OPTIONS = [
   { value: "conservador", label: "Conservador – priorizo seguridad" },
   { value: "moderado", label: "Moderado – balance riesgo/retorno" },
-  { value: "agresivo", label: "Agresivo – priorizo rentabilidad" },
+  { value: "agresivo", label: "Agresivo – acepto más riesgo por más ganancia" },
 ];
 
 const CAPITAL_OPTIONS = [
-  { value: "USD 10k - 50k", label: "USD 10.000 - USD 50.000", score: 1 },
+  { value: "Menos de USD 20k", label: "Menos de USD 20.000", score: 0 },
+  { value: "USD 20k - 50k", label: "USD 20.000 - USD 50.000", score: 1 },
   { value: "USD 50k - 100k", label: "USD 50.000 - USD 100.000", score: 2 },
   { value: "USD 100k - 200k", label: "USD 100.000 - USD 200.000", score: 3 },
   { value: "Más de USD 200k", label: "Más de USD 200.000", score: 4 },
@@ -180,6 +182,14 @@ export const WhatsAppQualifyForm = ({ isOpen, onClose }: WhatsAppQualifyFormProp
             ciudad: formData.city,
             score: computeScore(),
             notas: `Perfil inversor: ${profileLabel}`,
+            datos: {
+              capital: formData.capitalRange,
+              disponibilidad: formData.timing === "Este mes" ? "Disponible ahora" : formData.timing === "Próximos 3 meses" ? "En 1 a 3 meses" : "Todavía no definido",
+              experiencia: formData.firstTime === "si" ? "Sin experiencia" : "Con experiencia",
+              perfil_riesgo: formData.profile,
+              consentimiento_whatsapp: "Sí (escribió por WhatsApp)",
+              ...utmActual(),
+            },
           },
         });
         if (error) console.error("Error saving lead:", error);

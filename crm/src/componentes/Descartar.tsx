@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { MOTIVOS_DESCARTE, supabase } from "../config";
-import { A_NUTRICION, CARRILES, MOTIVOS_DESCARTE_VENDEDOR, type Carril } from "../captacion";
+import { A_NUTRICION, A_NUTRICION_INVERSOR, CARRILES, MOTIVOS_DESCARTE_INVERSOR, MOTIVOS_DESCARTE_VENDEDOR, type Carril } from "../captacion";
 
 // Botón único para descartar (o reactivar) una oportunidad desde cualquier pantalla.
 // Cierra sus tareas, da de baja las secuencias y deja el motivo en el historial.
 // En Vendedores motivados se descarta solo por motivos duros: lo demás va a un carril de nutrición, no a la basura.
 export default function Descartar({ relationId, nombre, descartado, alCambiar, chico = true, abrir = 0, embudo }: { relationId: string; nombre?: string; descartado?: boolean; alCambiar: () => void; chico?: boolean; abrir?: number; embudo?: string }) {
-  const vendedor = embudo === "vendedores_motivados";
-  const lista = vendedor ? MOTIVOS_DESCARTE_VENDEDOR : MOTIVOS_DESCARTE;
+  const inversor = embudo === "inversores";
+  const vendedor = embudo === "vendedores_motivados" || inversor; // los dos descartan solo por motivos duros y nutren el resto
+  const lista = inversor ? MOTIVOS_DESCARTE_INVERSOR : vendedor ? MOTIVOS_DESCARTE_VENDEDOR : MOTIVOS_DESCARTE;
+  const aNutricion = inversor ? A_NUTRICION_INVERSOR : A_NUTRICION;
   const [abierto, setAbierto] = useState(false);
   useEffect(() => { if (abrir) setAbierto(true); }, [abrir]); // la ficha lo abre desde "Qué hago ahora"
   const [motivo, setMotivo] = useState(lista[0]);
@@ -45,10 +47,10 @@ export default function Descartar({ relationId, nombre, descartado, alCambiar, c
                 </div>
                 <p className="sub chico" style={{ marginTop: 12 }}><b>No se descarta, va a nutrición:</b></p>
                 <div className="opciones">
-                  {A_NUTRICION.map((n) => <button key={n.motivo} className={nutrir?.motivo === n.motivo ? "activo" : ""} title={CARRILES[n.carril].nombre} onClick={() => setNutrir(n)}>{n.motivo}</button>)}
+                  {aNutricion.map((n) => <button key={n.motivo} className={nutrir?.motivo === n.motivo ? "activo" : ""} title={CARRILES[n.carril].nombre} onClick={() => setNutrir(n)}>{n.motivo}</button>)}
                 </div>
-                {nutrir && <p className="aviso-ok chico">Pasa a {CARRILES[nutrir.carril].nombre}. La Tanda te muestra cuándo toca cada mensaje.</p>}
-                <p className="sub chico">Si es una inmobiliaria o un colega, no lo descartes: cambiale el avatar a A6 en la ficha.</p>
+                {nutrir && <p className="aviso-ok chico">Pasa a {CARRILES[nutrir.carril].nombre}. {inversor ? "La ficha te muestra el mensaje y la fecha de cada toque." : "La Tanda te muestra cuándo toca cada mensaje."}</p>}
+                <p className="sub chico">{inversor ? "Si es un colega que trae clientes, no lo descartes: cambiale el avatar a I4 en la ficha." : "Si es una inmobiliaria o un colega, no lo descartes: cambiale el avatar a A6 en la ficha."}</p>
               </>
             ) : (
               <>

@@ -14,6 +14,15 @@ function limited(ip: string) {
   if (r.n >= 5) return true; r.n++; return false;
 }
 const s = (v: unknown) => (v == null ? "" : String(v).trim().replace(/[<>]/g, "").slice(0, 500));
+// Respuestas nuevas del formulario (calificación del inversor). Solo estas claves, texto corto.
+const CLAVES_DATOS = ["capital", "disponibilidad", "plazo_inmoviliza", "si_se_estira", "contrato_a_su_nombre", "decision", "experiencia",
+  "objetivo", "perfil_riesgo", "consentimiento_whatsapp", "utm_source", "utm_medium", "utm_campaign", "utm_content"];
+const datosLimpios = (d: unknown) => {
+  const o: Record<string, string> = {};
+  if (!d || typeof d !== "object") return o;
+  for (const k of CLAVES_DATOS) { const v = s((d as Record<string, unknown>)[k]).slice(0, 200); if (v) o[k] = v; }
+  return o;
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
@@ -31,6 +40,7 @@ Deno.serve(async (req) => {
       experiencia: s(d.experiencia) || null, fuente: s(d.fuente) || null, plazo: s(d.plazo) || null,
       objetivo: s(d.objetivo) || null, decision: s(d.decision) || null, ciudad: s(d.ciudad) || null,
       notas: s(d.notas) || null, score: typeof d.score === "number" ? d.score : null,
+      datos: datosLimpios(d.datos),
     }).select("id").single();
     if (error) { console.error("insert error", error); return json({ success: false, error: "Ocurrió un error. Intentá nuevamente." }, 500); }
     return json({ success: true, id: fila?.id });

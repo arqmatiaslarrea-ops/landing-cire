@@ -17,7 +17,7 @@ import type { Accion } from "../componentes/ficha/acciones";
 import ProximoPaso from "../componentes/ProximoPaso";
 import RegistrarSonda from "../componentes/RegistrarSonda";
 import GuionesAvatar from "../componentes/ficha/GuionesAvatar";
-import { AVATARES, CARRILES, exigeProximoPaso, totalToques, type Avatar, type Carril } from "../captacion";
+import { AVATARES, AVATARES_INVERSOR, CARRILES, exigeProximoPaso, totalToques, type Avatar, type AvatarInversor, type Carril } from "../captacion";
 
 // Datos que trajo el formulario o la planilla vieja, con nombres legibles. Lo que ya está en el bloque Inmueble no se repite.
 const EN_INMUEBLE = new Set(["direccion", "barrio", "tamanio_m2", "precio_pretendido", "tipo_propiedad", "ambientes", "situacion", "urgencia", "titularidad", "cantidad_duenos", "acuerdo_duenos", "avanza_30_45", "restriccion_tiempo", "afectaciones", "publicada", "link_publicacion", "calificacion", "calificacion_motivos", "codigo_ref", "angulo", "fuente_datos"]);
@@ -231,8 +231,8 @@ export default function Ficha() {
             <label className="campo chico">Etapa <span className="sub">(mueve la tarjeta en el kanban)</span>
               <select disabled={!puede} value={rel.etapa} onChange={(e) => {
                 const et = e.target.value;
-                if (rel.embudo === "vendedores_motivados" && et === "nutricion") return setDescartarN((n) => n + 1); // nutrición se elige con su carril
-                if (rel.embudo === "vendedores_motivados" && et === "descartado") return setDescartarN((n) => n + 1); // descarte con motivo
+                if (["vendedores_motivados", "inversores"].includes(rel.embudo) && et === "nutricion") return setDescartarN((n) => n + 1); // nutrición se elige con su carril
+                if (["vendedores_motivados", "inversores"].includes(rel.embudo) && et === "descartado") return setDescartarN((n) => n + 1); // descarte con motivo
                 if (rel.embudo === "vendedores_motivados" && exigeProximoPaso(et)) return setMoverA(et);
                 actualizarRel({ etapa: et, estado: ["descartado", "perdido"].includes(et) ? "descartado" : rel.estado === "descartado" ? "prospecto" : rel.estado });
               }}>
@@ -251,6 +251,22 @@ export default function Ficha() {
                   <option value="">Sin avatar (se define en el descubrimiento)</option>
                   {(Object.keys(AVATARES) as Avatar[]).map((a) => <option key={a} value={a}>{a} · {AVATARES[a].nombre}</option>)}
                 </select></label>
+            )}
+            {rel.embudo === "inversores" && (
+              <>
+                <label className="campo chico">Avatar
+                  <select disabled={!puede} value={rel.avatar || ""} title={rel.avatar_manual ? "Elegido a mano" : "Asignado por el formulario"} onChange={(e) => actualizarRel({ avatar: e.target.value || null, avatar_manual: true })}>
+                    <option value="">Sin avatar (se define en la llamada)</option>
+                    {(Object.keys(AVATARES_INVERSOR) as AvatarInversor[]).map((a) => <option key={a} value={a}>{a} · {AVATARES_INVERSOR[a].nombre}</option>)}
+                  </select></label>
+                <label className="campo chico">Semáforo <span className="sub">(confirmalo en la llamada)</span>
+                  <select disabled={!puede} value={rel.semaforo || ""} onChange={(e) => actualizarRel({ semaforo: e.target.value || null })}>
+                    <option value="">Sin calificar</option>
+                    <option value="verde">Verde: a lista de espera</option>
+                    <option value="amarillo">Amarillo: a nutrición</option>
+                    <option value="rojo">Rojo: descartar</option>
+                  </select></label>
+              </>
             )}
             {rel.etapa === "nutricion" && rel.carril && <div className="campo chico"><span>Carril</span><strong>{CARRILES[rel.carril as Carril]?.nombre || rel.carril}{totalToques(rel.carril) ? ` · toque ${rel.toques_hechos} de ${totalToques(rel.carril)}` : ""}</strong></div>}
           </div>
@@ -336,6 +352,7 @@ export default function Ficha() {
 
           <Seguimiento contactId={id!} rel={rel} acts={acts} ultimoMensaje={mensajes[0] || null} puede={puede} alCambiar={cargar} />
           {rel?.embudo === "vendedores_motivados" && <GuionesAvatar avatar={rel.avatar} contacto={c} barrio={vendedor?.barrio || c.barrio} direccion={vendedor?.direccion} />}
+          {rel?.embudo === "inversores" && <GuionesAvatar avatar={rel.avatar} contacto={c} barrio={c.barrio} grupos={["INV", "NI"]} sinAvatar="I1" />}
 
           <div className="tarjeta">
             <h2 style={{ marginTop: 0 }}>Notas</h2>

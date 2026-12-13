@@ -11,13 +11,45 @@ export const AVATARES: Record<Avatar, { nombre: string; corto: string }> = {
   A6: { nombre: "Inmobiliaria o colega", corto: "Inmobiliaria" },
 };
 
-export type Carril = "N1" | "N2" | "N3" | "N4" | "N5" | "R" | "archivo";
+// Avatar inversor (Doc "Proceso comercial del avatar inversor", 13/12/2026). Misma regla que crm_avatar_inversor() en la base.
+export type AvatarInversor = "I1" | "I2" | "I3" | "I4";
+export const AVATARES_INVERSOR: Record<AvatarInversor, { nombre: string; corto: string }> = {
+  I1: { nombre: "Pasivo con capital", corto: "Pasivo" },
+  I2: { nombre: "Ahorrista que arranca", corto: "Arranca" },
+  I3: { nombre: "Grupo o family office", corto: "Grupo" },
+  I4: { nombre: "Colega que acerca capital", corto: "Colega" },
+};
+export function avatarInversor(d: Record<string, any> | null | undefined): AvatarInversor | null {
+  const x = d || {};
+  if (/(asesor|inmobiliari|traigo clientes|colega)/i.test(String(x.decision || ""))) return "I4";
+  if (/(tercero|grupo|empresa|family|sociedad)/i.test(String(x.decision || ""))) return "I3";
+  if (/(primera|sin experiencia)/i.test(String(x.experiencia || "")) || /(menos de|10k|20k - 50k|10\.000|20\.000)/i.test(String(x.capital || ""))) return "I2";
+  if (String(x.capital || "")) return "I1";
+  return null;
+}
+export const nombreAvatar = (a: string | null | undefined) =>
+  !a ? null : (AVATARES as Record<string, { nombre: string }>)[a]?.nombre || (AVATARES_INVERSOR as Record<string, { nombre: string }>)[a]?.nombre || null;
+
+// Descarte de inversores: solo motivos duros. Lo demás va a nutrición (carril NI) o a otro embudo.
+export const MOTIVOS_DESCARTE_INVERSOR = [
+  "Necesita el capital antes de 6 meses", "Pide rentabilidad garantizada", "El capital no puede ir a contrato ni mutuo",
+  "Busca renta mensual (pasar a compradores)", "Dato falso o duplicado", "Baja (pidió que no le escribamos)", "Otro",
+];
+export const A_NUTRICION_INVERSOR: { motivo: string; carril: Carril }[] = [
+  { motivo: "No responde (3 intentos en 72 h)", carril: "NI" },
+  { motivo: "Capital menor a USD 20.000 por ahora", carril: "NI" },
+  { motivo: "Capital disponible recién en 1 a 3 meses o explorando", carril: "NI" },
+  { motivo: "Decide con alguien que todavía no habló", carril: "NI" },
+];
+
+export type Carril = "N1" | "N2" | "N3" | "N4" | "N5" | "NI" | "R" | "archivo";
 export const CARRILES: Record<Carril, { nombre: string; quien: string }> = {
   N1: { nombre: "N1 · Fría", quien: "No respondió 3 intentos" },
   N2: { nombre: "N2 · Tibia", quien: "Sin urgencia, \"no por ahora\", solo tasaba o precio fuera de rango" },
   N3: { nombre: "N3 · Por trámite", quien: "Sucesión sin declaratoria o falta el acuerdo de un dueño" },
   N4: { nombre: "N4 · Familiar", quien: "Hijo cuyos padres no saben o no decidieron" },
   N5: { nombre: "N5 · Post-visita", quien: "Visitó y no aceptó la oferta ni la exclusiva" },
+  NI: { nombre: "NI · Inversor", quien: "Inversor amarillo o sin respuesta: 5 toques en 6 meses" },
   R: { nombre: "Red · mensual", quien: "Inmobiliaria o colega: recontacto una vez por mes" },
   archivo: { nombre: "Archivo · trimestral", quien: "6 meses sin respuesta: chequeo cada 3 meses" },
 };
@@ -29,6 +61,7 @@ export const DIAS_CARRIL: Record<string, number[]> = {
   N3: [15, 30, 45, 60, 75, 90, 120, 150, 180],
   N4: [0, 2, 5, 10, 20, 30, 60, 90, 120, 150, 180],
   N5: [15, 30, 60, 90],
+  NI: [15, 45, 90, 135, 180],
 };
 export const totalToques = (carril: string | null | undefined) => (carril && DIAS_CARRIL[carril] ? DIAS_CARRIL[carril].length : null);
 
