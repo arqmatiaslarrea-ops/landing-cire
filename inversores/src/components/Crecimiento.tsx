@@ -20,7 +20,7 @@ const corto = (n: number) => (n >= 1000000 ? `${(n / 1000000).toFixed(1).replace
 const Chip = ({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) => (
   <button
     type="button" onClick={onClick} aria-pressed={activo}
-    className={`recorte-chico px-3.5 py-2.5 text-sm font-bold tabular-nums transition-colors ${activo ? "bg-primary text-white" : "bg-[#2A2A2A] text-[#EFEFEF]/80 hover:bg-[#333] hover:text-white"}`}
+    className={`recorte-chico w-full px-2 py-2.5 text-sm font-bold tabular-nums transition-colors ${activo ? "bg-primary text-white" : "bg-[#2A2A2A] text-[#EFEFEF]/80 hover:bg-[#333] hover:text-white"}`}
   >
     {children}
   </button>
@@ -67,11 +67,11 @@ const Crecimiento = () => {
           <div className="grid lg:grid-cols-[20rem_1fr]">
             <div className="border-b border-[#333] p-6 md:p-8 lg:border-b-0 lg:border-r">
               <p className="dato text-[#8A8A8A]">Capital inicial, en USD</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 grid grid-cols-3 gap-2">
                 {CAPITALES.map((c) => <Chip key={c} activo={capital === c} onClick={() => setCapital(c)}>{miles(c)}</Chip>)}
               </div>
               <p className="dato mt-7 text-[#8A8A8A]">Escenario anual</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 grid grid-cols-3 gap-2">
                 {TASAS.map((t) => <Chip key={t} activo={tasa === t} onClick={() => setTasa(t)}>{t}%</Chip>)}
               </div>
 
