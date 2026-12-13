@@ -1,225 +1,101 @@
-import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react";
-import { HeroVideo } from "@/components/HeroVideo";
+import FichaInversor from "./FichaInversor";
+import { INSTAGRAM, urlWhatsApp } from "@/data/inversores";
 
-interface HeroProps {
-  onCtaClick: () => void;
-  onWhatsAppClick: () => void;
-}
+// Hero: H1 corto, la propuesta en el H2, quién opera en el H3 y las condiciones como un ticket.
+// Sin rentabilidades: el número se ve en el análisis de cada operación (regla dura del Cerebro, ficha 02).
+const CONDICIONES = [
+  { item: "Ticket desde", valor: "USD 20.000" },
+  { item: "Plazo estimado", valor: "6 a 12 meses" },
+  { item: "Rendición de cuentas", valor: "Mensual" },
+  { item: "Honorarios por adelantado", valor: "0" },
+];
 
-const RevealBlock = ({
-  children,
-  delay = 0,
-  className = "",
-}: {
-  children: React.ReactNode;
-  delay?: number;
-  className?: string;
-}) => {
-  // En mobile reducimos los delays para que la entrada se sienta más ágil
-  const isMobile =
-    typeof window !== "undefined" && window.innerWidth < 768;
-  const effectiveDelay = isMobile ? Math.round(delay * 0.5) : delay;
-  return (
-    <div
-      className={`opacity-0 animate-reveal-up ${className}`}
-      style={{
-        animationDelay: `${effectiveDelay}ms`,
-        animationFillMode: "forwards",
-      }}
-    >
-      {children}
-    </div>
-  );
-};
+const IconoInstagram = () => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
+);
 
-export const Hero = ({ onCtaClick, onWhatsAppClick }: HeroProps) => {
-  const handleWhatsApp = () => {
-    if (typeof window !== "undefined" && (window as any).dataLayer) {
-      (window as any).dataLayer.push({
-        event: "whatsapp_click",
-        event_category: "CTA",
-        event_label: "hero",
-      });
-    }
-    onWhatsAppClick();
-  };
+const Hero = ({ perfil }: { perfil: string }) => (
+  <section className="hero relative overflow-hidden bg-background">
+    <div className="container relative">
+      <header className="flex items-center justify-between gap-4 py-6 md:py-8">
+        <a href="/" aria-label="CIRE Inversores, inicio" className="flex items-center gap-3">
+          <img src="/cire-logo.png" alt="CIRE" width={64} height={64} className="h-14 w-14 md:h-16 md:w-16" />
+          <span className="dato hidden sm:block text-muted-foreground">Inversores</span>
+        </a>
+        <nav className="flex items-center gap-4 sm:gap-6 text-sm font-semibold">
+          <a
+            href={INSTAGRAM} target="_blank" rel="noopener noreferrer" aria-label="Instagram de Mati Larrea (se abre en otra pestaña)" title="@arq_matilarrea"
+            className="grid h-10 w-10 place-items-center border border-[#3A3A3A] text-foreground/60 hover:border-primary hover:text-primary transition-colors"
+          >
+            <IconoInstagram />
+          </a>
+          <a
+            href={urlWhatsApp("Hola Mati, quiero saber cómo invertir con CIRE.")}
+            target="_blank" rel="noopener noreferrer"
+            className="hidden sm:inline text-foreground/80 hover:text-foreground underline-offset-4 hover:underline"
+          >
+            Escribime por WhatsApp
+          </a>
+          <a href="#formulario" className="recorte-chico bg-primary px-4 py-2.5 text-primary-foreground hover:bg-[#E8440C]">
+            Quiero invertir
+          </a>
+        </nav>
+      </header>
 
-  const handleCtaClick = () => {
-    if (typeof window !== "undefined" && (window as any).dataLayer) {
-      (window as any).dataLayer.push({
-        event: "form_open",
-        event_category: "CTA",
-        event_label: "hero",
-      });
-    }
-    onCtaClick();
-  };
-
-  return (
-    <section
-      className="relative overflow-hidden flex items-center"
-      style={{ background: "var(--gradient-hero)" }}
-    >
-      {/* Radial gradient overlay */}
-      <div
-        className="absolute inset-0"
-        style={{ background: "var(--gradient-hero-radial)" }}
-      />
-
-      {/* Grid overlay — subtle blueprint effect */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-30"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)",
-          backgroundSize: "4rem 4rem",
-          maskImage:
-            "radial-gradient(ellipse 80% 80% at 50% 50%, #000 10%, transparent 100%)",
-          WebkitMaskImage:
-            "radial-gradient(ellipse 80% 80% at 50% 50%, #000 10%, transparent 100%)",
-        }}
-      />
-
-      {/* Decorative gradient orbs */}
-      <div className="absolute top-[-10%] right-[-10%] w-[60vw] h-[60vw] bg-gradient-to-br from-primary/5 to-transparent rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-20%] left-[-10%] w-[50vw] h-[50vw] bg-gradient-to-tr from-cire-blue-deep/80 to-transparent rounded-full blur-[100px] pointer-events-none" />
-
-<div className="w-full max-w-[1440px] mx-auto px-6 md:px-12 py-10 md:py-20 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-center pt-20 md:pt-28">
-        {/* ─── Video — después del CTA en mobile, columna derecha en desktop ─── */}
-        <div className="col-span-1 lg:col-span-5 order-2 flex justify-center">
-          <RevealBlock delay={250} className="w-full flex flex-col items-center gap-4">
-            <HeroVideo />
-            <div className="flex flex-col items-center gap-2 text-center">
-              <p className="text-xs text-white/50 max-w-[240px]">
-                Tocá el ícono de pantalla completa para verlo en grande.
-              </p>
-              <button
-                type="button"
-                onClick={onCtaClick}
-                className="text-sm font-semibold text-primary hover:text-primary/80 underline underline-offset-4 transition-colors min-h-[44px]"
-                data-gtm="click_cta_video"
-              >
-                ¿Te interesó? Evaluá tu inversión →
-              </button>
-            </div>
-          </RevealBlock>
+      <div className="grid lg:grid-cols-[1fr_30rem] lg:grid-rows-[auto_1fr] gap-x-14 gap-y-9 items-start pt-2 pb-16 md:pt-6 md:pb-20">
+        <div className="lg:col-start-1 lg:row-start-1">
+          <p className="dato text-primary">Fix &amp; Flip en CABA</p>
+          <h1 className="mt-4 titular-hero titular-hero--compacto text-foreground">Tu capital, con un arquitecto al frente</h1>
+          <h2 className="mt-6 !normal-case !tracking-tight text-[1.3rem] sm:text-2xl lg:text-[1.7rem] font-extrabold leading-[1.15] text-primary text-balance max-w-[36rem]">
+            Compramos propiedades con problemas, las reformamos y las vendemos. Vos participás con contrato y un mutuo a tu nombre.
+          </h2>
         </div>
 
+        <div className="lg:col-start-1 lg:row-start-2 order-last lg:order-none">
+          <h3 className="text-base md:text-lg font-normal text-foreground/85 leading-relaxed max-w-[36rem]">
+            Soy <strong className="font-bold text-foreground">Matías Larrea</strong>, arquitecto y fundador de <strong className="font-bold text-foreground">CIRE</strong>.
+            En menos de dos años levantamos cerca de USD 1 millón de inversores para comprar, reformar y vender propiedades en la Ciudad de Buenos Aires. Te muestro los números de cada operación antes de que pongas un dólar, y cada mes te rindo cuentas de la obra.
+          </h3>
 
-        {/* ─── Texto ─── */}
-        <div className="col-span-1 lg:col-span-7 order-1 flex flex-col items-start gap-5 md:gap-7">
-          {/* Badge */}
-          <RevealBlock delay={100}>
-            <div className="inline-flex items-center gap-3 px-4 py-1.5 border border-white/10 bg-white/5 backdrop-blur-md relative overflow-hidden">
-              <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-cire-orange-light to-transparent opacity-50" />
-              <span className="w-1.5 h-1.5 bg-cire-orange-light rounded-full shadow-[0_0_8px_hsl(var(--cire-orange-light))] animate-pulse" />
-              <span className="text-[11px] font-medium text-white/80 uppercase tracking-[0.15em]">
-                Inversión inmobiliaria con método
-              </span>
-            </div>
-          </RevealBlock>
-
-          {/* Headline */}
-          <RevealBlock delay={200}>
-            <h1 className="font-display text-3xl md:text-5xl lg:text-6xl font-bold text-white leading-[1.05] tracking-tight text-balance">
-              Rentabilidad inmobiliaria{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-cire-blue-muted">
-                sin gestionar propiedades.
-              </span>
-            </h1>
-          </RevealBlock>
-
-          {/* Subheadline */}
-          <RevealBlock delay={350}>
-            <p className="text-base md:text-lg text-cire-blue-muted max-w-[50ch] leading-relaxed">
-              Operaciones de{" "}
-              <span className="text-white font-medium">Fix & Flip</span> en CABA:
-              vos ponés el capital, nosotros compramos, reformamos y vendemos, y te rendimos cuentas cada mes.
-            </p>
-          </RevealBlock>
-
-          {/* CTAs */}
-          <RevealBlock delay={500}>
-            <div className="flex flex-col sm:flex-row gap-3 md:gap-4 w-full sm:w-auto mt-2">
-              <Button
-                variant="hero"
-                size="xl"
-                onClick={handleCtaClick}
-                className="relative overflow-hidden group"
-              >
-                <span className="relative z-10">Evaluar inversión</span>
-                <ArrowRight className="w-5 h-5 relative z-10" />
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-[150%] group-hover:translate-x-[150%] transition-transform duration-700 ease-in-out" />
-              </Button>
-
-              <button
-                className="flex items-center justify-center gap-3 bg-transparent border border-white/10 text-white font-display font-medium text-base px-6 md:px-8 h-12 md:h-14 rounded-xl hover:border-[#25D366]/40 hover:bg-[#25D366]/5 transition-all duration-300 sm:hidden"
-                onClick={handleWhatsApp}
-              >
-                <span className="w-2 h-2 bg-[#25D366] rounded-full shadow-[0_0_8px_#25D366]" />
-                Consultar por WhatsApp
-              </button>
-
-              <Button
-                variant="heroOutline"
-                size="xl"
-                className="hidden sm:inline-flex"
-                onClick={() =>
-                  document
-                    .getElementById("method")
-                    ?.scrollIntoView({ behavior: "smooth" })
-                }
-              >
-                Conocer el método
-              </Button>
-            </div>
-          </RevealBlock>
-
-          {/* Trust Indicators — desktop only */}
-          <RevealBlock delay={650} className="hidden sm:block w-full">
-            <div className="grid grid-cols-3 gap-6 pt-8 border-t border-white/10 mt-2 w-full">
-              {[
-                {
-                  accent: false,
-                  title: "Capital respaldado",
-                  sub: "Contrato y mutuo",
-                },
-                {
-                  accent: true,
-                  title: "Números por escrito",
-                  sub: "Escenario y riesgos",
-                },
-                {
-                  accent: false,
-                  title: "Plazo estimado 6-12 meses",
-                  sub: "Capital inmovilizado en obra",
-                },
-              ].map((item, i) => (
-                <div
-                  key={i}
-                  className="flex flex-col gap-1.5 group/trust cursor-default"
-                >
-                  <div
-                    className={`h-[2px] w-6 mb-1 transition-all duration-500 group-hover/trust:w-10 ${
-                      item.accent ? "bg-cire-orange-light" : "bg-white/20"
-                    }`}
-                  />
-                  <span className="font-display font-medium text-white text-base">
-                    {item.title}
-                  </span>
-                  <span className="text-[10px] text-cire-blue-muted/60 uppercase tracking-widest font-medium">
-                    {item.sub}
-                  </span>
+          <div className="ticket mt-9 max-w-[30rem]" aria-label="Cómo participás">
+            <div className="brillo" aria-hidden="true" />
+            <p className="px-6 pt-5 pb-4 text-sm font-semibold text-foreground/70">Cómo participás, sin letra chica</p>
+            <div className="ticket-corte" aria-hidden="true" />
+            <dl className="px-6 pt-3 pb-5">
+              {CONDICIONES.map((o) => (
+                <div key={o.item} className="ticket-fila">
+                  <dt className="text-base text-foreground/90">{o.item}</dt>
+                  <span className="ticket-puntos" aria-hidden="true" />
+                  <dd className="text-xl md:text-[1.45rem] font-extrabold text-primary leading-none whitespace-nowrap">{o.valor}</dd>
                 </div>
               ))}
+            </dl>
+          </div>
+
+          <figure className="mt-8 flex items-center gap-4">
+            <img src="/mati-larrea.jpg" alt="Matías Larrea, arquitecto y fundador de CIRE" width={56} height={64} className="h-16 w-14 object-cover object-top" />
+            <figcaption className="text-sm leading-snug">
+              <span className="block font-bold text-foreground">Arq. Matías Larrea</span>
+              <span className="text-muted-foreground">Fundador de CIRE. Cada inversor habla conmigo.</span>
+            </figcaption>
+          </figure>
+        </div>
+
+        <div id="formulario" className="scroll-mt-4 w-full max-w-[34rem] mx-auto lg:mx-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+          <div className="ficha recorte">
+            <div className="flex items-baseline justify-between gap-4 border-b border-border px-5 md:px-7 py-4">
+              <h2 className="!normal-case !tracking-normal text-lg font-extrabold">Sumate a la lista de inversores</h2>
+              <span className="text-sm text-muted-foreground whitespace-nowrap">2 minutos</span>
             </div>
-          </RevealBlock>
+            <div className="px-5 md:px-7 pt-5 pb-6 md:pb-7">
+              <FichaInversor perfilInicial={perfil} />
+            </div>
+          </div>
         </div>
       </div>
+    </div>
+    <div className="brillo brillo--largo" aria-hidden="true" />
+  </section>
+);
 
-      {/* Bottom fade */}
-      <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-secondary to-transparent" />
-    </section>
-  );
-};
+export default Hero;

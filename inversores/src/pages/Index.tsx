@@ -1,79 +1,41 @@
-import { useState, useEffect } from "react";
-import { Header } from "@/components/Header";
-import { Hero } from "@/components/Hero";
-import { HeroMetrics } from "@/components/HeroMetrics";
-import { Method } from "@/components/Method";
-import { WhyInvest } from "@/components/WhyInvest";
-import { Estructura } from "@/components/Estructura";
-import { ExitStrategy } from "@/components/ExitStrategy";
-import { ComoInvertir } from "@/components/ComoInvertir";
-import { TrustSection } from "@/components/TrustSection";
-import { CtaSection } from "@/components/CtaSection";
-import { Footer } from "@/components/Footer";
-import { ContactSection } from "@/components/ContactSection";
-import { InvestmentForm } from "@/components/InvestmentForm";
-import { ChatWidget } from "@/components/ChatWidget";
-import { MobileCTABar } from "@/components/MobileCTABar";
-import { WhatsAppQualifyForm } from "@/components/WhatsAppQualifyForm";
+import { useState } from "react";
+import Hero from "@/components/Hero";
+import Perfiles from "@/components/Perfiles";
+import Estructura from "@/components/Estructura";
+import Operaciones from "@/components/Operaciones";
+import QuienOpera from "@/components/QuienOpera";
+import Riesgos from "@/components/Riesgos";
+import ComoInvertir from "@/components/ComoInvertir";
+import Preguntas from "@/components/Preguntas";
+import Cierre from "@/components/Cierre";
+import Footer from "@/components/Footer";
+import BarraMovil from "@/components/BarraMovil";
 import { useTrackVisit } from "@/hooks/useTrackVisit";
 
 const Index = () => {
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [isWhatsAppFormOpen, setIsWhatsAppFormOpen] = useState(false);
   useTrackVisit();
-
-  const handleOpenForm = () => {
-    setIsFormOpen(true);
+  // "Es mi caso" en los perfiles precarga la ficha del hero
+  const [perfil, setPerfil] = useState("");
+  const elegir = (id: string) => {
+    setPerfil("");
+    setTimeout(() => setPerfil(id), 0);
+    document.getElementById("formulario")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-
-  const handleOpenWhatsAppForm = () => {
-    setIsWhatsAppFormOpen(true);
-  };
-
-  // Scroll depth tracking
-  useEffect(() => {
-    let tracked50 = false;
-    let tracked100 = false;
-    const handleScroll = () => {
-      const scrollPercent = (window.scrollY / (document.documentElement.scrollHeight - window.innerHeight)) * 100;
-      const dataLayer = (window as any).dataLayer;
-      if (!dataLayer) return;
-      if (!tracked50 && scrollPercent >= 50) {
-        tracked50 = true;
-        dataLayer.push({ event: "scroll_depth", event_category: "Engagement", event_label: "50%" });
-      }
-      if (!tracked100 && scrollPercent >= 90) {
-        tracked100 = true;
-        dataLayer.push({ event: "scroll_depth", event_category: "Engagement", event_label: "100%" });
-      }
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
   return (
-    <div className="min-h-screen pb-16 md:pb-0">
-      <Header onCtaClick={handleOpenForm} />
-      <Hero onCtaClick={handleOpenForm} onWhatsAppClick={handleOpenWhatsAppForm} />
-      <HeroMetrics />
-      <Method />
-      <WhyInvest />
+    <main className="min-h-screen">
+      <Hero perfil={perfil} />
+      <Perfiles onElegir={elegir} />
       <Estructura />
-      <ExitStrategy />
-      <ComoInvertir onCtaClick={handleOpenForm} />
-      <TrustSection />
-      <CtaSection onCtaClick={handleOpenForm} />
-      <ContactSection />
+      <Operaciones />
+      <QuienOpera />
+      <Riesgos />
+      <ComoInvertir />
+      <Preguntas />
+      <Cierre />
       <Footer />
-      <InvestmentForm isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
-      <WhatsAppQualifyForm isOpen={isWhatsAppFormOpen} onClose={() => setIsWhatsAppFormOpen(false)} />
-      <ChatWidget onOpenForm={handleOpenForm} />
-      <MobileCTABar
-        onCtaClick={handleOpenForm}
-        onWhatsAppClick={handleOpenWhatsAppForm}
-        hidden={isFormOpen || isWhatsAppFormOpen}
-      />
-    </div>
+      <div className="h-20 lg:hidden bg-background-darker" aria-hidden="true" />
+      <BarraMovil />
+    </main>
   );
 };
 
