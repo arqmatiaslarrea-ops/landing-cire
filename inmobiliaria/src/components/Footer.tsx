@@ -11,9 +11,12 @@ const Footer = () => {
         </div>
         <div className="flex flex-col items-start md:items-end gap-4">
           <img src="/marca/firma.png" alt="" aria-hidden="true" className="h-8 w-auto invert opacity-60" />
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href="https://www.instagram.com/cire_ar/" target="_blank" rel="noopener noreferrer" className="text-sm text-muted-foreground hover:text-primary transition-colors">
               Instagram @cire_ar
+            </a>
+            <a href="/guias/" className="text-sm text-muted-foreground hover:text-primary transition-colors">
+              Guías para vender
             </a>
             <a href="/politica-de-privacidad" className="text-sm text-muted-foreground hover:text-primary transition-colors">
               Política de privacidad

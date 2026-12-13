@@ -16,14 +16,16 @@ export const jsonLd = () => ({
   "@context": "https://schema.org",
   "@graph": [
     {
-      "@type": "Organization",
+      // RealEstateAgent: mismo tipo que usan las guías estáticas de /guias/ (scripts/guias/build.mjs).
+      "@type": ["Organization", "RealEstateAgent"],
       "@id": `${SITE}/#organization`,
       name: "CIRE",
       alternateName: ["CIRE Inmobiliaria", "Círculo de Inversión en Real Estate"],
       sameAs: ["https://www.instagram.com/cire_ar/"],
       url: `${SITE}/`,
       logo: { "@type": "ImageObject", url: `${SITE}/logo-cire.png`, width: 512, height: 512 },
-      founder: { "@type": "Person", name: "Matías Larrea", jobTitle: "Arquitecto y desarrollador inmobiliario" },
+      founder: { "@type": "Person", "@id": `${SITE}/#matias-larrea`, name: "Matías Larrea", jobTitle: "Arquitecto y desarrollador inmobiliario" },
+      telephone: "+54 9 11 5495-0446",
       image: `${SITE}/og-image.jpg`,
       description:
         "CIRE compra en forma directa propiedades con problemas en Capital Federal: herencias y sucesiones, deudas, embargos, deterioro o urgencia de venta. Sin comisión inmobiliaria y en el estado en que están.",
@@ -60,6 +62,8 @@ export const jsonLd = () => ({
       isPartOf: { "@id": `${SITE}/#website` },
       about: { "@id": `${SITE}/#organization` },
       primaryImageOfPage: { "@type": "ImageObject", url: `${SITE}/og-image.jpg`, width: 1200, height: 630 },
+      // Guías estáticas con los caminos posibles para cada situación (public/guias/)
+      relatedLink: [`${SITE}/guias/`],
     },
     {
       // Google ya no muestra resultado enriquecido de FAQ (mayo 2026); se emite porque sale gratis

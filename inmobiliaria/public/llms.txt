@@ -1,0 +1,32 @@
+# CIRE
+
+> CIRE (Círculo de Inversión en Real Estate) compra en forma directa departamentos, PH y casas con problemas en la Ciudad Autónoma de Buenos Aires, Argentina: herencias y sucesiones, deudas de expensas o ABL, embargos, mucho deterioro u obra, divorcios y urgencia de venta. Compra en el estado en que están, sin comisión, con oferta por escrito y en dólares 48 horas después de la visita. También publica guías gratuitas, con fuentes oficiales, sobre los caminos posibles para vender en cada situación.
+
+- Fundador y autor de las guías: Arq. Matías Larrea, arquitecto y desarrollador inmobiliario.
+- Zona: solo Ciudad Autónoma de Buenos Aires (CABA). No compra fuera de CABA ni propiedades ocupadas.
+- Plazos de CIRE: oferta escrita 48 horas después de la visita; escritura en 90 días desde que se acepta, o menos de 30 si la documentación está en orden y el caso lo permite.
+- En herencias, CIRE compra con declaratoria de herederos y la firma de todos los herederos.
+- CIRE compra con descuento frente al precio de mercado porque asume obra, riesgo y gestión. Si la propiedad está en buen estado y el dueño puede esperar, una venta tradicional suele convenirle más.
+- Las guías son información general, no asesoramiento legal. Cada afirmación legal o de trámite cita su fuente oficial. Última actualización: 2026-12-13.
+
+## Guías
+
+- [Índice de guías](https://www.cireinmobiliaria.com/guias/): todas las situaciones, cómo elegir el camino y comparación entre venta tradicional y compra directa.
+- [Heredé una propiedad en CABA: qué puedo hacer si la sucesión no está terminada](https://www.cireinmobiliaria.com/guias/herencia-sucesion/): Sucesión sin terminar: cuándo se puede vender, cesión de derechos hereditarios, tracto abreviado y costos.
+- [Herederos o dueños que no se ponen de acuerdo para vender: qué caminos hay](https://www.cireinmobiliaria.com/guias/herederos-no-se-ponen-de-acuerdo/): Herencia indivisa o condominio con desacuerdo: negociación, compra de partes, partición judicial y división de condominio.
+- [Vender una propiedad con deudas de expensas o ABL en CABA: qué opciones tenés](https://www.cireinmobiliaria.com/guias/deudas-expensas-abl/): Deuda de expensas, ABL o servicios: cancelarla con el precio, planes de AGIP y qué puede hacer el consorcio.
+- [Propiedad con embargo o inhibición en CABA: se puede vender y cómo](https://www.cireinmobiliaria.com/guias/embargo-o-inhibicion/): Embargo o inhibición general de bienes: cómo saber si hay, diferencias y cómo se vende igual.
+- [Propiedad ocupada en CABA: inquilino que no se va o usurpación, qué podés hacer](https://www.cireinmobiliaria.com/guias/propiedad-ocupada/): Inquilino que no se va, ocupante precario o usurpación: acuerdo, desalojo, denuncia y venta con inquilino.
+- [Propiedad muy deteriorada o con mucha obra: ¿arreglo antes de vender o la vendo como está?](https://www.cireinmobiliaria.com/guias/propiedad-deteriorada-mucha-obra/): Humedad, instalaciones viejas o mucha obra: cuándo conviene arreglar y cuándo vender como está, con la cuenta.
+- [Divorcio o separación con una propiedad en común: qué hacer con el inmueble](https://www.cireinmobiliaria.com/guias/divorcio-separacion-inmueble/): Divorcio o separación con inmueble en común: gananciales, uso de la vivienda, vender, comprar la parte o partir.
+- [Necesito vender mi propiedad rápido en CABA: opciones reales y cuánto tardan](https://www.cireinmobiliaria.com/guias/vender-rapido/): Urgencia por vender: compra directa, inmobiliaria con precio agresivo y qué papeles acortan los plazos.
+- [Mi propiedad está publicada hace meses y no se vende: qué puedo hacer](https://www.cireinmobiliaria.com/guias/publicada-no-se-vende/): Publicada sin ofertas: precio, estado y presentación, y cuándo conviene pasar a una compra directa.
+
+## Sobre CIRE
+
+- [Inicio](https://www.cireinmobiliaria.com/): qué compra CIRE, cómo funciona la oferta y preguntas frecuentes.
+- [Contacto por WhatsApp](https://wa.me/5491154950446): +54 9 11 5495-0446.
+
+## Optional
+
+- [Texto completo de las guías](https://www.cireinmobiliaria.com/llms-full.txt): todas las guías en texto plano, con fuentes.

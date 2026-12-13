@@ -2,5 +2,18 @@
   "installCommand": "cd inmobiliaria && npm ci",
   "buildCommand": "cd inmobiliaria && npm run build",
   "outputDirectory": "inmobiliaria/dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/guias",
+      "destination": "/guias/index.html"
+    },
+    {
+      "source": "/guias/:slug",
+      "destination": "/guias/:slug/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
 }
