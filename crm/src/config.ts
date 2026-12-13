@@ -47,6 +47,19 @@ export const EMBUDOS: Embudo[] = [
     ],
   },
   {
+    // Tablero de exclusivas (cambio 11): propiedades que vendemos nosotros con video y pauta. Meta: 15 exclusivas.
+    id: "exclusivas", unidad: "inmobiliaria", nombre: "Exclusivas (venta)",
+    etapas: [
+      { id: "visita", nombre: "Visita" },
+      { id: "propuesta", nombre: "Propuesta" },
+      { id: "autorizacion", nombre: "Autorización firmada" },
+      { id: "publicada", nombre: "Publicada" },
+      { id: "reservada", nombre: "Reservada" },
+      { id: "vendida", nombre: "Vendida", cierre: true },
+      { id: "caida", nombre: "No se vendió", cierre: true },
+    ],
+  },
+  {
     id: "compradores", unidad: "inmobiliaria", nombre: "Compradores (campañas)",
     etapas: [
       { id: "nuevo", nombre: "Nuevo" },
@@ -143,6 +156,13 @@ export const PROXIMO_HITO: Record<string, Record<string, string>> = {
     nutricion: "Toque del carril cuando vence la fecha: una pregunta corta y la baja. Si responde, vuelve a Contactado",
     negociacion: "Definir contraoferta dentro de la oferta máxima",
     reserva: "Escribano, documentación y difusión a inversores",
+  },
+  exclusivas: {
+    visita: "Ver la propiedad y medir el precio con datos, no con opiniones",
+    propuesta: "Presentar la propuesta de venta con video y pauta en menos de 7 días",
+    autorizacion: "Fotos, video y ficha; publicar en menos de 7 días",
+    publicada: "Pauta activa y reporte de vistas y consultas al dueño cada 15 días",
+    reservada: "Escribano y documentación",
   },
   compradores: {
     nuevo: "WhatsApp con fotos y video del inmueble, en menos de 5 minutos",

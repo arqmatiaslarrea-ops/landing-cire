@@ -6,6 +6,14 @@ import { AVATARES, CARRILES, type Avatar, type Carril } from "../captacion";
 // Guion de llamada a vendedores en distress (documento "Guion de llamada — Captación de vendedores").
 type P = { id: string; texto: string; tipo?: "si_no" | "escala" | "opciones"; opciones?: string[] };
 const BLOQUES: { titulo: string; nota?: string; preguntas: P[] }[] = [
+  { titulo: "0 · Quién decide", nota: "Antes de hablar de la propiedad: con quién estamos hablando y quién firma. Clave en herederos e hijos de propietarios mayores.",
+    preguntas: [
+      { id: "rol_contacto", texto: "¿Qué relación tenés con la propiedad?", tipo: "opciones", opciones: ["Dueño", "Heredero", "Hijo o familiar del dueño", "Inmobiliaria o corredor", "Otro"] },
+      { id: "titular_vivo", texto: "¿El titular vive?", tipo: "opciones", opciones: ["Sí", "No", "No aplica"] },
+      { id: "decisores", texto: "¿Quiénes deciden la venta? (nombres y vínculo)" },
+      { id: "familia_alineada", texto: "¿Están todos de acuerdo en vender?", tipo: "opciones", opciones: ["Sí", "No", "No sabe"] },
+      { id: "etapa_familiar", texto: "¿En qué punto está la charla en la familia?", tipo: "opciones", opciones: ["No lo hablaron", "Lo están hablando", "De acuerdo en vender"] },
+    ] },
   { titulo: "Apertura y motivo", nota: "“Somos compradores directos, no una inmobiliaria.” Dejá que cuente su historia sin cortar.",
     preguntas: [
       { id: "motivo", texto: "¿Qué te llevó a pensar en vender esta propiedad?" },
@@ -49,7 +57,8 @@ export function semaforoSugerido(r: Record<string, string>): { color: "verde" | 
   if (r.ocupante_conflicto === "Sí") return { color: "rojo", razon: "Ocupada con conflicto: CIRE no compra así. Derivar a gestión legal." };
   if (r.declaratoria === "Herederos en desacuerdo") return { color: "rojo", razon: "Herederos en desacuerdo: se ofrece el abogado." };
   if (urg && urg <= 4) return { color: "amarillo", razon: "Sin urgencia real (está tanteando precio): Nutrición tibia y ofrecer tasación sin costo." };
-  if (r.decide_rapido === "No") return { color: "amarillo", razon: "La decisión de vender no está confirmada o falta quien decide." };
+  if (r.rol_contacto === "Inmobiliaria o corredor") return { color: "amarillo", razon: "Es una inmobiliaria: pasa al avatar A6 y a la red, no se compra por este camino." };
+  if (r.decide_rapido === "No" || r.familia_alineada === "No" || r.etapa_familiar === "No lo hablaron") return { color: "amarillo", razon: "La decisión de vender no está confirmada o falta quien decide: reunión familiar o nutrición." };
   if (r.declaratoria === "Sin declaratoria") return { color: "amarillo", razon: "Sucesión sin declaratoria: dar tiempo a que avance el trámite." };
   if (urg >= 8) return { color: "verde", razon: "Urgencia alta y sin trabas legales serias: oferta agresiva, visita en menos de 48 h." };
   if (urg >= 5) return { color: "amarillo", razon: "Urgencia media: negociar y seguir." };
@@ -59,6 +68,9 @@ export function semaforoSugerido(r: Record<string, string>): { color: "verde" | 
 // Reclasificación del avatar con lo que se habló ("Otra situación compleja" no es un avatar)
 function avatarDeRespuestas(r: Record<string, string>, actual: string | null): string {
   if (actual) return actual;
+  if (r.rol_contacto === "Inmobiliaria o corredor") return "A6";
+  if (r.rol_contacto === "Hijo o familiar del dueño" && r.titular_vivo === "Sí") return "A2";
+  if (r.rol_contacto === "Heredero") return "A1";
   if (r.titularidad === "En sucesión" || /suces|hered/i.test(r.motivo || "")) return "A1";
   if (/padre|madre|viejos|mam[aá]|pap[aá]/i.test(r.quien_decide || "")) return "A2";
   if (/embarg|deuda|hipotec|remate/i.test(`${r.deudas || ""} ${r.fecha_limite || ""}`) || Number(r.urgencia || 0) >= 8) return "A3";
@@ -67,8 +79,10 @@ function avatarDeRespuestas(r: Record<string, string>, actual: string | null): s
   return "";
 }
 function carrilSugerido(r: Record<string, string>, avatar: string): Carril {
+  if (avatar === "A6") return "R";
   if (r.declaratoria === "Sin declaratoria") return "N3";
-  if (avatar === "A2" && r.decide_rapido === "No") return "N4";
+  if (avatar === "A2" && (r.decide_rapido === "No" || r.etapa_familiar !== "De acuerdo en vender")) return "N4";
+  if (r.familia_alineada === "No" && avatar === "A1") return "N3";
   return "N2";
 }
 
@@ -92,7 +106,8 @@ export default function Descubrimiento({ contactId, relationId, nombre, avatar: 
     await supabase.from("crm_descubrimientos").insert({ contact_id: contactId, relation_id: relationId, respuestas: r, urgencia: Number(r.urgencia), semaforo: final, semaforo_sugerido: sug.color, ocupada_conflicto: ocupada, autor: yo.clave });
     await supabase.from("crm_activities").insert({ contact_id: contactId, unidad: "inmobiliaria", tipo: "descubrimiento", autor: yo.clave, detalle: { semaforo: final, urgencia: r.urgencia, motivo: r.motivo } });
     const { data: perfil } = await supabase.from("crm_contact_profiles").select("datos").eq("contact_id", contactId).eq("perfil", "vendedor_motivado").maybeSingle();
-    const datos = { ...(perfil?.datos || {}), urgencia_1a10: r.urgencia, motivo: r.motivo, estado_fisico: r.estado, titularidad: r.titularidad, deudas: r.deudas, precio_esperado: r.precio_esperado, quien_decide: r.quien_decide, semaforo: final };
+    const datos = { ...(perfil?.datos || {}), urgencia_1a10: r.urgencia, motivo: r.motivo, estado_fisico: r.estado, titularidad: r.titularidad, deudas: r.deudas, precio_esperado: r.precio_esperado, quien_decide: r.quien_decide || r.decisores, semaforo: final,
+      rol_contacto: r.rol_contacto, titular_vivo: r.titular_vivo, decisores: r.decisores, familia_alineada: r.familia_alineada, etapa_familiar: r.etapa_familiar };
     if (perfil) await supabase.from("crm_contact_profiles").update({ datos }).eq("contact_id", contactId).eq("perfil", "vendedor_motivado");
     else await supabase.from("crm_contact_profiles").insert({ contact_id: contactId, perfil: "vendedor_motivado", datos });
     if (relationId) {
@@ -163,7 +178,7 @@ export default function Descubrimiento({ contactId, relationId, nombre, avatar: 
           {final === "amarillo" && (
             <label className="campo chico" style={{ flex: 1 }}>Amarillo va a
               <select value={carril} onChange={(e) => setCarrilElegido(e.target.value)}>
-                {(["N2", "N3", "N4"] as Carril[]).map((c) => <option key={c} value={c}>{CARRILES[c].nombre}</option>)}
+                {(["N2", "N3", "N4", "R"] as Carril[]).map((c) => <option key={c} value={c}>{CARRILES[c].nombre}</option>)}
                 <option value="seguir">Seguir en descubrimiento (seguimiento a 10 días)</option>
               </select></label>
           )}

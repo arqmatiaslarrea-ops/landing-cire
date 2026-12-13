@@ -68,6 +68,10 @@ export default function AccionesSugeridas({ rel, contacto, puede, inmueble, abri
       await supabase.from("crm_tareas").insert({ contact_id: contacto.id, relation_id: rel.id, unidad: rel.unidad, tipo: a.tarea.tipo, titulo: `${a.tarea.titulo} — ${contacto.nombre}`, vence: vence.toISOString(), responsable: a.tareaPara || a.responsable || rel.responsable || yo.clave, prioridad: "normal", origen: "ficha" });
       pasos.push(`dejé la tarea para el ${vence.toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}`);
     }
+    if (a.exclusiva) {
+      const { error } = await supabase.from("crm_relations").upsert({ contact_id: contacto.id, unidad: "inmobiliaria", embudo: "exclusivas", etapa: "autorizacion", responsable: a.tareaPara || rel.responsable || yo.clave, origen: "Propuesta de exclusiva aceptada" }, { onConflict: "contact_id,unidad,embudo" });
+      pasos.push(error ? "no pude abrirla en Exclusivas (falta permiso)" : "la abrí en el tablero de Exclusivas");
+    }
     if (a.secuencia) {
       const { data: ya } = await supabase.from("crm_inscripciones").select("id").eq("contact_id", contacto.id).eq("secuencia_id", a.secuencia).eq("estado", "activa").maybeSingle();
       if (ya) pasos.push("ya estaba en la secuencia de nutrición");

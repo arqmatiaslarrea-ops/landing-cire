@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { hoyBA, supabase, traerTodo, waLink } from "../config";
 import { useYo } from "../main";
+import CargarFrio from "./CargarFrio";
 import { AVATARES, CARRILES, calleSinAltura, llenarGuion, pasoQueToca, toqueDeNutricion, ultimoPaso, type Avatar, type Carril, type Guion } from "../captacion";
 
 // Captación por WhatsApp asistido (manual de procesos, cambios 4, 5 y 7). El CRM arma el mensaje de cada avatar,
@@ -146,7 +147,10 @@ export default function TandaCaptacion({ alCambiar }: { alCambiar?: () => void }
     <>
       {error && <p className="aviso">{error}</p>}
       <div className="tarjeta" style={{ marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0 }}>Vendedores: secuencia por avatar <small className="sub">{seq.length} para hoy</small></h2>
+        <div className="fila" style={{ justifyContent: "space-between" }}>
+          <h2 style={{ margin: 0 }}>Vendedores: secuencia por avatar <small className="sub">{seq.length} para hoy</small></h2>
+          <CargarFrio alCargar={cargar} />
+        </div>
         <p className="sub chico">Primeras 72 h: mensaje + llamada en 5 minutos, segunda llamada a las 4 h, segundo mensaje al día siguiente y tercero con llamada el día 3. "Contactado" es cuando responde.</p>
         {seq.map((f) => <Item key={clave(f)} f={f} />)}
         {!seq.length && <p className="sub">No hay mensajes de secuencia para hoy.</p>}

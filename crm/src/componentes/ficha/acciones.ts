@@ -15,6 +15,7 @@ export type Accion = {
   secuencia?: string;             // inscribe en la secuencia de nutrición por mail (compradores)
   nutricion?: string;             // pasa al carril de nutrición por WhatsApp (N1 a N5, R)
   respondio?: boolean;            // respondió: vuelve a Contactado con tarea a 5 minutos
+  exclusiva?: boolean;            // abre la oportunidad en el tablero de exclusivas (Autorización firmada)
   abrir?: "registro" | "descubrimiento" | "oferta" | "propiedad" | "descartar" | "sonda";
 };
 
@@ -65,7 +66,7 @@ export const ACCIONES: Record<string, Record<string, Accion[]>> = {
       { id: "rechazo", label: "Rechazó: propuesta de exclusiva", ayuda: "El número no le cierra: le ofrecemos venderla nosotros", mover: "propuesta_exclusiva", tarea: { titulo: "Presentar la propuesta de exclusiva", tipo: "reunion", enDias: 1 } },
     ],
     propuesta_exclusiva: [
-      { id: "firmo", label: "Firmó la autorización", ayuda: "Deja la tarea de publicarla a Juan (comercializa)", principal: true, registrar: { tipo: "reunion", resultado: "Firmó la autorización de venta" }, tareaPara: "juan_buceta", tarea: { titulo: "Publicar la exclusiva con video y pauta", tipo: "revisar", enDias: 1 } },
+      { id: "firmo", label: "Firmó la autorización", ayuda: "Pasa al tablero de Exclusivas y deja la tarea de publicarla a Juan (comercializa)", principal: true, registrar: { tipo: "reunion", resultado: "Firmó la autorización de venta" }, exclusiva: true, mover: "derivado_inmobiliaria", tareaPara: "juan_buceta", tarea: { titulo: "Publicar la exclusiva con video y pauta", tipo: "revisar", enDias: 1 } },
       { id: "n2", label: "No firmó: Nutrición tibia", ayuda: "Casos reales y tasación sin costo cada 15 días", nutricion: "N2" },
     ],
     negociacion: [

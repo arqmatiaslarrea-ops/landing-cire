@@ -182,7 +182,7 @@ declare r crm_relations;
 begin
   select * into r from crm_relations where id = p_relation;
   if r.id is null then raise exception 'Oportunidad no encontrada'; end if;
-  if not crm_opera(r.unidad) then raise exception 'No operás esa unidad'; end if;
+  if not (crm_opera(r.unidad) or auth.role() = 'service_role') then raise exception 'No operás esa unidad'; end if;
   if p_carril not in ('N1','N2','N3','N4','N5','R','archivo') then raise exception 'Carril desconocido'; end if;
   update crm_relations set etapa = 'nutricion', estado = 'prospecto', carril = p_carril, carril_desde = now(), toques_hechos = 0,
     proximo_paso = 'Toque de nutrición (' || p_carril || ')', proximo_paso_fecha = crm_proximo_toque(p_carril, now(), 0), updated_at = now()
@@ -223,7 +223,8 @@ begin
   v_resp := case when exists (select 1 from crm_usuarios where clave = r.responsable and activo) then r.responsable else v_yo end;
   insert into crm_activities (contact_id, unidad, tipo, autor, detalle)
   values (r.contact_id, r.unidad, 'whatsapp', v_yo, jsonb_build_object('resultado', 'Mensaje enviado', 'secuencia', coalesce(r.avatar, 'GEN'), 'paso', p_paso, 'texto', p_texto, 'relation_id', r.id)
-    || case when p_paso > 0 then jsonb_build_object('rutina', 'recontacto') else '{}'::jsonb end);
+    || case when p_paso > 0 then jsonb_build_object('rutina', 'recontacto')
+            when r.origen ilike 'frío%' then jsonb_build_object('rutina', 'frio') else '{}'::jsonb end);
   update crm_relations set
     etapa = case when etapa = 'nuevo' then 'intentando_contactar' else etapa end,
     secuencia_desde = case when p_paso = 0 or secuencia_desde is null then now() else secuencia_desde end,
@@ -278,6 +279,29 @@ begin
   update crm_envios set estado = 'descartado' where contact_id = r.contact_id and estado in ('pendiente_aprobacion','aprobado');
   insert into crm_activities (contact_id, unidad, tipo, autor, detalle) values (r.contact_id, r.unidad, 'descarte', coalesce(v_autor, 'sistema'), jsonb_build_object('motivo', p_motivo, 'embudo', r.embudo, 'etapa_previa', r.etapa));
 end $function$;
+
+-- Sin respuesta: los que terminaron la secuencia de su avatar (un día después del último mensaje) o el barrido (72 h)
+-- pasan solos a Nutrición fría; las inmobiliarias (A6), a la red con recontacto mensual. Lo corre crm-automatizaciones.
+create or replace function crm_nutricion_automatica() returns integer language plpgsql security definer set search_path = public as $$
+declare x record; n integer := 0;
+begin
+  for x in
+    with ult as (select grupo, max(dia) as d, max(paso) as p from crm_guiones_wa where tipo = 'secuencia' group by grupo)
+    select r.id, case when r.avatar = 'A6' then 'R' else 'N1' end as carril,
+           case when r.secuencia_paso >= 99 then 'Sin respuesta al barrido en 72 h' else 'Terminó la secuencia de su avatar sin respuesta' end as motivo
+      from crm_relations r left join ult u on u.grupo = coalesce(r.avatar, 'GEN')
+     where r.embudo = 'vendedores_motivados' and r.etapa = 'intentando_contactar' and r.estado <> 'descartado' and r.secuencia_desde is not null
+       and ((r.secuencia_paso >= 99 and r.secuencia_desde < now() - interval '72 hours')
+         or (r.secuencia_paso < 99 and u.p is not null and r.secuencia_paso > u.p and r.secuencia_desde < now() - make_interval(days => u.d + 1)))
+       and not exists (select 1 from crm_mensajes m where m.contact_id = r.contact_id and m.direccion = 'entrante' and m.created_at > r.secuencia_desde)
+  loop
+    perform crm_a_nutricion(x.id, x.carril, x.motivo);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke all on function crm_nutricion_automatica() from public, anon, authenticated;
+grant execute on function crm_nutricion_automatica() to service_role;
 
 -- ── 6: rutina 5+5+5 ─────────────────────────────────────────────────────
 -- Cuenta por persona, entre dos fechas de Buenos Aires (inclusive): ofertas (sondas con número y ofertas escritas),
@@ -448,7 +472,7 @@ where (select id from lista) is not null
   and length(regexp_replace(coalesce(c.telefono, ''), '\D', '', 'g')) >= 10 and not coalesce(c.interno, false) and c.baja_at is null
 on conflict do nothing;
 
--- ── 14 (parte): temperatura con las etapas nuevas ───────────────────────
+-- ── 14: temperatura con las etapas nuevas y el avatar (urgencia y deuda primero; el hijo de mayor madura lento) ──
 create or replace function public.crm_temperatura(r crm_relations)
  returns integer language sql stable set search_path to 'public' as $function$
   select (least(100,
@@ -474,7 +498,8 @@ create or replace function public.crm_temperatura(r crm_relations)
     + coalesce((select case d.semaforo when 'verde' then 20 when 'amarillo' then 8 else 0 end
                 from crm_descubrimientos d where d.contact_id = r.contact_id order by d.created_at desc limit 1), 0)
     + case when r.proximo_paso_fecha is not null or exists (select 1 from crm_tareas t where t.relation_id = r.id and not t.hecha) then 5 else 0 end
-  ) * case when r.estado = 'descartado' then 0 else 1 end)::int
+    + case r.avatar when 'A3' then 10 when 'A1' then 5 when 'A4' then 5 when 'A5' then 3 else 0 end
+  ) * case when r.estado = 'descartado' or r.etapa = 'nutricion' then 0 else 1 end)::int
 $function$;
 
 -- ── Vista de relaciones: suma avatar, carril, secuencia y baja (al final, para no romper a quien ya la lee) ──
