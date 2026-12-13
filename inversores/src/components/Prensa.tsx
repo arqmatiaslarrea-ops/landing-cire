@@ -37,10 +37,10 @@ const Prensa = () => (
           <p className="dato text-primary">En los medios</p>
           <h2 className="mt-4 text-4xl md:text-6xl text-foreground text-balance leading-[0.95]">Una voz del flipping en la Argentina</h2>
           <blockquote className="mt-10 border-l-2 border-primary pl-6">
-            <p className="text-2xl md:text-[2rem] font-extrabold leading-[1.12] tracking-tight text-foreground text-balance">
-              “No siempre hacemos todo lo que el departamento pide, sino únicamente lo que el mercado paga y convalida.”
+            <p className="text-2xl md:text-[1.85rem] font-extrabold leading-[1.15] tracking-tight text-foreground text-balance">
+              “Los flippers cumplimos una función que las ciudades necesitan: tomamos propiedades obsoletas y las devolvemos al mercado renovadas.”
             </p>
-            <footer className="dato mt-4 text-muted-foreground">Matías Larrea en Ámbito</footer>
+            <footer className="dato mt-4 text-muted-foreground">Virgilio Raiden, presidente de la CAFI, en Ámbito</footer>
           </blockquote>
 
           <figure className="recorte mt-12 overflow-hidden bg-[#262626] shadow-[inset_0_0_0_1px_#3A3A3A]">
