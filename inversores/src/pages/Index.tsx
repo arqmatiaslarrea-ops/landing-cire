@@ -29,12 +29,12 @@ const Index = () => {
     <main className="min-h-screen">
       <Hero perfil={perfil} />
       <PrensaBarra />
-      <Perfiles onElegir={elegir} />
+      <Historias />
       <Estrategia />
       <Crecimiento />
       <Estructura />
+      <Perfiles onElegir={elegir} />
       <Operaciones />
-      <Historias />
       <QuienOpera />
       <Prensa />
       <Riesgos />
