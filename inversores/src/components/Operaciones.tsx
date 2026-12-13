@@ -43,17 +43,16 @@ const Operaciones = () => (
         </ul>
       </div>
 
-      <div className="mt-20 grid lg:grid-cols-[0.8fr_1.2fr] gap-10 lg:gap-16 items-start">
-        <div className="lg:sticky lg:top-10">
-          <h3 className="text-3xl md:text-[2.6rem] font-extrabold text-foreground leading-[1] tracking-tight text-balance">Amenábar: la que no salió como planeamos</h3>
-          <div className="mt-6 space-y-4 text-lg text-foreground/85 leading-relaxed">
+      <div className="mt-20">
+        <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-8 lg:gap-16 items-start">
+          <h3 className="text-3xl md:text-[2.8rem] font-extrabold text-foreground leading-[1] tracking-tight text-balance">Amenábar: la que no salió como planeamos</h3>
+          <div className="space-y-4 text-lg text-foreground/85 leading-relaxed">
             <p>La reformamos completa y estuvo 8 meses publicada antes de venderse. Tuvimos errores en la estrategia de venta y en el diseño del producto.</p>
             <p>Decidimos vender. La pérdida la absorbimos los socios y el capital de los inversores vuelve completo.</p>
             <p className="text-foreground font-semibold">Te lo cuento porque es lo primero que tenés que saber de alguien a quien le vas a confiar tus dólares: qué hace cuando algo sale mal.</p>
           </div>
-          <p className="mt-6 text-sm text-muted-foreground">Deslizá cada foto para comparar antes y después.</p>
         </div>
-        <div className="grid sm:grid-cols-3 gap-4">
+        <div className="mt-12 grid sm:grid-cols-3 gap-4 md:gap-5">
           {AMENABAR.map((c) => (
             <figure key={c.n}>
               <Comparador antes={`/obras/amenabar-${c.n}-antes.jpg`} despues={`/obras/amenabar-${c.n}-despues.jpg`} alt={c.alt} />
@@ -61,6 +60,7 @@ const Operaciones = () => (
             </figure>
           ))}
         </div>
+        <p className="mt-5 text-sm text-muted-foreground">Deslizá cada foto para comparar antes y después.</p>
       </div>
 
       <div className="mt-24">
