@@ -15,7 +15,7 @@ const Perfiles = ({ onElegir }: { onElegir: (id: string) => void }) => (
 
       <div className="mt-14 border-t-2 border-[#1C1C1C]">
         {PERFILES.map((p, i) => (
-          <article key={p.id} className="perfil grid lg:grid-cols-[1fr_0.85fr_1.25fr] gap-x-12 gap-y-6 border-b border-[#1C1C1C]/20 py-10">
+          <article key={p.id} className="perfil grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.2fr)] gap-x-12 gap-y-6 border-b border-[#1C1C1C]/20 py-10">
             <div>
               <span className="dato text-[#777]">0{i + 1}</span>
               <h3 className="mt-2 text-[1.9rem] md:text-[2.3rem] font-extrabold text-[#1C1C1C] leading-[1.02] tracking-tight text-balance">{p.arquetipo}</h3>

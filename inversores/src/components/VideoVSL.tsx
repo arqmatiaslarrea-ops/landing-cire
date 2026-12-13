@@ -52,14 +52,14 @@ const VideoVSL = () => {
         />
         <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-black/20" />
         <span className="dato absolute left-4 top-4 bg-black/55 px-2 py-1 text-[0.7rem] text-white/85 backdrop-blur-sm">VIDEO · 4:39</span>
-        <span aria-hidden="true" className="absolute left-1/2 top-[30%] -translate-x-1/2 -translate-y-1/2">
+        <span aria-hidden="true" className="absolute left-1/2 top-[17%] -translate-x-1/2 -translate-y-1/2">
           <span className="relative flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-full bg-primary shadow-[0_10px_40px_rgba(255,85,26,0.45)] transition-transform duration-300 group-hover:scale-110">
             <span className="absolute inset-0 rounded-full bg-primary/40 animate-ping [animation-duration:2.4s]" />
             <IconoPlay className="relative ml-1 h-7 w-7 fill-white" />
           </span>
         </span>
         <span className="absolute inset-x-5 bottom-5">
-          <span className="block text-[1.15rem] font-extrabold leading-tight text-white">Cómo invertir en Fix &amp; Flip</span>
+          <span className="block text-[1.05rem] font-extrabold leading-tight text-white">Cómo invertir en Fix&nbsp;&amp;&nbsp;Flip</span>
           <span className="mt-1 block text-sm text-white/70">La cocina de una operación, contada por mí.</span>
         </span>
       </button>

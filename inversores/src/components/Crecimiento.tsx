@@ -53,7 +53,7 @@ const Crecimiento = () => {
   return (
     <section className="seccion-clara py-20 md:py-28" id="crecimiento">
       <div className="container">
-        <div className="grid lg:grid-cols-[1fr_1fr] gap-10 lg:gap-20 items-end">
+        <div className="grid gap-6 max-w-4xl">
           <div>
             <p className="dato text-[#C73D08]">El efecto de reinvertir</p>
             <h2 className="mt-4 text-4xl md:text-6xl text-[#1C1C1C] text-balance leading-[0.95]">Quietos no crecen. Reinvertidos, se multiplican.</h2>
