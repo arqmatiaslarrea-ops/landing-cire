@@ -53,22 +53,17 @@ const Hero = ({ perfil }: { perfil: string }) => (
           <h2 className="mt-5 !normal-case !tracking-tight text-[1.3rem] sm:text-2xl lg:text-[1.5rem] font-extrabold leading-[1.15] text-primary text-balance max-w-[36rem]">
             Compramos propiedades con problemas, las reformamos y las vendemos. Vos participás con contrato y un mutuo a tu nombre.
           </h2>
+          <p className="mt-6 max-w-[36rem] text-[1.05rem] text-foreground/75 leading-relaxed">
+            Soy <strong className="font-bold text-foreground">Matías Larrea</strong>, arquitecto y fundador de <strong className="font-bold text-foreground">CIRE</strong>. En menos de dos años levantamos cerca de USD 1 millón de inversores. Te muestro los números de cada operación antes de que pongas un dólar, y cada mes te rindo cuentas de la obra.
+          </p>
           </div>
 
-          <div className="contents lg:mt-10 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)] lg:gap-8 xl:gap-10 lg:items-start">
+          <div className="contents lg:mt-10 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)] lg:gap-8 xl:gap-10 lg:items-stretch">
             <div className="order-2 mx-auto w-full max-w-[20rem] lg:mx-0 lg:max-w-none">
               <VideoVSL />
             </div>
 
-            <div className="order-4 flex flex-col gap-7">
-              <div className="flex items-start gap-4">
-                <img src="/mati-larrea.jpg" alt="Matías Larrea, arquitecto y fundador de CIRE" width={64} height={72} className="h-[72px] w-16 shrink-0 object-cover object-top ring-1 ring-[#3A3A3A]" />
-                <p className="text-[1.02rem] text-foreground/80 leading-relaxed">
-                  Soy <strong className="font-bold text-foreground">Matías Larrea</strong>, arquitecto, fundador de <strong className="font-bold text-foreground">CIRE</strong> y parte del comité directivo de la CAFI.
-                  En menos de dos años levantamos cerca de USD 1 millón de inversores. Te muestro los números de cada operación antes de que pongas un dólar, y cada mes te rindo cuentas de la obra.
-                </p>
-              </div>
-
+            <div className="order-4 flex h-full flex-col justify-between gap-7">
               <div className="ticket w-full" aria-label="Cómo participás">
                 <div className="brillo" aria-hidden="true" />
                 <p className="px-6 pt-5 pb-4 text-sm font-semibold text-foreground/70">Cómo participás, sin letra chica</p>
@@ -83,6 +78,14 @@ const Hero = ({ perfil }: { perfil: string }) => (
                   ))}
                 </dl>
               </div>
+
+              <figure className="flex items-center gap-4 border-t border-[#2E2E2E] pt-6">
+                <img src="/mati-larrea.jpg" alt="Matías Larrea, arquitecto y fundador de CIRE" width={56} height={64} className="h-16 w-14 shrink-0 object-cover object-top ring-1 ring-[#3A3A3A]" />
+                <figcaption className="text-sm leading-snug">
+                  <span className="block font-bold text-foreground">Arq. Matías Larrea</span>
+                  <span className="text-muted-foreground">Fundador de CIRE · Comité directivo de la CAFI</span>
+                </figcaption>
+              </figure>
             </div>
           </div>
         </div>
