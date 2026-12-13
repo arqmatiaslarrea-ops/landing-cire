@@ -63,7 +63,10 @@ async function capturar(cuenta: string, activa: boolean) {
     const r = await get(`/${m.id}/comments?fields=id,text,username,timestamp,from&limit=50`);
     for (const c of r.data || []) {
       const txt = norm(c.text);
-      const hit: any = lista.find((w: any) => new RegExp(`(^|[^A-Z0-9])${norm(w.palabra)}([^A-Z0-9]|$)`).test(txt));
+      // Toma la palabra suelta ("PRUEBACIRE") o el comentario entero escrito con espacios o signos ("prueba cire!").
+      const pegado = txt.replace(/[^A-Z0-9]/g, "");
+      const hit: any = lista.find((w: any) => { const k = norm(w.palabra).replace(/[^A-Z0-9]/g, "");
+        return new RegExp(`(^|[^A-Z0-9])${k}([^A-Z0-9]|$)`).test(txt) || pegado === k; });
       const { data: ins, error } = await sb.from("cnt_interacciones").insert({ cuenta, red: "instagram", tipo: "comentario", pieza_id: pieza?.id || null,
         ig_media_id: m.id, permalink: m.permalink, comment_id: c.id, ig_user_id: c.from?.id || null, ig_username: c.username || c.from?.username || null,
         texto: (c.text || "").slice(0, 1000), palabra_clave: hit ? norm(hit.palabra) : null, created_at: c.timestamp || undefined }).select("id").maybeSingle();
