@@ -1,0 +1,4 @@
+-- Aplicada en producción el 13/12/2026 vía MCP (migraciones cnt_radar_v2_y_atribucion y cnt_captura_atribucion).
+-- Radar v2 (ver videos, mensajero, audiencia, voces nuevas, ángulos) + atribución pieza -> lead (cnt_interacciones, cnt_palabras,
+-- origen en crm_contacts, vista cnt_atribucion), función cnt_atribuir_leads_web, secreto manychat_token y cron cnt-captura cada 10 min.
+-- Ver supabase/functions/cnt-captura y cnt-radar-media. El texto completo de la migración está en supabase_migrations.schema_migrations.
