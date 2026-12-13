@@ -24,14 +24,14 @@ export const HeroMetrics = () => {
 
           <div className="flex flex-col gap-1 border-l-2 border-white/20 pl-5">
             <span className="font-display text-4xl md:text-5xl font-semibold text-white tabular-nums">3</span>
-            <span className="text-sm text-cire-blue-muted">Operaciones: Vidal y Amenábar vendidas, Benito Juárez en obra</span>
+            <span className="text-sm text-cire-blue-muted">Operaciones: Vidal cerrada, Amenábar vendida, Benito Juárez en obra</span>
           </div>
 
           <div className="flex flex-col gap-1 border-l-2 border-white/20 pl-5">
             <span className="flex items-center gap-2 font-display text-xl md:text-2xl font-medium text-white pt-2">
-              <CheckIcon /> Capital devuelto
+              <CheckIcon /> Arquitecto al frente
             </span>
-            <span className="text-sm text-cire-blue-muted">A los inversores, en cada operación cerrada</span>
+            <span className="text-sm text-cire-blue-muted">Compra, estructura y obra dirigidas por el Arq. Matías Larrea</span>
           </div>
         </div>
       </div>
