@@ -15,6 +15,10 @@ import Archivos from "../componentes/ficha/Archivos";
 import ResponderWhatsApp from "../componentes/ficha/ResponderWhatsApp";
 import { loaccDe, NOMBRE_LOACC } from "../componentes/ficha/acciones";
 import type { Accion } from "../componentes/ficha/acciones";
+import ProximoPaso from "../componentes/ProximoPaso";
+import RegistrarSonda from "../componentes/RegistrarSonda";
+import GuionesAvatar from "../componentes/ficha/GuionesAvatar";
+import { AVATARES, AVATARES_INVERSOR, CARRILES, exigeProximoPaso, totalToques, type Avatar, type AvatarInversor, type Carril } from "../captacion";
 
 // Datos que trajo el formulario o la planilla vieja, con nombres legibles. Lo que ya está en el bloque Inmueble no se repite.
 const EN_INMUEBLE = new Set(["direccion", "barrio", "tamanio_m2", "precio_pretendido", "tipo_propiedad", "ambientes", "situacion", "urgencia", "titularidad", "cantidad_duenos", "acuerdo_duenos", "avanza_30_45", "restriccion_tiempo", "afectaciones", "publicada", "link_publicacion", "calificacion", "calificacion_motivos", "codigo_ref", "angulo", "fuente_datos"]);
@@ -45,7 +49,9 @@ export default function Ficha() {
   const [tareas, setTareas] = useState<any[]>([]);
   const [desc, setDesc] = useState<any[]>([]);
   const [vista, setVista] = useState<Record<string, any>>({});
-  const [modal, setModal] = useState<"" | "registro" | "descubrimiento">("");
+  const [modal, setModal] = useState<"" | "registro" | "descubrimiento" | "sonda">("");
+  const [sla, setSla] = useState<Record<string, any>>({});
+  const [moverA, setMoverA] = useState<string | null>(null); // etapa elegida que espera el próximo paso
   const [propsC, setPropsC] = useState<any[]>([]);
   const [verTodoHolding, setVerTodoHolding] = useState(false);
   const [nuevoPerfil, setNuevoPerfil] = useState("");
@@ -67,6 +73,7 @@ export default function Ficha() {
       supabase.from("crm_mensajes").select("*").eq("contact_id", id).order("created_at", { ascending: false }).limit(200),
     ]);
     supabase.from("crm_propiedades").select("id,direccion,barrio,etapa_loacc,estrategia").eq("vendedor_contact_id", id).then(({ data }) => setPropsC(data || []));
+    supabase.from("crm_vista_sla").select("relation_id,vence,vencida,sale_cuando").eq("contact_id", id).then(({ data }) => setSla(Object.fromEntries((data || []).map((z: any) => [z.relation_id, z]))));
     supabase.from("crm_leads_meta").select("lead_id,inmueble,anuncio,conjunto,creado,etapa_compra,capital,interes_visita").eq("contact_id", id).order("creado", { ascending: false }).then(async ({ data }) => {
       setAnuncios(data || []);
       const slugs = [...new Set((data || []).map((l: any) => l.inmueble).filter(Boolean))];
@@ -129,6 +136,7 @@ export default function Ficha() {
     if (que === "descubrimiento") setModal("descubrimiento");
     if (que === "propiedad") crearPropiedad();
     if (que === "descartar") setDescartarN((n) => n + 1);
+    if (que === "sonda") setModal("sonda");
     if (que === "oferta") { ofertasRef.current?.nueva(); setTimeout(() => document.getElementById("ofertas")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
   };
   const sumarPerfil = async () => {
@@ -212,7 +220,7 @@ export default function Ficha() {
             </div>
             <div className="fila">
               <Link to={`/embudos?embudo=${rel.embudo}`} className="chico">Ver en el kanban</Link>
-              {puede && <Descartar relationId={rel.id} nombre={primerNombre} descartado={rel.estado === "descartado"} alCambiar={cargar} abrir={descartarN} />}
+              {puede && <Descartar relationId={rel.id} embudo={rel.embudo} nombre={primerNombre} descartado={rel.estado === "descartado"} alCambiar={cargar} abrir={descartarN} />}
             </div>
           </div>
           {loacc && (
@@ -222,7 +230,13 @@ export default function Ficha() {
           )}
           <div className="estado-campos">
             <label className="campo chico">Etapa <span className="sub">(mueve la tarjeta en el kanban)</span>
-              <select disabled={!puede} value={rel.etapa} onChange={(e) => actualizarRel({ etapa: e.target.value, estado: ["descartado", "perdido"].includes(e.target.value) ? "descartado" : rel.estado === "descartado" ? "prospecto" : rel.estado })}>
+              <select disabled={!puede} value={rel.etapa} onChange={(e) => {
+                const et = e.target.value;
+                if (["vendedores_motivados", "inversores"].includes(rel.embudo) && et === "nutricion") return setDescartarN((n) => n + 1); // nutrición se elige con su carril
+                if (["vendedores_motivados", "inversores"].includes(rel.embudo) && et === "descartado") return setDescartarN((n) => n + 1); // descarte con motivo
+                if (rel.embudo === "vendedores_motivados" && exigeProximoPaso(et)) return setMoverA(et);
+                actualizarRel({ etapa: et, estado: ["descartado", "perdido"].includes(et) ? "descartado" : rel.estado === "descartado" ? "prospecto" : rel.estado });
+              }}>
                 {(emb?.etapas || [{ id: rel.etapa, nombre: rel.etapa }]).map((et) => <option key={et.id} value={et.id}>{et.nombre}</option>)}
               </select></label>
             <label className="campo chico">Relación
@@ -231,11 +245,37 @@ export default function Ficha() {
               </select></label>
             <div className="campo chico"><span>Responsable</span><strong>{persona(rel.responsable)}</strong></div>
             <div className="campo chico"><span>En esta etapa desde</span><strong>{hace(rel.etapa_desde || rel.created_at)}</strong></div>
+            {sla[rel.id] && <div className="campo chico" title={sla[rel.id].sale_cuando || ""}><span>Tiempo máximo</span><strong className={sla[rel.id].vencida ? "alerta" : ""}>{sla[rel.id].vencida ? "Venció " : "Vence "}{new Date(sla[rel.id].vence).toLocaleString("es-AR", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</strong></div>}
+            {rel.embudo === "vendedores_motivados" && (
+              <label className="campo chico">Avatar
+                <select disabled={!puede} value={rel.avatar || ""} title={rel.avatar_manual ? "Elegido a mano" : "Asignado por el formulario"} onChange={(e) => actualizarRel({ avatar: e.target.value || null, avatar_manual: true })}>
+                  <option value="">Sin avatar (se define en el descubrimiento)</option>
+                  {(Object.keys(AVATARES) as Avatar[]).map((a) => <option key={a} value={a}>{a} · {AVATARES[a].nombre}</option>)}
+                </select></label>
+            )}
+            {rel.embudo === "inversores" && (
+              <>
+                <label className="campo chico">Avatar
+                  <select disabled={!puede} value={rel.avatar || ""} title={rel.avatar_manual ? "Elegido a mano" : "Asignado por el formulario"} onChange={(e) => actualizarRel({ avatar: e.target.value || null, avatar_manual: true })}>
+                    <option value="">Sin avatar (se define en la llamada)</option>
+                    {(Object.keys(AVATARES_INVERSOR) as AvatarInversor[]).map((a) => <option key={a} value={a}>{a} · {AVATARES_INVERSOR[a].nombre}</option>)}
+                  </select></label>
+                <label className="campo chico">Semáforo <span className="sub">(confirmalo en la llamada)</span>
+                  <select disabled={!puede} value={rel.semaforo || ""} onChange={(e) => actualizarRel({ semaforo: e.target.value || null })}>
+                    <option value="">Sin calificar</option>
+                    <option value="verde">Verde: a lista de espera</option>
+                    <option value="amarillo">Amarillo: a nutrición</option>
+                    <option value="rojo">Rojo: descartar</option>
+                  </select></label>
+              </>
+            )}
+            {rel.etapa === "nutricion" && rel.carril && <div className="campo chico"><span>Carril</span><strong>{CARRILES[rel.carril as Carril]?.nombre || rel.carril}{totalToques(rel.carril) ? ` · toque ${rel.toques_hechos} de ${totalToques(rel.carril)}` : ""}</strong></div>}
           </div>
           <div className="fila" style={{ marginTop: 8 }}>
             <input disabled={!puede} style={{ flex: 1 }} placeholder="Próximo paso (ej. llamar después de hablar con la hermana)" defaultValue={rel.proximo_paso || ""} key={rel.id + "p"} onBlur={(e) => e.target.value !== (rel.proximo_paso || "") && actualizarRel({ proximo_paso: e.target.value || null })} />
             <input disabled={!puede} type="date" key={rel.id + "f"} defaultValue={rel.proximo_paso_fecha?.slice(0, 10) || ""} onChange={(e) => actualizarRel({ proximo_paso_fecha: e.target.value || null })} />
           </div>
+          {rel.embudo === "vendedores_motivados" && rel.estado !== "descartado" && exigeProximoPaso(rel.etapa) && !rel.proximo_paso_fecha && <p className="aviso chico">Falta el próximo paso con fecha: ningún lead abierto queda sin él.</p>}
           {rel.embudo === "compradores" && interes && (
             <div className="interes">
               <div>
@@ -291,6 +331,8 @@ export default function Ficha() {
                     : ["llamada", "whatsapp", "visita", "reunion"].includes(h.a.tipo) ? <><b>{etiqueta(h.a.tipo)}:</b> {h.a.detalle?.resultado}{h.a.detalle?.texto ? ` — ${h.a.detalle.texto}` : ""}</>
                     : h.a.tipo === "descubrimiento" ? <><b>Descubrimiento:</b> semáforo {h.a.detalle?.semaforo}, urgencia {h.a.detalle?.urgencia}/10</>
                     : h.a.tipo === "descarte" ? <><b>Descartado:</b> {h.a.detalle?.motivo}</>
+                    : h.a.tipo === "nutricion" ? <><b>Pasó a nutrición:</b> {CARRILES[h.a.detalle?.carril as Carril]?.nombre || h.a.detalle?.carril}{h.a.detalle?.motivo ? ` — ${h.a.detalle.motivo}` : ""}</>
+                    : h.a.tipo === "sonda" ? <><b>Sonda con número:</b> USD {Number(h.a.detalle?.monto_usd || 0).toLocaleString("es-AR")} ({h.a.detalle?.canal})</>
                     : etiqueta(h.a.tipo)}
                 </li>
               ))}
@@ -312,6 +354,8 @@ export default function Ficha() {
           </div>
 
           <Seguimiento contactId={id!} rel={rel} acts={acts} ultimoMensaje={mensajes[0] || null} puede={puede} alCambiar={cargar} />
+          {rel?.embudo === "vendedores_motivados" && <GuionesAvatar avatar={rel.avatar} contacto={c} barrio={vendedor?.barrio || c.barrio} direccion={vendedor?.direccion} />}
+          {rel?.embudo === "inversores" && <GuionesAvatar avatar={rel.avatar} contacto={c} barrio={c.barrio} grupos={["INV", "NI"]} sinAvatar="I1" />}
 
           <div className="tarjeta">
             <h2 style={{ marginTop: 0 }}>Notas</h2>
@@ -391,7 +435,10 @@ export default function Ficha() {
       </div>
 
       {modal === "registro" && rel && <Registro ctx={{ contactId: id!, nombre: c.nombre, telefono: c.telefono, relaciones: [rel, ...rels.filter((r) => r.id !== rel.id)].map((r) => ({ id: r.id, unidad: r.unidad, embudo: r.embudo })) }} alCerrar={(x) => { setModal(""); if (x) cargar(); }} />}
-      {modal === "descubrimiento" && <Descubrimiento contactId={id!} relationId={rels.find((r) => r.embudo === "vendedores_motivados")?.id || null} nombre={c.nombre} alCerrar={(x) => { setModal(""); if (x) cargar(); }} />}
+      {modal === "sonda" && rel && <RegistrarSonda contactId={id!} relationId={rel.id} unidad={rel.unidad} barrio={vendedor?.barrio || c.barrio} tipo={vendedor?.tipo_propiedad} m2={vendedor?.tamanio_m2} alCerrar={(x) => { setModal(""); if (x) cargar(); }} />}
+      {moverA && rel && <ProximoPaso etapa={emb?.etapas.find((x) => x.id === moverA)?.nombre || moverA} sugerido={PROXIMO_HITO[rel.embudo]?.[moverA]} alCancelar={() => setMoverA(null)}
+        alConfirmar={async (texto, fecha) => { const et = moverA; setMoverA(null); await actualizarRel({ etapa: et, estado: rel.estado === "descartado" ? "prospecto" : rel.estado, proximo_paso: texto, proximo_paso_fecha: fecha }); }} />}
+      {modal === "descubrimiento" && <Descubrimiento contactId={id!} relationId={rels.find((r) => r.embudo === "vendedores_motivados")?.id || null} avatar={rels.find((r) => r.embudo === "vendedores_motivados")?.avatar || null} nombre={c.nombre} alCerrar={(x) => { setModal(""); if (x) cargar(); }} />}
     </>
   );
 }

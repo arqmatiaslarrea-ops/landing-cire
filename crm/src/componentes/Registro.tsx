@@ -45,14 +45,22 @@ export default function Registro({ ctx, alCerrar }: { ctx: ContextoRegistro; alC
     if (!resultado) return alert("Elegí el resultado.");
     if (!sinProximo && !prox.titulo.trim()) return alert("Definí el próximo paso (o marcá que el caso se cierra).");
     setGuardando(true);
-    await supabase.from("crm_activities").insert({ contact_id: ctx.contactId, unidad: rel.unidad, tipo, autor: yo.clave, detalle: { resultado, texto: nota || undefined } });
+    // Rutina 5+5+5: un llamado o WhatsApp a quien ya estaba en el embudo cuenta como recontacto
+    const { data: actual } = await supabase.from("crm_relations").select("etapa,created_at").eq("id", rel.id).maybeSingle();
+    const esRecontacto = ["llamada", "whatsapp"].includes(tipo) && actual && actual.etapa !== "nuevo" && Date.now() - +new Date(actual.created_at) > 864e5;
+    await supabase.from("crm_activities").insert({ contact_id: ctx.contactId, unidad: rel.unidad, tipo, autor: yo.clave, detalle: { resultado, texto: nota || undefined, relation_id: rel.id, ...(esRecontacto ? { rutina: "recontacto" } : {}) } });
     if (ctx.tareaId) await supabase.from("crm_tareas").update({ hecha: true, hecha_at: new Date().toISOString() }).eq("id", ctx.tareaId);
     if (!sinProximo) {
       await supabase.from("crm_tareas").insert({ contact_id: ctx.contactId, relation_id: rel.id, unidad: rel.unidad, tipo: prox.tipo, titulo: prox.titulo, vence: new Date(prox.vence).toISOString(), responsable: yo.clave });
       await supabase.from("crm_relations").update({ proximo_paso: prox.titulo, proximo_paso_fecha: new Date(prox.vence).toISOString() }).eq("id", rel.id);
     }
-    // Primer contacto: si estaba "nuevo" y hubo conversación o mensaje, pasa a "contactado"
-    if (["Atendió y conversamos", "Mensaje enviado", "Respondió"].includes(resultado)) {
+    // "Contactado" significa que respondió: un mensaje sin respuesta es "Intentando contactar" (solo vendedores)
+    const vendedor = rel.embudo === "vendedores_motivados";
+    if (["Atendió y conversamos", "Respondió"].includes(resultado)) {
+      await supabase.from("crm_relations").update({ etapa: "contactado", carril: null, carril_desde: null, updated_at: new Date().toISOString() }).eq("id", rel.id).in("etapa", vendedor ? ["nuevo", "intentando_contactar", "nutricion"] : ["nuevo"]);
+    } else if (vendedor && ["Mensaje enviado", "No atendió", "Sin respuesta"].includes(resultado)) {
+      await supabase.from("crm_relations").update({ etapa: "intentando_contactar", updated_at: new Date().toISOString() }).eq("id", rel.id).eq("etapa", "nuevo");
+    } else if (resultado === "Mensaje enviado") {
       await supabase.from("crm_relations").update({ etapa: "contactado", updated_at: new Date().toISOString() }).eq("id", rel.id).eq("etapa", "nuevo");
     }
     setGuardando(false);

@@ -1,0 +1,39 @@
+# CIRE Inversores
+
+> CIRE (Círculo de Inversión en Real Estate) arma operaciones privadas de Fix & Flip en la Ciudad Autónoma de Buenos Aires, Argentina: compra propiedades con problemas (sucesiones, deudas, embargos, deterioro u obra parada, urgencia de venta) por debajo del valor de mercado, las reforma con proyecto y dirección de obra propios y las vende a un comprador final. Los inversores participan por operación. No constituye oferta pública ni asesoramiento financiero, legal o impositivo.
+
+- Quién opera: Arq. Matías Larrea, arquitecto y fundador de CIRE, con posgrado en desarrollo inmobiliario. Integra el comité directivo de la Cámara Argentina de Flipping Inmobiliario (CAFI) desde su fundación (mayo de 2026).
+- Ticket: operaciones desde USD 20.000.
+- Plazo estimado por operación: 6 a 12 meses, según la obra y la venta. Puede estirarse.
+- Documentos: un mutuo a nombre del inversor, que respalda el capital aportado y se firma antes de transferir, y un contrato de desarrollo, que fija el reparto de utilidades y qué pasa si la operación se estira. Se revisan con escribano y contador.
+- Rendición de cuentas mensual: avance de obra con fotos y lo gastado contra lo presupuestado.
+- Sin honorarios por adelantado: CIRE gana si la operación gana.
+- Rentabilidad: estimada, según el escenario proyectado y los supuestos de cada operación. No hay rentabilidad garantizada.
+- Riesgos: la obra o la venta se pueden estirar, el precio de venta puede ser menor al proyectado y el capital no se puede retirar a mitad de obra.
+- No es para quien necesita el capital antes de 6 meses, busca renta mensual, quiere rentabilidad garantizada o tiene menos de USD 20.000.
+- Trayectoria según el sitio: cerca de USD 1 millón levantado de inversores en menos de dos años; obras Vidal (Belgrano, cerrada), Amenábar (Belgrano, PH reciclado completo) y Benito Juárez (Villa Devoto, en obra).
+- Última actualización: 2026-12-13.
+
+## Guías
+
+- [Índice de guías](https://www.cireinversores.com/guias/): todas las guías para inversores y las condiciones de participación.
+- [Qué es el Fix & Flip y cómo funciona en la Ciudad de Buenos Aires](https://www.cireinversores.com/guias/que-es-fix-and-flip/): Comprar por debajo del mercado, reformar y vender: de dónde sale el margen y qué lo pone en riesgo.
+- [Cómo invertir en Fix & Flip con CIRE: el proceso, paso a paso](https://www.cireinversores.com/guias/como-invertir-con-cire/): De la primera llamada al reparto: qué firmás, cuándo transferís y qué recibís cada mes.
+- [Qué es un contrato de mutuo y cómo respalda al inversor en un Fix & Flip](https://www.cireinversores.com/guias/contrato-de-mutuo/): Qué dice el Código Civil y Comercial del mutuo y cómo se combina con el contrato de desarrollo.
+- [Riesgos de invertir en Fix & Flip y cómo se gestionan](https://www.cireinversores.com/guias/riesgos-fix-and-flip/): Obra que se estira, venta que se demora, precio menor y capital inmovilizado: qué hacer con cada uno.
+- [Cuánto dura una operación de Fix & Flip y de qué depende el plazo](https://www.cireinversores.com/guias/plazos-operacion/): Plazo estimado de 6 a 12 meses: qué pasa en cada etapa y qué puede estirarlo.
+- [Cómo evaluar una operación de Fix & Flip antes de invertir: checklist](https://www.cireinversores.com/guias/como-evaluar-una-operacion/): Precio de compra, costo de obra, precio de salida, plazo y escenario pesimista: qué preguntar.
+- [Qué es una propiedad en distress y por qué se compra por debajo del mercado](https://www.cireinversores.com/guias/propiedades-en-distress/): Sucesiones, deudas, deterioro o urgencia: por qué hay descuento y cómo se aprovecha con método.
+- [Ticket mínimo para invertir en Fix & Flip con CIRE y cómo se arma tu participación](https://www.cireinversores.com/guias/ticket-minimo-participacion/): Operaciones desde USD 20.000: cómo se documenta tu parte y cómo se reparte al final.
+- [Fix & Flip, comprar para alquilar o plazo fijo: diferencias para decidir](https://www.cireinversores.com/guias/fix-and-flip-vs-alquiler-vs-plazo-fijo/): Renta mensual, ganancia al vender o dinero quieto: cuál encaja con tu plazo y tu riesgo.
+- [Preguntas frecuentes del inversor en Fix & Flip con CIRE](https://www.cireinversores.com/guias/preguntas-frecuentes-inversor/): Cuánto rinde, qué respalda el capital, plazos, honorarios y si es oferta pública.
+
+## Sobre CIRE Inversores
+
+- [Inicio](https://www.cireinversores.com/): cómo entra tu capital, trayectoria, riesgos, preguntas frecuentes y ficha para inversores.
+- [Contacto por WhatsApp](https://wa.me/5491154950446): +54 9 11 5495-0446.
+- [CIRE Inmobiliaria](https://www.cireinmobiliaria.com/): el sitio de CIRE para propietarios que quieren vender.
+
+## Optional
+
+- [Texto completo de las guías](https://www.cireinversores.com/llms-full.txt): todas las guías en texto plano, con fuentes.

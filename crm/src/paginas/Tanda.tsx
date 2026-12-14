@@ -4,6 +4,9 @@ import { Link } from "react-router-dom";
 import { supabase, waLink, hoyBA } from "../config";
 import { puedeOperar, useYo } from "../main";
 import { nivelTemp } from "../componentes/Temperatura";
+import TandaCaptacion from "../componentes/TandaCaptacion";
+import TandaListas from "../componentes/TandaListas";
+import Rutina from "../componentes/Rutina";
 
 // Tanda diaria de WhatsApp asistida: el CRM arma la lista y el mensaje; la persona envía con un clic desde su WhatsApp.
 // Sin envíos automáticos: así no se arriesga el número.
@@ -30,9 +33,10 @@ export default function Tanda() {
   const [enVenta, setEnVenta] = useState<any[]>([]);
 
   useEffect(() => {
-    supabase.from("crm_vista_relaciones").select("id,contact_id,nombre,telefono,inm_direccion,inm_barrio,situacion,etapa,estado,temperatura,ultima_gestion,unidad")
-      .eq("embudo", "vendedores_motivados").in("etapa", ["nuevo", "contactado", "descubrimiento"]).neq("estado", "descartado").not("telefono", "is", null).limit(2000)
-      .then(({ data }) => setLeads((data || []).filter((r: any) => r.temperatura >= 30 && (!r.ultima_gestion || Date.now() - +new Date(r.ultima_gestion) > 5 * 864e5)).sort((a: any, b: any) => b.temperatura - a.temperatura).slice(0, 10)));
+    // Los nuevos y los que no responden los lleva la secuencia por avatar; acá van los que ya hablaron y se enfriaron
+    supabase.from("crm_vista_relaciones").select("id,contact_id,nombre,telefono,inm_direccion,inm_barrio,situacion,etapa,estado,temperatura,ultima_gestion,unidad,baja_at")
+      .eq("embudo", "vendedores_motivados").in("etapa", ["contactado", "descubrimiento", "reunion_familiar"]).neq("estado", "descartado").not("telefono", "is", null).limit(2000)
+      .then(({ data }) => setLeads((data || []).filter((r: any) => !r.baja_at && r.temperatura >= 30 && (!r.ultima_gestion || Date.now() - +new Date(r.ultima_gestion) > 5 * 864e5)).sort((a: any, b: any) => b.temperatura - a.temperatura).slice(0, 10)));
     supabase.from("crm_difusiones").select("contact_id,organizacion_id").eq("motivo", "tanda").gte("created_at", hoyISO())
       .then(({ data }) => setHechos(new Set((data || []).map((d: any) => d.contact_id || d.organizacion_id))));
   }, []);
@@ -78,8 +82,7 @@ export default function Tanda() {
     setHechos((s) => new Set(s).add(r.contact_id));
     await Promise.all([
       supabase.from("crm_difusiones").insert({ contact_id: r.contact_id, motivo: "tanda", canal: "whatsapp" }),
-      supabase.from("crm_activities").insert({ contact_id: r.contact_id, unidad: r.unidad, tipo: "whatsapp", detalle: { resultado: "Mensaje de tanda enviado", texto: msgLead(r) } }),
-      r.etapa === "nuevo" ? supabase.from("crm_relations").update({ etapa: "contactado" }).eq("id", r.id) : Promise.resolve(),
+      supabase.from("crm_activities").insert({ contact_id: r.contact_id, unidad: r.unidad, tipo: "whatsapp", detalle: { resultado: "Mensaje de tanda enviado", texto: msgLead(r), rutina: "recontacto", relation_id: r.id } }),
     ]);
   };
   const marcarInmo = async (o: any) => {
@@ -116,6 +119,9 @@ export default function Tanda() {
       <div className="cabecera">
         <div><h1>Tanda de WhatsApp</h1><p className="sub">La lista de hoy, con el mensaje listo. Tocás "Enviar", se abre tu WhatsApp con el texto, lo mandás y el CRM lo registra. De a uno, en horario laboral: así no se arriesga el número.</p></div>
       </div>
+      <div className="kpis"><Rutina usuario={yo.clave} /></div>
+      {opera && <TandaCaptacion />}
+      {opera && <TandaListas />}
       <div className="tarjeta kpi" style={{ marginBottom: 16 }}>
         <div className="titulo">Avance de la tanda de hoy</div>
         <div className="valor">{enviados} <small>/ {total}</small></div>
@@ -147,7 +153,7 @@ export default function Tanda() {
       <div className="columnas-dia">
         <div className="tarjeta">
           <h2 style={{ marginTop: 0 }}>Vendedores para recontactar <small className="sub">{leads.length}</small></h2>
-          <p className="sub chico">Tibios y calientes, sin gestión hace más de 5 días, ordenados por temperatura.</p>
+          <p className="sub chico">Ya hablaron, tibios o calientes, sin gestión hace más de 5 días, ordenados por temperatura. Cuentan como recontactos.</p>
           {leads.map((r) => {
             const wa = waLink(r.telefono, msgLead(r)); const ya = hechos.has(r.contact_id);
             return (
@@ -159,7 +165,7 @@ export default function Tanda() {
                 <div className="item-acc">
                   <span className={`temp ${nivelTemp(r.temperatura)}`}>{r.temperatura}</span>
                   {wa && opera && <a href={wa} target="_blank" rel="noreferrer" onClick={() => !ya && marcarLead(r)}><button className="chico">{ya ? "Enviado" : "Enviar"}</button></a>}
-                  {opera && <Descartar relationId={r.id} nombre={nombre1(r.nombre)} alCambiar={() => setLeads((l) => l.filter((x) => x.id !== r.id))} />}
+                  {opera && <Descartar relationId={r.id} embudo="vendedores_motivados" nombre={nombre1(r.nombre)} alCambiar={() => setLeads((l) => l.filter((x) => x.id !== r.id))} />}
                 </div>
               </div>
             );
@@ -174,7 +180,7 @@ export default function Tanda() {
               <select value={cuantas} onChange={(e) => setCuantas(Number(e.target.value))} aria-label="Cantidad">{[5, 10, 15, 20].map((n) => <option key={n} value={n}>{n}</option>)}</select>
             </div>
           </div>
-          <p className="sub chico">Sin contactar, con WhatsApp, las de más cartera primero. La zona rota cada día por el corredor norte y la Comuna 12.</p>
+          <p className="sub chico">Sin contactar, con WhatsApp, las de más cartera primero. La zona rota cada día por el corredor norte y la Comuna 12. Cuentan como contactos en frío.</p>
           {inmos.map((o) => {
             const wa = waLink(o.whatsapp, msgInmo(o)); const ya = hechos.has(o.id);
             return (

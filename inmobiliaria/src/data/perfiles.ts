@@ -1,5 +1,7 @@
-// Los cinco perfiles de vendedor de CIRE (ángulos de la pauta: HERENCIA, ARREGLO, EMBARGO, 48HS) más uno informativo
+// Los perfiles de vendedor de CIRE (ángulos de la pauta: HERENCIA, ARREGLO, EMBARGO, 48HS) más uno informativo
 // sobre documentación (PAPELES), que reemplaza a "Es la casa de mis viejos" (Mati, 06/12: los dolores se repetían).
+// 13/12: se suman el vendedor frustrado (A5: publicada sin ofertas o inversión que no funcionó) y la inmobiliaria
+// o colega que trae la propiedad de un cliente (A6). "Es mi caso" en A6 marca en la ficha que carga una inmobiliaria.
 // Cada perfil: con qué se identifica la persona, su dolor en sus palabras, la respuesta en una palabra
 // y las preguntas que más se repiten. Las dos primeras de cada perfil se muestran al lado de su título;
 // todas van a la sección de preguntas frecuentes y al JSON-LD.
@@ -15,6 +17,7 @@ export type Perfil = {
   palabra: string;     // la respuesta de CIRE en una palabra
   solucion: string;    // qué hacemos, en una frase
   documentos?: string[]; // solo el perfil de documentación: checklist en lugar de las preguntas
+  boton?: string;        // texto del botón si no es "Es mi caso"
   faqs: Faq[];
 };
 
@@ -149,6 +152,57 @@ export const PERFILES: Perfil[] = [
         question: "¿Pagan en dólares?",
         answer:
           "Sí, la oferta es en dólares y queda por escrito, con el precio, la forma de pago y los plazos.",
+      },
+    ],
+  },
+  {
+    id: "frustrado",
+    angulo: "NOSEVENDE",
+    arquetipo: "Está publicada y no se vende",
+    dolor: "Lleva meses publicada y no llegan ofertas, o llegan muy bajas. Cada uno te da una opinión distinta sobre el precio. O fue una inversión que no funcionó y ya te cansaste.",
+    palabra: "Elegís",
+    solucion: "Te damos dos caminos: te la compramos o la vendemos con pauta y video, en exclusiva. En la visita los evaluamos con vos y elegís.",
+    faqs: [
+      {
+        question: "Mi propiedad lleva meses publicada y no se vende: ¿qué puedo hacer?",
+        answer:
+          "Te proponemos dos caminos. Uno: te la compramos nosotros, con una oferta por escrito y en dólares 48 horas después de la visita. Dos: la vendemos con pauta publicitaria y video, en exclusiva. En la visita miramos la propiedad, el precio y cómo se está mostrando, y elegís el camino que más te sirva.",
+      },
+      {
+        question: "Compré para invertir y no me funcionó: ¿me la compran?",
+        answer:
+          "La analizamos como cualquier otra: departamentos, PH y casas en CABA. Si los números de la inversión no cerraron, podemos comprarla como está o venderla con pauta y video en exclusiva. Lo vemos en la visita y la oferta escrita en dólares sale 48 horas después.",
+      },
+      {
+        question: "¿Por qué no llegan ofertas por mi propiedad?",
+        answer:
+          "Casi siempre es una mezcla de precio, estado y cómo se muestra. En los portales tu propiedad compite con cientos parecidas y, si el precio o el estado no acompañan, nadie llama. En la visita te decimos lo que vemos, con criterio de arquitectos, y qué camino tiene más sentido: venderla con pauta y video o que te la compremos.",
+      },
+    ],
+  },
+  {
+    id: "inmobiliaria",
+    angulo: "COLEGA",
+    arquetipo: "Soy inmobiliaria o corredor",
+    dolor: "Tenés una propiedad que no rota o un propietario que necesita vender rápido, y tus compradores no la toman.",
+    palabra: "Respondemos",
+    solucion: "Somos comprador directo: te decimos rápido si podemos comprar y respetamos tu comisión. Si aplica, coordinamos la visita con vos.",
+    boton: "Traigo una propiedad",
+    faqs: [
+      {
+        question: "Soy inmobiliaria: ¿respetan mi comisión?",
+        answer:
+          "Sí. Si nos traés la propiedad de un cliente, respetamos tu comisión. Lo hablamos desde la primera conversación para que quede claro para todos.",
+      },
+      {
+        question: "¿Qué propiedades les puedo acercar?",
+        answer:
+          "Departamentos, PH y casas en CABA, sobre todo los que no rotan: herencias, deudas o embargos, mucha obra o dueños que necesitan vender rápido. Embargadas sí; ocupadas, no. Fuera de CABA no compramos. La oferta escrita en dólares sale 48 horas después de la visita.",
+      },
+      {
+        question: "¿Necesito exclusiva o autorización del dueño?",
+        answer:
+          "No necesitás exclusiva para acercarnos la propiedad. Sí necesitamos que el dueño esté al tanto y quiera vender: en la ficha te preguntamos si tenés su autorización. Para firmar tienen que estar todos los titulares.",
       },
     ],
   },

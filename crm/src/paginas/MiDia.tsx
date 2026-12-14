@@ -7,6 +7,8 @@ import { UNIDADES, fecha, supabase, usd, waLink, type Unidad, hoyBA, diaBA, trae
 import { puedeOperar, useYo } from "../main";
 import Registro, { type ContextoRegistro } from "../componentes/Registro";
 import Temperatura, { hace } from "../componentes/Temperatura";
+import Rutina from "../componentes/Rutina";
+import { exigeProximoPaso } from "../captacion";
 
 type Rel = { id: string; contact_id: string; nombre: string; telefono: string | null; barrio: string | null; unidad: Unidad; embudo: string; etapa: string; estado: string;
   responsable: string | null; created_at: string; primer_contacto_at: string | null; ultima_gestion: string | null; temperatura: number; situacion: string | null; urgencia_form: string | null; semaforo_desc: string | null };
@@ -22,18 +24,30 @@ export default function MiDia() {
   const [ofertas, setOfertas] = useState<any[]>([]);
   const [registro, setRegistro] = useState<ContextoRegistro | null>(null);
   const [verTodos, setVerTodos] = useState(false);
+  const [vencidasSla, setVencidasSla] = useState<any[]>([]);
+  const [sinProximo, setSinProximo] = useState<any[]>([]);
 
   const cargar = async () => {
     let qt = supabase.from("crm_tareas").select("*, crm_contacts(nombre,telefono)").eq("hecha", false).lte("vence", new Date(Date.now() + 7 * 864e5).toISOString()).order("vence");
     if (!equipo) qt = qt.eq("responsable", yo.clave);
     const [t, r, o] = await Promise.all([
       qt,
-      traerTodo(() => supabase.from("crm_vista_relaciones").select("id,contact_id,nombre,telefono,barrio,unidad,embudo,etapa,estado,responsable,created_at,primer_contacto_at,ultima_gestion,temperatura,situacion,urgencia_form,semaforo_desc").order("id").neq("estado", "descartado")),
+      traerTodo(() => supabase.from("crm_vista_relaciones").select("id,contact_id,nombre,telefono,barrio,unidad,embudo,etapa,estado,responsable,created_at,primer_contacto_at,ultima_gestion,temperatura,situacion,urgencia_form,semaforo_desc,proximo_paso_fecha,baja_at").order("id").neq("estado", "descartado")),
       supabase.from("crm_ofertas").select("*").in("estado", ["enviada", "negociando", "contraoferta"]).order("vence"),
     ]);
     setTareas(t.data || []);
     setRels(((r.data as Rel[]) || []).filter((x) => puedeOperar(yo, x.unidad) && (equipo || !x.responsable || x.responsable === yo.clave)));
     setOfertas(o.data || []);
+    // Tiempo máximo por etapa: solo cuenta desde la fecha de arranque (antes de eso lo limpia el barrido)
+    const [{ data: par }, { data: sla }] = await Promise.all([
+      supabase.from("crm_parametros").select("valor").eq("clave", "sla_desde").maybeSingle(),
+      supabase.from("crm_vista_sla").select("relation_id,contact_id,etapa,etapa_desde,vence,responsable,responsable_sla").eq("vencida", true),
+    ]);
+    const desde = par?.valor ? String(par.valor).replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : null;
+    const mias = (x: any) => equipo || (x.responsable_sla === "mati" ? yo.clave === "mati" : x.responsable === yo.clave || !x.responsable);
+    setVencidasSla((sla || []).filter((x: any) => (!desde || (x.etapa_desde || "") >= desde) && mias(x)));
+    const vend = ((r.data as any[]) || []).filter((x) => x.embudo === "vendedores_motivados" && !["nuevo"].includes(x.etapa) && exigeProximoPaso(x.etapa) && !x.proximo_paso_fecha && (equipo || x.responsable === yo.clave));
+    setSinProximo(vend);
   };
   useEffect(() => { cargar(); }, [equipo]);
 
@@ -53,11 +67,11 @@ export default function MiDia() {
   const proximas = tareas.filter((t) => new Date(t.vence) > finHoy());
   const sinContactar = rels.filter((r) => !r.primer_contacto_at && r.etapa === "nuevo").sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
   const recientes = sinContactar.filter((r) => Date.now() - +new Date(r.created_at) < 3 * 864e5);
-  const enCurso = ["contactado", "descubrimiento", "calificado", "visita", "oferta_enviada", "negociacion", "reserva", "reunion", "interesado", "comprometido", "llamada_agendada", "asistio", "propuesta"];
+  const enCurso = ["contactado", "descubrimiento", "reunion_familiar", "calificado", "visita", "oferta_enviada", "propuesta_exclusiva", "negociacion", "reserva", "reunion", "interesado", "comprometido", "llamada_agendada", "asistio", "propuesta"];
   const estancados = rels.filter((r) => enCurso.includes(r.etapa) && (!r.ultima_gestion || Date.now() - +new Date(r.ultima_gestion) > 7 * 864e5)).sort((a, b) => b.temperatura - a.temperatura);
   const conTareaAbierta = new Set(tareas.map((t) => t.contact_id));
   const tanda = rels
-    .filter((r) => r.telefono && ["nuevo", "contactado", "descubrimiento"].includes(r.etapa) && !conTareaAbierta.has(r.contact_id) && (!r.ultima_gestion || Date.now() - +new Date(r.ultima_gestion) > 7 * 864e5))
+    .filter((r: any) => r.telefono && !r.baja_at && ["contactado", "descubrimiento", "reunion_familiar"].includes(r.etapa) && !conTareaAbierta.has(r.contact_id) && (!r.ultima_gestion || Date.now() - +new Date(r.ultima_gestion) > 7 * 864e5))
     .sort((a, b) => b.temperatura - a.temperatura || +new Date(b.created_at) - +new Date(a.created_at))
     .slice(0, 5);
   const hoyIso = hoyBA();
@@ -99,7 +113,12 @@ export default function MiDia() {
       <CarteraSinAtender alCambiar={cargar} />
 
       <div className="kpis">
+        <Rutina usuario={yo.clave} equipo={equipo} />
+      </div>
+      <div className="kpis">
         <div className={`kpi-mini ${vencidas.length ? "rojo" : ""}`}><b>{vencidas.length}</b><span>tareas vencidas</span></div>
+        <div className={`kpi-mini ${vencidasSla.length ? "rojo" : ""}`} title="Oportunidades que pasaron el tiempo máximo de su etapa"><b>{vencidasSla.length}</b><span>etapas vencidas</span></div>
+        <div className={`kpi-mini ${sinProximo.length ? "naranja" : ""}`} title="Vendedores abiertos sin próximo paso con fecha"><b>{sinProximo.length}</b><span>sin próximo paso</span></div>
         <div className="kpi-mini"><b>{hoy.length}</b><span>para hoy</span></div>
         <div className={`kpi-mini ${recientes.length ? "naranja" : ""}`}><b>{recientes.length}</b><span>leads nuevos sin contactar</span></div>
         <div className="kpi-mini"><b>{estancados.length}</b><span>estancados +7 días</span></div>
@@ -121,7 +140,7 @@ export default function MiDia() {
                   <div className="item-acc">
                     {waLink(r.telefono) && <a href={waLink(r.telefono, `Hola ${r.nombre.split(" ")[0]}, te escribo de CIRE por la consulta que dejaste.`)!} target="_blank" rel="noreferrer"><button className="chico">WhatsApp</button></a>}
                     <button className="chico primario" onClick={() => abrir(r.contact_id, r.nombre, r.telefono, undefined, "llamada", r)}>Registrar</button>
-                    <Descartar relationId={r.id} nombre={r.nombre.split(" ")[0]} alCambiar={cargar} />
+                    <Descartar relationId={r.id} embudo={r.embudo} nombre={r.nombre.split(" ")[0]} alCambiar={cargar} />
                   </div>
                 </div>
               ))}
@@ -140,7 +159,7 @@ export default function MiDia() {
 
         <div>
           <section className="panel destacado">
-            <h2>Tanda de prospección del día <small>5 recontactos · bloque 9 a 11</small></h2>
+            <h2>Recontactos del día <small>5 recontactos · bloque 10:30 a 12 · <Link to="/tanda">secuencias, nutrición y barrido en la Tanda</Link></small></h2>
             {tanda.map((r, i) => (
               <div className="item" key={r.id}>
                 <span className="numero">{i + 1}</span>
@@ -152,13 +171,27 @@ export default function MiDia() {
                 <div className="item-acc">
                   <Temperatura t={r.temperatura} />
                   {waLink(r.telefono) && <a href={waLink(r.telefono)!} target="_blank" rel="noreferrer"><button className="chico">WhatsApp</button></a>}
-                  <Descartar relationId={r.id} nombre={r.nombre.split(" ")[0]} alCambiar={cargar} />
+                  <Descartar relationId={r.id} embudo={r.embudo} nombre={r.nombre.split(" ")[0]} alCambiar={cargar} />
                   <button className="chico primario" onClick={() => abrir(r.contact_id, r.nombre, r.telefono, undefined, "llamada", r)}>Registrar</button>
                 </div>
               </div>
             ))}
             {!tanda.length && <p className="sub">No hay contactos para recontactar en tus unidades.</p>}
           </section>
+
+          {(vencidasSla.length > 0 || sinProximo.length > 0) && (
+            <section className="panel">
+              <h2>Tiempos y próximos pasos <small>regla: ningún lead abierto sin próximo paso con fecha</small></h2>
+              {vencidasSla.slice(0, 10).map((x) => {
+                const r = rels.find((y) => y.id === x.relation_id);
+                return <div className="item" key={x.relation_id}><div className="item-txt"><Link to={`/contactos/${x.contact_id}?rel=${x.relation_id}`} className="item-nombre">{r?.nombre || "Contacto"}</Link><small className="alerta">{x.etapa.replace(/_/g, " ")}: venció {hace(x.vence)}</small></div></div>;
+              })}
+              {sinProximo.slice(0, 10).map((r) => (
+                <div className="item" key={"p" + r.id}><div className="item-txt"><Link to={`/contactos/${r.contact_id}?rel=${r.id}`} className="item-nombre">{r.nombre}</Link><small className="sub">{r.etapa.replace(/_/g, " ")}: sin próximo paso</small></div>
+                  <div className="item-acc"><button className="chico" onClick={() => abrir(r.contact_id, r.nombre, r.telefono, undefined, "llamada", r)}>Registrar</button></div></div>
+              ))}
+            </section>
+          )}
 
           {ofertasAtencion.length > 0 && (
             <section className="panel">

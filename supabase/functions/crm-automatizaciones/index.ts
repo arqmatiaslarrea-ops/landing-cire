@@ -1,5 +1,6 @@
 // Automatizaciones del CRM. La dispara pg_cron (sin consumo de IA):
-// - "ciclo" cada 5 min: secuencias, envíos aprobados, recordatorios de reuniones (24 h, 1 h y 15 min) y avisos de handoff.
+// - "ciclo" cada 5 min: secuencias, envíos aprobados, recordatorios de reuniones (24 h, 1 h y 15 min), avisos de handoff,
+//   etapas vencidas (tarea roja y aviso a Mati a la segunda) y pase a nutrición de los que no respondieron.
 // - "aviso_tanda" L a V 8:55: tanda de 5 recontactos, alertas del día y compradores nuevos.
 // - "reporte_semanal" lunes 8:00: actividad propia y de los socios, solo a Mati.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
@@ -167,6 +168,28 @@ async function secuencias() {
   }
 }
 
+// Tiempo máximo por etapa (crm_etapas_sla). Vencida una vez: tarea roja a quien lleva la etapa. Vencida dos veces: aviso a Mati.
+// Solo cuenta lo que entró a su etapa desde el parámetro sla_desde (lo anterior lo limpia el barrido).
+const NOMBRE_ETAPA: Record<string, string> = { nuevo: "Nuevo", intentando_contactar: "Intentando contactar", contactado: "Contactado", descubrimiento: "Descubrimiento", reunion_familiar: "Reunión familiar", calificado: "Motivación detectada", visita: "Visita", oferta_enviada: "Oferta enviada", propuesta_exclusiva: "Propuesta de exclusiva", negociacion: "Negociación", reserva: "Reserva / contrato" };
+async function etapasVencidas() {
+  const { data: par } = await sb.from("crm_parametros").select("valor").eq("clave", "sla_desde").maybeSingle();
+  const desde = par?.valor ? String(par.valor).replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") + "T00:00:00-03:00" : null;
+  if (!desde || Date.now() < new Date(desde).getTime()) return;
+  const { data: vs } = await sb.from("crm_vista_sla").select("*").eq("vencida", true).gte("etapa_desde", desde).limit(500);
+  for (const v of vs || []) {
+    const resp = v.responsable_sla === "mati" ? "mati" : v.responsable;
+    await tareaUnica(v.contact_id, v.relation_id, v.unidad, `Etapa vencida (${NOMBRE_ETAPA[v.etapa] || v.etapa}): ${v.sale_cuando || "mover o dejar el próximo paso"}`, resp, "revisar", "alta");
+    if (v.vencida2) {
+      const { data: c } = await sb.from("crm_contacts").select("nombre").eq("id", v.contact_id).maybeSingle();
+      await sb.from("crm_notificaciones").upsert({ para: "mati", tipo: "alerta", titulo: `Etapa vencida dos veces: ${c?.nombre || "un vendedor"}`, detalle: `${NOMBRE_ETAPA[v.etapa] || v.etapa} desde ${HORA(v.etapa_desde)}${v.responsable ? ` · lo lleva ${v.responsable}` : ""}`, link: `/contactos/${v.contact_id}?rel=${v.relation_id}`, clave_unica: `sla2:${v.relation_id}:${v.etapa_desde}` }, { onConflict: "clave_unica", ignoreDuplicates: true });
+    }
+  }
+}
+async function nutricionAutomatica() {
+  const { error } = await sb.rpc("crm_nutricion_automatica");
+  if (error) throw new Error(error.message);
+}
+
 async function recordatorios() {
   const ahora = Date.now();
   const { data: rs } = await sb.from("crm_reuniones").select("*, crm_contacts(nombre,email,telefono)").in("estado", ["agendada", "confirmada", "no_asistio"]).gte("inicio", new Date(ahora - 3 * 864e5).toISOString());
@@ -222,7 +245,7 @@ async function avisoTanda() {
   const rels: any[] = [];
   for (let desde = 0; desde < 20000; desde += 1000) {
     const { data } = await sb.from("crm_vista_relaciones").select("contact_id,nombre,telefono,barrio,situacion,unidad,etapa,estado,temperatura,ultima_gestion")
-      .in("etapa", ["nuevo", "contactado", "descubrimiento"]).neq("estado", "descartado").not("telefono", "is", null).order("id").range(desde, desde + 999);
+      .in("etapa", ["contactado", "descubrimiento", "reunion_familiar"]).neq("estado", "descartado").not("telefono", "is", null).is("baja_at", null).order("id").range(desde, desde + 999);
     rels.push(...(data || []));
     if (!data || data.length < 1000) break;
   }
@@ -242,8 +265,26 @@ async function avisoTanda() {
   const { count: compr } = await sb.from("crm_relations").select("id", { count: "exact", head: true }).eq("embudo", "compradores").eq("etapa", "nuevo").neq("estado", "descartado");
   const bloqueAlertas = (alertas || []).length ? `<h3 style="margin:18px 0 6px">Alertas de hoy</h3><ul>${(alertas || []).map((a: any) => `<li><b>${esc(a.titulo)}</b>${a.detalle ? `<br><span style="color:#5f6b6f">${esc(a.detalle)}</span>` : ""}${a.link ? ` <a href="${CRM}${a.link}">Abrir</a>` : ""}</li>`).join("")}</ul>` : "";
   const bloqueCompr = compr ? `<p>Compradores de campañas sin contactar: <b>${compr}</b>. <a href="${CRM}/compradores">Ver compradores</a></p>` : "";
+  // Rutina 5+5+5 de ayer (en lugar del plan 260) y lo que espera hoy en la Tanda
+  const diaAR = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+  const ayer = new Date(Date.now() - 864e5); while ([0, 6].includes(new Date(diaAR(ayer) + "T12:00:00").getDay())) ayer.setDate(ayer.getDate() - 1);
+  const { data: rut } = await sb.rpc("crm_rutina", { p_desde: diaAR(ayer), p_hasta: diaAR(ayer) });
+  const { data: us } = await sb.from("crm_usuarios").select("clave,nombre");
+  const nom = (k: string) => String((us || []).find((u: any) => u.clave === k)?.nombre || k).split(" ")[0];
+  const cel = (n: number) => `<td style="padding:4px 10px;text-align:right;${n < 5 ? "color:#d9430f;font-weight:bold" : ""}">${n}/5</td>`;
+  const bloqueRutina = `<h3 style="margin:18px 0 6px">Rutina 5+5+5 de ayer</h3>${(rut || []).length ? `<table style="font-size:14px"><tr><th style="text-align:left">Persona</th><th>Ofertas</th><th>Recontactos</th><th>En frío</th></tr>${(rut || []).map((f: any) => `<tr><td>${esc(nom(f.usuario))}</td>${cel(Number(f.ofertas))}${cel(Number(f.recontactos))}${cel(Number(f.frio))}</tr>`).join("")}</table>` : "<p>Nadie registró gestiones de la rutina.</p>"}`;
+  const finHoy = new Date(diaAR(new Date()) + "T23:59:59-03:00").toISOString();
+  const [{ count: toques }, { count: intentando }, { count: nuevos }] = await Promise.all([
+    sb.from("crm_vista_relaciones").select("id", { count: "exact", head: true }).eq("etapa", "nutricion").neq("estado", "descartado").lte("proximo_paso_fecha", finHoy).is("baja_at", null),
+    sb.from("crm_relations").select("id", { count: "exact", head: true }).eq("embudo", "vendedores_motivados").eq("etapa", "intentando_contactar").neq("estado", "descartado"),
+    sb.from("crm_relations").select("id", { count: "exact", head: true }).eq("embudo", "vendedores_motivados").eq("etapa", "nuevo").neq("estado", "descartado").gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()),
+  ]);
+  const { data: rg } = await sb.from("crm_sondas_rangos").select("updated_at").order("updated_at", { ascending: false }).limit(1);
+  const lunes = new Date(diaAR(new Date()) + "T00:00:00-03:00"); lunes.setDate(lunes.getDate() - ((new Date(diaAR(new Date()) + "T12:00:00").getDay() + 6) % 7));
+  const rangosViejos = !rg?.length || new Date(rg[0].updated_at) < lunes;
+  const bloqueHoy = `<h3 style="margin:18px 0 6px">Hoy en la Tanda</h3><ul><li>Vendedores nuevos para el primer mensaje: <b>${nuevos ?? 0}</b> · intentando contactar: <b>${intentando ?? 0}</b></li><li>Toques de nutrición que vencen hoy: <b>${toques ?? 0}</b></li></ul>${rangosViejos ? `<p style="color:#d9430f"><b>Los rangos de sonda no se revisaron esta semana.</b> Sin rango, el captador no puede tirar números: <a href="${CRM}/captacion">cargalos en Captación</a>.</p>` : ""}`;
   const mati = await emailDe("mati");
-  if (mati && (tanda.length || bloqueAlertas)) await mail(mati, "Seguimiento de hoy: tanda, alertas y compradores", envolver(`<p>Buen día. Estos son los 5 recontactos de hoy, ordenados por temperatura:</p><table>${filas}</table><p>La tanda completa de WhatsApp (vendedores e inmobiliarias) está en <a href="${CRM}/tanda">Tanda de WhatsApp</a>. Registrá cada gestión en <a href="${CRM}">Mi día</a>. Recordá: si no hubo número, no cuenta como oferta.</p>${bloqueCompr}${bloqueAlertas}`));
+  if (mati && (tanda.length || bloqueAlertas || toques || nuevos || intentando)) await mail(mati, "Seguimiento de hoy: rutina, tanda y alertas", envolver(`<p>Buen día.</p>${bloqueRutina}${bloqueHoy}<p>Estos son los 5 recontactos de hoy, ordenados por temperatura:</p><table>${filas}</table><p>La tanda completa (secuencias por avatar, nutrición, barrido e inmobiliarias) está en <a href="${CRM}/tanda">Tanda de WhatsApp</a>. Registrá cada gestión en <a href="${CRM}">Mi día</a>. Recordá: si no hubo número, no cuenta como oferta.</p>${bloqueCompr}${bloqueAlertas}`));
 }
 
 async function reporteSemanal() {
@@ -256,7 +297,9 @@ async function reporteSemanal() {
     sb.from("crm_ofertas").select("responsable,monto_usd,fecha,cuenta_plan_260").gte("fecha", desde.slice(0, 10)),
     sb.from("crm_reuniones").select("responsable,estado,inicio").gte("inicio", desde),
   ]);
-  const { count: plan } = await sb.from("crm_ofertas").select("id", { count: "exact", head: true }).eq("cuenta_plan_260", true);
+  const diaAR = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+  const { data: rut } = await sb.rpc("crm_rutina", { p_desde: diaAR(new Date(Date.now() - 7 * 864e5)), p_hasta: diaAR(new Date(Date.now() - 864e5)) });
+  const deRutina = (clave: string) => (rut || []).find((f: any) => f.usuario === clave) || { ofertas: 0, recontactos: 0, frio: 0 };
   const filas = (us || []).map((u: any) => {
     const a = (acts || []).filter((x: any) => x.autor === u.clave);
     const t = (tareas || []).filter((x: any) => x.responsable === u.clave);
@@ -264,11 +307,11 @@ async function reporteSemanal() {
     const resp = r.filter((x: any) => x.primer_contacto_at).map((x: any) => (new Date(x.primer_contacto_at).getTime() - new Date(x.created_at).getTime()) / 6e4);
     const prom = resp.length ? Math.round(resp.reduce((s: number, v: number) => s + v, 0) / resp.length) : null;
     const cel = (v: unknown) => `<td style="padding:6px 10px;border-bottom:1px solid #dfe3e2;text-align:right">${v}</td>`;
-    return `<tr><td style="padding:6px 10px;border-bottom:1px solid #dfe3e2"><b>${esc(u.nombre)}</b></td>${cel(new Set(a.map((x: any) => x.contact_id)).size)}${cel(a.filter((x: any) => x.tipo === "llamada").length)}${cel(a.filter((x: any) => x.tipo === "whatsapp").length)}${cel(a.filter((x: any) => x.tipo === "cambio_etapa").length)}${cel(t.filter((x: any) => x.hecha && x.hecha_at >= desde).length)}${cel(t.filter((x: any) => !x.hecha && new Date(x.vence) < new Date()).length)}${cel(r.length)}${cel(prom == null ? "—" : prom < 60 ? prom + " min" : Math.round(prom / 60) + " h")}${cel((ofs || []).filter((x: any) => x.responsable === u.clave).length)}${cel((reus || []).filter((x: any) => x.responsable === u.clave && x.estado === "realizada").length)}</tr>`;
+    return `<tr><td style="padding:6px 10px;border-bottom:1px solid #dfe3e2"><b>${esc(u.nombre)}</b></td>${cel(new Set(a.map((x: any) => x.contact_id)).size)}${cel(a.filter((x: any) => x.tipo === "llamada").length)}${cel(a.filter((x: any) => x.tipo === "whatsapp").length)}${cel(a.filter((x: any) => x.tipo === "cambio_etapa").length)}${cel(t.filter((x: any) => x.hecha && x.hecha_at >= desde).length)}${cel(t.filter((x: any) => !x.hecha && new Date(x.vence) < new Date()).length)}${cel(r.length)}${cel(prom == null ? "—" : prom < 60 ? prom + " min" : Math.round(prom / 60) + " h")}${cel((ofs || []).filter((x: any) => x.responsable === u.clave).length)}${cel((reus || []).filter((x: any) => x.responsable === u.clave && x.estado === "realizada").length)}${cel(`${deRutina(u.clave).ofertas}/25`)}${cel(`${deRutina(u.clave).recontactos}/25`)}${cel(`${deRutina(u.clave).frio}/25`)}</tr>`;
   }).join("");
-  const cab = ["Persona", "Contactos gestionados", "Llamadas", "WhatsApp", "Avances de etapa", "Tareas hechas", "Tareas vencidas", "Leads nuevos", "1.ª respuesta prom.", "Ofertas", "Reuniones hechas"].map((h) => `<th style="text-align:left;padding:6px 10px;font-size:12px;color:#5f6b6f">${h}</th>`).join("");
+  const cab = ["Persona", "Contactos gestionados", "Llamadas", "WhatsApp", "Avances de etapa", "Tareas hechas", "Tareas vencidas", "Leads nuevos", "1.ª respuesta prom.", "Ofertas", "Reuniones hechas", "5+5+5 ofertas", "5+5+5 recontactos", "5+5+5 en frío"].map((h) => `<th style="text-align:left;padding:6px 10px;font-size:12px;color:#5f6b6f">${h}</th>`).join("");
   const mati = await emailDe("mati");
-  if (mati) await mail(mati, "Reporte semanal del equipo (solo para vos)", envolver(`<p>Semana cerrada al ${HORA(new Date())}. Este reporte llega solo a vos.</p><table style="border-collapse:collapse;font-size:13px"><tr>${cab}</tr>${filas}</table><p>Plan 260: <b>${plan ?? 0}</b> ofertas con número desde el 5/10. Leads nuevos de la semana: ${(rels || []).length}.</p><p><a href="${CRM}/tablero">Ver el tablero completo</a></p>`));
+  if (mati) await mail(mati, "Reporte semanal del equipo (solo para vos)", envolver(`<p>Semana cerrada al ${HORA(new Date())}. Este reporte llega solo a vos.</p><table style="border-collapse:collapse;font-size:13px"><tr>${cab}</tr>${filas}</table><p>La rutina 5+5+5 pide 25 de cada una por semana y por persona (5 por día hábil). Leads nuevos de la semana: ${(rels || []).length}.</p><p><a href="${CRM}/tablero">Ver el tablero completo</a></p>`));
 }
 
 Deno.serve(async (req) => {
@@ -278,7 +321,7 @@ Deno.serve(async (req) => {
   activos = null;
   const errores: string[] = [];
   const correr = async (n: string, f: () => Promise<void>) => { try { await f(); } catch (e) { errores.push(`${n}: ${(e as Error).message}`); } };
-  if (tarea === "ciclo") { await correr("secuencias", secuencias); await correr("recordatorios", recordatorios); }
+  if (tarea === "ciclo") { await correr("secuencias", secuencias); await correr("recordatorios", recordatorios); await correr("etapas_vencidas", etapasVencidas); await correr("nutricion", nutricionAutomatica); }
   if (tarea === "aviso_tanda") await correr("aviso_tanda", avisoTanda);
   if (tarea === "reporte_semanal") await correr("reporte", reporteSemanal);
   if (errores.length) console.error(errores);

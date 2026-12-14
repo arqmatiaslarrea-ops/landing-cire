@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { EMBUDOS, UNIDADES, fecha, supabase, type Unidad, traerTodo } from "../config";
+import { EMBUDOS, UNIDADES, fecha, supabase, type Unidad, traerTodo, diaBA, hoyBA } from "../config";
+import { RUTINA_META, lunesDe } from "../captacion";
 
 type Rel = { unidad: Unidad; embudo: string; etapa: string; estado: string; created_at: string; proximo_paso: string | null; contact_id: string; origen: string | null; responsable: string | null; primer_contacto_at: string | null };
 type Oferta = { fecha: string; monto_usd: number; cuenta_plan_260: boolean; etapa_loacc: string };
@@ -24,6 +25,7 @@ export default function Inicio() {
   const [recientes, setRecientes] = useState<any[]>([]);
   const [acts, setActs] = useState<{ autor: string; contact_id: string }[]>([]);
   const [usuarios, setUsuarios] = useState<{ clave: string; nombre: string }[]>([]);
+  const [rutina, setRutina] = useState<{ usuario: string; ofertas: number; recontactos: number; frio: number }[]>([]);
 
   useEffect(() => {
     traerTodo(() => supabase.from("crm_relations").select("unidad,embudo,etapa,estado,created_at,proximo_paso,contact_id,origen,responsable,primer_contacto_at").order("id")).then(({ data }) => setRels((data as Rel[]) || []));
@@ -31,11 +33,14 @@ export default function Inicio() {
     supabase.from("crm_activities").select("created_at,tipo,unidad,detalle,contact_id,crm_contacts(nombre)").in("tipo", ["formulario_web", "sin_accion_post_formulario"]).order("created_at", { ascending: false }).limit(8).then(({ data }) => setRecientes(data || []));
     traerTodo(() => supabase.from("crm_activities").select("autor,contact_id").order("id").gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString()).not("autor", "in", "(sistema,fathom)")).then(({ data }) => setActs(data || []));
     supabase.from("crm_usuarios").select("clave,nombre").then(({ data }) => setUsuarios(data || []));
+    supabase.rpc("crm_rutina", { p_desde: diaBA(lunesDe(new Date())), p_hasta: hoyBA() }).then(({ data }) => setRutina((data as any[]) || []));
   }, []);
 
   const hace = (dias: number) => Date.now() - dias * 864e5;
-  const plan = ofertas.filter((o) => o.cuenta_plan_260).length;
-  const meta = metaPlan260();
+  // Rutina 5+5+5 de la semana (reemplaza al plan 260, descartado el 13/12): meta por persona y día hábil
+  const habiles = Math.max(1, Math.min(5, ((new Date().getDay() + 6) % 7) + 1));
+  const sem = (k: "ofertas" | "recontactos" | "frio") => rutina.reduce((x, f) => x + Number(f[k] || 0), 0);
+  const metaSem = (k: "ofertas" | "recontactos" | "frio") => RUTINA_META[k] * habiles * Math.max(1, rutina.length);
   const r30 = rels.filter((x) => new Date(x.created_at).getTime() > hace(30));
   const resp = r30.filter((x) => x.primer_contacto_at).map((x) => (+new Date(x.primer_contacto_at!) - +new Date(x.created_at)) / 6e4).sort((a, b) => a - b);
   const mediana = resp.length ? resp[Math.floor(resp.length / 2)] : null;
@@ -50,10 +55,10 @@ export default function Inicio() {
 
       <div className="grilla">
         <div className="tarjeta kpi">
-          <div className="titulo">Plan 260 · ofertas con número</div>
-          <div className="valor">{plan} <small>/ 260</small></div>
-          <div className="barra"><i style={{ width: `${(plan / 260) * 100}%` }} /></div>
-          <small>A la fecha el anotador pedía {meta}. {plan < meta ? <span className="alerta">Faltan {meta - plan}.</span> : "Al día."}</small>
+          <div className="titulo">Rutina 5+5+5 · esta semana</div>
+          <div className="valor">{sem("ofertas")} <small>ofertas / {metaSem("ofertas")}</small></div>
+          <div className="barra"><i style={{ width: `${Math.min(100, (sem("ofertas") / metaSem("ofertas")) * 100)}%` }} /></div>
+          <small>Recontactos {sem("recontactos")}/{metaSem("recontactos")} · en frío {sem("frio")}/{metaSem("frio")}{rutina.length > 1 ? ` · ${rutina.length} personas` : ""}</small>
         </div>
         {(Object.keys(UNIDADES) as Unidad[]).map((u) => {
           const r = rels.filter((x) => x.unidad === u);
