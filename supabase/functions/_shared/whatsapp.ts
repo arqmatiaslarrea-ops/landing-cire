@@ -31,7 +31,10 @@ export async function ventanaAbierta(sb: SupabaseClient, contactId: string) {
 }
 
 // Consentimiento para escribirle primero (plantillas): lo marca el formulario de vendedores.
+// Si pidió la baja (crm_contacts.baja_at, BAJA por cualquier canal), no hay consentimiento que valga.
 export async function tieneConsentimiento(sb: SupabaseClient, contactId: string) {
+  const { data: c, error: e } = await sb.from("crm_contacts").select("baja_at").eq("id", contactId).maybeSingle();
+  if (!e && c?.baja_at) return false;
   const { data } = await sb.from("crm_contact_profiles").select("datos").eq("contact_id", contactId);
   return (data || []).some((p: any) => p.datos?.consent_whatsapp === true || /^(true|s[ií])$/i.test(String(p.datos?.consent_whatsapp ?? "")));
 }

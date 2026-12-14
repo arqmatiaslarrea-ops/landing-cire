@@ -10,7 +10,7 @@ Todo lo que entra y sale queda en la ficha del contacto (`crm_mensajes`).
 | `supabase/functions/_shared/whatsapp.ts` | Envío (texto o plantilla), formato de celular 549…, ventana de 24 h, consentimiento. Registra todo en `crm_mensajes`. |
 | `crm-whatsapp` (webhook) | Recibe mensajes, fotos y documentos; actualiza estados (entregado, leído, fallido con el código de Meta); pausa la secuencia y crea la tarea "contestar en 5 minutos". Verifica la firma sobre los bytes crudos y procesa en segundo plano. |
 | `crm-whatsapp-enviar` (nueva) | Botón "Enviar" de la ficha. Texto libre dentro de las 24 h desde el último mensaje del contacto; fuera de eso, solo plantilla y solo con consentimiento. |
-| `crm-automatizaciones` | La secuencia de vendedores sale por WhatsApp (plantilla) si la API está conectada, hay celular y el vendedor dio consentimiento en el formulario. Si no, sigue por mail. Misma regla de aprobación (3 tandas y paso revisado). |
+| `crm-automatizaciones` | Un paso de secuencia con `wa_plantilla` sale por WhatsApp (plantilla) si la API está conectada, hay celular y consentimiento (y no pidió la baja). Si no, sigue por mail. Misma regla de aprobación (3 tandas y paso revisado). Hoy la secuencia de vendedores está apagada: desde el 13/12 va como WhatsApp asistido desde la Tanda (`crm_guiones_wa`), así que este canal queda listo pero sin uso hasta que se decida mandar esos guiones por la API. |
 | `crm-notificar` | Aviso interno de lead nuevo con la plantilla `lead_nuevo_cire` y botón a la ficha. |
 | Migración `20261213200000_whatsapp_cloud_api.sql` | Columnas `crm_mensajes.error` y `crm_envios.plantilla`; plantilla por paso en la secuencia de vendedores. |
 | `docs/whatsapp-plantillas.json` | Las 7 plantillas para mandar a revisión de Meta. |
