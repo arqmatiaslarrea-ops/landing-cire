@@ -150,7 +150,7 @@ const CierreLlave = () => {
         <div className="container relative z-10 h-full flex flex-col justify-between pt-14 pb-28 md:pt-20 md:pb-14 pointer-events-none">
           <h2 id="cierre-titulo" className="titular-hero !text-[clamp(2.2rem,5vw,4.6rem)] !leading-[0.92] text-[#EFEFEF] max-w-[44rem]">
             <span className="block">Vos ponés el capital.</span>
-            <span className={`cl-respuesta block !text-primary ${resuelto ? "cl-respuesta--visible" : ""}`}>Nosotros, la obra y la llave.</span>
+            <span className={`cl-respuesta block !text-primary ${resuelto ? "cl-respuesta--visible" : ""}`}>Nosotros ponemos la llave.</span>
           </h2>
           <div
             className="max-w-xl transition-all duration-500"

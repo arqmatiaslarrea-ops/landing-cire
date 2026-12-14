@@ -6,6 +6,16 @@ const RIESGOS = [
   { titulo: "Tu capital queda inmovilizado", texto: "No se puede retirar a mitad de obra. Solo invertí lo que no vas a necesitar." },
 ];
 
+// Gráfico de profundidad (pedido de Mati, 13/12): precio en un eje, volumen de oportunidades en el otro.
+// Volumen ilustrativo: muestra la forma del embudo, no cantidades del CRM.
+const PROFUNDIDAD = [
+  { nivel: "Valor de mercado", sub: "todo lo publicado", ancho: 100, tono: "bg-[#1C1C1C]" },
+  { nivel: "Embudo Ranka 1", sub: "leads de las campañas", ancho: 60, tono: "bg-[#3F3F3F]" },
+  { nivel: "Embudo Ranka 2", sub: "calificados en el CRM", ancho: 34, tono: "bg-[#5F5F5F]" },
+  { nivel: "Embudo Ranka 3", sub: "visita y oferta", ancho: 16, tono: "bg-[#808080]" },
+  { nivel: "Precio de compra de CIRE", sub: "las que cierran", ancho: 6, tono: "bg-primary" },
+];
+
 const NO_ES = [
   "Necesitás el capital antes de 6 meses",
   "Buscás una renta mensual: lo tuyo es comprar para alquilar",
@@ -44,23 +54,41 @@ const Riesgos = () => (
           </p>
         </div>
         <figure className="border border-[#1C1C1C]/15 bg-[#E6E6E6] p-6 md:p-8">
-          <div className="space-y-5" aria-hidden="true">
-            <div>
-              <p className="text-sm font-bold text-[#1C1C1C]">Valor de mercado</p>
-              <div className="mt-2 h-11 bg-[#1C1C1C]" />
+          <p className="dato text-[#1C1C1C]">Profundidad del mercado</p>
+          <div className="mt-5 grid grid-cols-[3.2rem_1fr] gap-x-3">
+            {/* eje Y: precio, del valor de mercado al precio de compra */}
+            <div className="flex flex-col items-center text-center" aria-hidden="true">
+              <span className="text-[0.7rem] font-bold uppercase tracking-wide text-[#555]">Precio</span>
+              <span className="mt-2 text-sm font-extrabold text-[#1C1C1C] tabular-nums">100%</span>
+              <span className="relative my-1 w-[3px] flex-1 bg-primary">
+                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 border-x-[6px] border-t-[8px] border-x-transparent border-t-primary" />
+              </span>
+              <span className="mt-1 text-sm font-extrabold text-[#C73D08] tabular-nums">~70%</span>
             </div>
-            <div>
-              <p className="text-sm font-bold text-[#1C1C1C]">Precio de compra de CIRE</p>
-              <div className="mt-2 flex h-11">
-                <div className="w-[70%] bg-[#6A6A6A]" />
-                <div className="w-[30%] flex items-center justify-center bg-primary text-xs md:text-sm font-extrabold text-primary-foreground">~30%</div>
-              </div>
-              <div className="mt-2 flex">
-                <div className="w-[70%]" />
-                <p className="w-[30%] text-center text-xs md:text-sm font-bold text-[#C73D08] leading-tight">Margen de seguridad</p>
-              </div>
-            </div>
+            {/* eje X: volumen de oportunidades en cada nivel de precio */}
+            <ol className="space-y-3.5">
+              {PROFUNDIDAD.map((n) => (
+                <li key={n.nivel}>
+                  <p className="text-sm leading-tight">
+                    <span className="font-extrabold text-[#1C1C1C]">{n.nivel}</span>
+                    <span className="text-[#555]"> · {n.sub}</span>
+                  </p>
+                  <div className="mt-1.5 h-6 bg-[#1C1C1C]/[0.06]">
+                    <div className={`h-full ${n.tono}`} style={{ width: `${n.ancho}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
+          <div className="mt-3 grid grid-cols-[3.2rem_1fr] gap-x-3" aria-hidden="true">
+            <span />
+            <p className="flex items-center gap-2 border-t border-[#1C1C1C]/40 pt-2 text-[0.7rem] font-bold uppercase tracking-wide text-[#555]">
+              Volumen de oportunidades <span className="text-base leading-none">→</span>
+            </p>
+          </div>
+          <p className="sr-only">
+            Gráfico de profundidad: a valor de mercado hay muchas propiedades; el embudo de Ranka Agency baja el precio en tres niveles y deja cada vez menos; al precio de compra de CIRE, cerca de un 30% abajo, cierran pocas.
+          </p>
           <ul className="mt-6 grid gap-2 sm:grid-cols-3">
             {["Obra que se estira", "Venta que se estira", "Precio de venta menor"].map((r) => (
               <li key={r} className="flex items-center gap-2 border border-[#1C1C1C]/15 bg-[#EFEFEF] px-3 py-2 text-sm text-[#1C1C1C]">
@@ -69,7 +97,7 @@ const Riesgos = () => (
             ))}
           </ul>
           <figcaption className="mt-5 text-sm text-[#555] leading-relaxed">
-            Los desvíos salen primero de ese margen. Es un colchón, no una garantía: cada operación tiene su análisis y un desvío muy grande lo puede superar.
+            Cuanto más abajo del valor de mercado, menos oportunidades: por eso el embudo trae volumen. Los desvíos salen primero de ese margen. Es un colchón, no una garantía. Volumen ilustrativo.
           </figcaption>
         </figure>
       </div>
