@@ -20,7 +20,7 @@ export type Accion = {
 };
 
 const WA_VENDEDOR = "Hola {nombre}, soy {yo} de CIRE. Vi que nos dejaste los datos de tu propiedad. ¿Tenés 5 minutos para que te haga unas preguntas cortas y ver si podemos ayudarte?";
-const WA_COMPRADOR = "Hola {nombre}, soy {yo} de CIRE. Te paso fotos y video de la propiedad {inmueble} que consultaste. ¿Querés coordinar una visita?";
+const WA_COMPRADOR = "Hola {nombre}, ¿cómo estás? Me presento: soy Juan, asistente de CIRE. Quería saber si pudiste ver la ficha {inmueble} que consultaste. Aprovecho y te comento que viene teniendo buena cantidad de vistas. ¿Pudiste ver la ficha o querés que te la pase?";
 
 export const ACCIONES: Record<string, Record<string, Accion[]>> = {
   vendedores_motivados: {
@@ -82,7 +82,7 @@ export const ACCIONES: Record<string, Record<string, Accion[]>> = {
   },
   compradores: {
     nuevo: [
-      { id: "wa1", label: "Mandar fotos y video", ayuda: "Abre WhatsApp, lo pasa a Contactado y deja seguimiento mañana", principal: true, wa: WA_COMPRADOR, registrar: { tipo: "whatsapp", resultado: "Mensaje enviado" }, mover: "contactado", tarea: { titulo: "Seguimiento del comprador", tipo: "seguimiento", enDias: 1 } },
+      { id: "wa1", label: "Primer WhatsApp (ofrecer la ficha)", ayuda: "Abre WhatsApp, lo pasa a Contactado y deja seguimiento mañana", principal: true, wa: WA_COMPRADOR, registrar: { tipo: "whatsapp", resultado: "Mensaje enviado" }, mover: "contactado", tarea: { titulo: "Seguimiento del comprador", tipo: "seguimiento", enDias: 1 } },
       { id: "llamar", label: "Llamar ahora", ayuda: "Abre el registro de la llamada", abrir: "registro" },
     ],
     contactado: [
