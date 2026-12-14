@@ -5,26 +5,23 @@
 //   se guardan en el bucket crm-archivos con la ruta de la operación y se copian a Drive (crm-drive-espejo).
 //   Si la persona responde: se pausa su secuencia de nutrición y se crea la tarea de contestar en 5 minutos.
 // Se activa cuando Mati carga WHATSAPP_TOKEN, WHATSAPP_APP_SECRET y WHATSAPP_VERIFY_TOKEN y conecta el webhook en Meta.
+// Pasos completos: docs/whatsapp-cloud-api.md
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
+import { GRAPH, TOKEN } from "../_shared/whatsapp.ts";
 
 const URL = Deno.env.get("SUPABASE_URL")!;
 const sb = createClient(URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const GRAPH = "https://graph.facebook.com/v21.0";
-const TOKEN = () => (Deno.env.get("WHATSAPP_TOKEN") || "").trim();
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60);
 const LEGAL = /escritur|reglament|declarator|sucesi|titulo|título|deuda|abl|expensa|libre deuda|informe de dominio|plano/i;
 
-async function firmaValida(req: Request, cuerpo: string) {
+// La firma se calcula sobre los bytes tal cual llegaron (no sobre el JSON releído) y se compara en tiempo constante.
+async function firmaValida(req: Request, crudo: ArrayBuffer) {
   const secreto = Deno.env.get("WHATSAPP_APP_SECRET");
-  const firma = req.headers.get("x-hub-signature-256") || "";
-  if (!secreto || !firma.startsWith("sha256=")) return false;
-  const clave = await crypto.subtle.importKey("raw", new TextEncoder().encode(secreto), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", clave, new TextEncoder().encode(cuerpo)));
-  const hex = Array.from(mac).map((b) => b.toString(16).padStart(2, "0")).join("");
-  const esperado = firma.slice(7);
-  if (hex.length !== esperado.length) return false;
-  let dif = 0; for (let i = 0; i < hex.length; i++) dif |= hex.charCodeAt(i) ^ esperado.charCodeAt(i);
-  return dif === 0;
+  const hex = (req.headers.get("x-hub-signature-256") || "").replace(/^sha256=/, "");
+  if (!secreto || !/^[0-9a-f]{64}$/.test(hex)) return false;
+  const clave = await crypto.subtle.importKey("raw", new TextEncoder().encode(secreto), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const firma = new Uint8Array(hex.match(/../g)!.map((h) => parseInt(h, 16)));
+  return crypto.subtle.verify("HMAC", clave, firma, crudo);
 }
 
 // Busca el contacto por los últimos 10 dígitos; si no existe lo crea y deja la tarea de clasificarlo.
@@ -40,7 +37,7 @@ async function contactoDe(tel: string, nombre?: string) {
 async function guardarMedia(media: any, tipo: string, contacto: any, rel: any, mensajeId: string) {
   const token = TOKEN();
   if (!token || !media?.id) return null;
-  const info = await fetch(`${GRAPH}/${media.id}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => null);
+  const info = await fetch(`${GRAPH()}/${media.id}`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => null);
   if (!info?.url) return null;
   const bin = await fetch(info.url, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.arrayBuffer()).catch(() => null);
   if (!bin) return null;
@@ -96,22 +93,35 @@ Deno.serve(async (req) => {
     return ok ? new Response(u.searchParams.get("hub.challenge") || "", { status: 200 }) : new Response("no", { status: 403 });
   }
   if (req.method !== "POST") return new Response("no", { status: 405 });
-  const cuerpo = await req.text();
-  if (!(await firmaValida(req, cuerpo))) return new Response("firma inválida", { status: 401 });
-  const b = JSON.parse(cuerpo || "{}");
-  for (const entry of b.entry || []) {
-    for (const ch of entry.changes || []) {
-      const v = ch.value || {};
-      if (ch.field === "messages") {
-        const nombres = Object.fromEntries((v.contacts || []).map((c: any) => [c.wa_id, c.profile?.name]));
-        for (const m of v.messages || []) await procesarMensaje(m, nombres[m.from], "entrante", m.from).catch((e) => console.error("mensaje", e));
-        for (const s of v.statuses || []) await sb.from("crm_mensajes").update({ estado: s.status }).eq("wa_message_id", s.id);
-      }
-      // Coexistencia (app del celular + API en el mismo número): lo que Mati manda desde el celular llega como eco [V]
-      if (ch.field === "smb_message_echoes") {
-        for (const m of v.message_echoes || []) await procesarMensaje(m, undefined, "saliente", m.to).catch((e) => console.error("eco", e));
+  const crudo = await req.arrayBuffer();
+  if (!(await firmaValida(req, crudo))) return new Response("firma inválida", { status: 401 });
+  const b = JSON.parse(new TextDecoder().decode(crudo) || "{}");
+  // Se responde 200 enseguida y se procesa en segundo plano: si Meta espera, reintenta y duplica
+  // (igual hay filtro por wa_message_id).
+  const procesar = async () => {
+    for (const entry of b.entry || []) {
+      for (const ch of entry.changes || []) {
+        const v = ch.value || {};
+        if (ch.field === "messages") {
+          const nombres = Object.fromEntries((v.contacts || []).map((c: any) => [c.wa_id, c.profile?.name]));
+          for (const m of v.messages || []) await procesarMensaje(m, nombres[m.from], "entrante", m.from).catch((e) => console.error("mensaje", e));
+          for (const s of v.statuses || []) {
+            // Los fallidos traen el código de error de Meta: queda en el mensaje para verlo desde la ficha
+            const cambio: Record<string, unknown> = { estado: s.status };
+            if (s.status === "failed") { console.error("whatsapp failed", JSON.stringify(s.errors || []).slice(0, 300)); cambio.error = (s.errors || []).map((e: any) => `${e.code} ${e.title || e.message || ""}`.trim()).join("; ") || null; }
+            await sb.from("crm_mensajes").update(cambio).eq("wa_message_id", s.id);
+          }
+        }
+        // Coexistencia (app del celular + API en el mismo número): lo que Mati manda desde el celular llega como eco [V]
+        if (ch.field === "smb_message_echoes") {
+          for (const m of v.message_echoes || []) await procesarMensaje(m, undefined, "saliente", m.to).catch((e) => console.error("eco", e));
+        }
       }
     }
-  }
+  };
+  const tarea = procesar().catch((e) => console.error("webhook", e));
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(tarea); else await tarea;
   return new Response("ok");
 });

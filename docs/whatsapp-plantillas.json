@@ -1,0 +1,233 @@
+{
+  "_nota": "Plantillas de WhatsApp de CIRE. Crearlas es mandarlas a revisión de Meta: se hace solo con el ok de Mati (ver docs/whatsapp-cloud-api.md). 'uso' y 'paso' son nuestros y no se mandan a Meta.",
+  "plantillas": [
+    {
+      "name": "lead_nuevo_cire",
+      "category": "UTILITY",
+      "language": "es_AR",
+      "uso": "Aviso interno al equipo cuando entra un lead (crm-notificar, secreto WHATSAPP_DESTINO)",
+      "components": [
+        {
+          "type": "BODY",
+          "text": "Lead nuevo en {{1}}: {{2}}, tel. {{3}}. Entró por {{4}} y lo atiende {{5}}. Abrí la ficha y contestale en menos de 5 minutos.",
+          "example": {
+            "body_text": [
+              [
+                "Inmobiliaria CIRE",
+                "Ana Pérez",
+                "+5491100000000",
+                "formulario web",
+                "juan_buceta"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "URL",
+              "text": "Abrir ficha",
+              "url": "https://landing-cire.vercel.app/contactos/{{1}}",
+              "example": [
+                "https://landing-cire.vercel.app/contactos/0000"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cire_vendedor_bienvenida",
+      "category": "UTILITY",
+      "language": "es_AR",
+      "uso": "Secuencia vendedores, paso 1 (día 0) y desde la ficha",
+      "paso": 0,
+      "components": [
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, soy Matías Larrea, de CIRE. Recibimos los datos de tu propiedad. Somos compradores directos: no la publicamos, analizamos si podemos hacerte una propuesta de compra. ¿Cuándo te queda cómodo hablar 5 minutos?",
+          "example": {
+            "body_text": [
+              [
+                "Ana"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Hoy"
+            },
+            {
+              "type": "QUICK_REPLY",
+              "text": "Mañana"
+            },
+            {
+              "type": "QUICK_REPLY",
+              "text": "Prefiero por acá"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cire_vendedor_charla",
+      "category": "UTILITY",
+      "language": "es_AR",
+      "uso": "Secuencia vendedores, paso 2 (día 1)",
+      "paso": 1,
+      "components": [
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, te escribo por la propiedad que nos contaste. Para armarte una propuesta necesitamos 5 minutos de charla: qué te apura, en qué estado está y quién decide. ¿Cuándo te queda cómodo?",
+          "example": {
+            "body_text": [
+              [
+                "Ana"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Hoy"
+            },
+            {
+              "type": "QUICK_REPLY",
+              "text": "Mañana"
+            },
+            {
+              "type": "QUICK_REPLY",
+              "text": "Esta semana no"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cire_vendedor_como_trabajamos",
+      "category": "MARKETING",
+      "language": "es_AR",
+      "uso": "Secuencia vendedores, paso 3 (día 3). Meta probablemente la cuente como marketing (más cara)",
+      "paso": 2,
+      "components": [
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, por si te sirve antes de hablar: compramos propiedades como están (herencias, deudas, deterioro o urgencia de venta), sin que tengas que esperar a que aparezca un comprador. No hay ningún compromiso hasta que ambos estemos de acuerdo. ¿Lo vemos juntos?",
+          "example": {
+            "body_text": [
+              [
+                "Ana"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Sí, hablemos"
+            },
+            {
+              "type": "QUICK_REPLY",
+              "text": "Más adelante"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cire_vendedor_sigue",
+      "category": "UTILITY",
+      "language": "es_AR",
+      "uso": "Secuencia vendedores, paso 4 (día 7)",
+      "paso": 3,
+      "components": [
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, no supimos más de vos. ¿Seguís evaluando vender la propiedad?",
+          "example": {
+            "body_text": [
+              [
+                "Ana"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Sí, sigo"
+            },
+            {
+              "type": "QUICK_REPLY",
+              "text": "Ya no"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cire_vendedor_cierre",
+      "category": "UTILITY",
+      "language": "es_AR",
+      "uso": "Secuencia vendedores, paso 5 (día 14)",
+      "paso": 4,
+      "components": [
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, este es nuestro último mensaje para no molestarte. Si más adelante necesitás vender rápido, escribinos por acá. Matías Larrea, CIRE.",
+          "example": {
+            "body_text": [
+              [
+                "Ana"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "cire_retomar_conversacion",
+      "category": "UTILITY",
+      "language": "es_AR",
+      "uso": "Desde la ficha, cuando pasaron más de 24 h desde el último mensaje del contacto",
+      "components": [
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, te escribo de CIRE por la propiedad que nos contaste. ¿Seguimos la charla por acá?",
+          "example": {
+            "body_text": [
+              [
+                "Ana"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Sí"
+            },
+            {
+              "type": "QUICK_REPLY",
+              "text": "Ahora no"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

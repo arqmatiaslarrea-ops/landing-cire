@@ -857,6 +857,9 @@ nav a { padding: 6px 11px; }
 .boton-archivo { display: inline-block; border: 1px solid var(--naranja); color: var(--naranja-osc); padding: 7px 12px; cursor: pointer; font-weight: 600; font-size: 14px; }
 .linea-tiempo li.msg { border-left-color: #25d366; }
 .linea-tiempo li.msg.entrante { background: #effaf2; }
+.responder-wa { display: grid; gap: 6px; margin: 10px 0 14px; padding: 10px; border: 1px solid #dfe3e2; border-radius: 8px; background: #f7faf8; }
+.responder-wa textarea { resize: vertical; font: inherit; }
+.responder-wa select { min-width: 0; }
 @media (max-width: 1000px) { .ficha-v2 { grid-template-columns: 1fr; } .estado-campos { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .loacc { grid-template-columns: repeat(5, minmax(0, 1fr)); } .loacc li { font-size: 0; padding: 6px 2px; text-align: center; } .loacc li b { font-size: 12px; margin: 0; } }
 

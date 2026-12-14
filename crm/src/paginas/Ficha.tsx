@@ -12,6 +12,7 @@ import OfertasNegociacion, { type OfertasRef } from "../componentes/ficha/Oferta
 import BuscarInmobiliaria from "../componentes/ficha/BuscarInmobiliaria";
 import Seguimiento from "../componentes/ficha/Seguimiento";
 import Archivos from "../componentes/ficha/Archivos";
+import ResponderWhatsApp from "../componentes/ficha/ResponderWhatsApp";
 import { loaccDe, NOMBRE_LOACC } from "../componentes/ficha/acciones";
 import type { Accion } from "../componentes/ficha/acciones";
 import ProximoPaso from "../componentes/ProximoPaso";
@@ -311,11 +312,13 @@ export default function Ficha() {
               <h2 style={{ margin: 0 }}>Historial</h2>
               {rels.length > 1 && <label className="fila chico"><input type="checkbox" checked={verTodoHolding} onChange={(e) => setVerTodoHolding(e.target.checked)} /> Ver todo el holding</label>}
             </div>
+            {puede && c.telefono && <ResponderWhatsApp contactId={id!} primerNombre={primerNombre} alEnviar={cargar} />}
             <ul className="linea-tiempo">
               {historial.map((h) => h.k === "m" ? (
                 <li key={h.m.id} className={`msg ${h.m.direccion}`}>
                   <small>{new Date(h.t).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} · WhatsApp {h.m.direccion === "entrante" ? `de ${primerNombre}` : persona(h.m.enviado_por)}</small>
                   {h.m.texto || (h.m.tipo !== "text" ? `[${h.m.tipo === "image" ? "foto" : h.m.tipo === "document" ? "documento" : h.m.tipo}]` : "")}{h.m.archivo_id ? " · guardado en Archivos" : ""}
+                  {h.m.estado === "failed" && <span className="alerta"> · No se entregó{h.m.error ? `: ${h.m.error}` : ""}</span>}
                 </li>
               ) : (
                 <li key={h.a.id}>
