@@ -5,6 +5,7 @@ import { supabase, waLink, hoyBA } from "../config";
 import { puedeOperar, useYo } from "../main";
 import { nivelTemp } from "../componentes/Temperatura";
 import TandaCaptacion from "../componentes/TandaCaptacion";
+import TandaListas from "../componentes/TandaListas";
 import Rutina from "../componentes/Rutina";
 
 // Tanda diaria de WhatsApp asistida: el CRM arma la lista y el mensaje; la persona envía con un clic desde su WhatsApp.
@@ -120,6 +121,7 @@ export default function Tanda() {
       </div>
       <div className="kpis"><Rutina usuario={yo.clave} /></div>
       {opera && <TandaCaptacion />}
+      {opera && <TandaListas />}
       <div className="tarjeta kpi" style={{ marginBottom: 16 }}>
         <div className="titulo">Avance de la tanda de hoy</div>
         <div className="valor">{enviados} <small>/ {total}</small></div>
