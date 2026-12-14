@@ -2,10 +2,10 @@
 // Secretos en Supabase (Edge Functions → Secrets), nunca en el código ni en el chat:
 //   WHATSAPP_TOKEN (token permanente del usuario del sistema), WHATSAPP_PHONE_ID (ID del número, no el teléfono),
 //   WHATSAPP_APP_SECRET y WHATSAPP_VERIFY_TOKEN (webhook). Opcionales: GRAPH_API_VERSION (versión vigente de la
-//   doc de Meta; si falta, v21.0) y WHATSAPP_IDIOMA (idioma con el que se aprobaron las plantillas; si falta, es_AR).
+//   doc de Meta; si falta, v26.0. La v21.0 vence el 21/01/2027) y WHATSAPP_IDIOMA (idioma con el que se aprobaron las plantillas; si falta, es_AR).
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 
-export const GRAPH = () => `https://graph.facebook.com/${(Deno.env.get("GRAPH_API_VERSION") || "v21.0").trim()}`;
+export const GRAPH = () => `https://graph.facebook.com/${(Deno.env.get("GRAPH_API_VERSION") || "v26.0").trim()}`;
 export const TOKEN = () => (Deno.env.get("WHATSAPP_TOKEN") || "").trim();
 export const PHONE_ID = () => (Deno.env.get("WHATSAPP_PHONE_ID") || "").trim();
 export const IDIOMA = () => (Deno.env.get("WHATSAPP_IDIOMA") || "es_AR").trim();
