@@ -19,32 +19,38 @@ function segmento(l: Lead): { id: string; nombre: string; color: string } {
   if (/averiguando|más adelante/i.test(l.etapa_compra || "")) return { id: "nutrir", nombre: "Averiguando", color: "seg-frio" };
   return { id: "activo", nombre: "Buscando activamente", color: "seg-tibio" };
 }
-function secuencia(l: Lead, inmueble: string): { dia: string; canal: string; texto: string }[] {
+// Regla de Mati (14/12/2026): a compradores nunca les anticipamos ni hacemos llamadas, y no prometemos turnos.
+// El primer WhatsApp ofrece la ficha (firma Juan, asistente de CIRE); la ficha se manda cuando responde.
+function secuencia(l: Lead, inmueble: string, ficha?: string | null): { dia: string; canal: string; texto: string }[] {
   const n = (l.nombre || "").split(" ")[0];
   const s = segmento(l).id;
-  const base = `Hola ${n}, ¿cómo estás? Soy Matías de CIRE. Vi que consultaste por ${inmueble}.`;
+  const primero = { dia: "Hoy, en menos de 5 min", canal: "WhatsApp", texto: `Hola ${n}, ¿cómo estás? Me presento: soy Juan, asistente de CIRE. Quería saber si pudiste ver la ficha de ${inmueble} que consultaste. Aprovecho y te comento que viene teniendo buena cantidad de vistas. ¿Pudiste ver la ficha o querés que te la pase?` };
+  const laFicha = ficha ? `Acá tenés la ficha de ${inmueble}: ${ficha}` : `Te paso la ficha de ${inmueble}.`;
+  const respuesta = (pregunta: string) => ({ dia: "Cuando responde", canal: "WhatsApp", texto: `${laFicha}\n${pregunta}` });
+  const visita = "Decime qué día y horario te sirven y lo coordinamos.";
   if (s === "cierre") return [
-    { dia: "Hoy, en menos de 5 min", canal: "WhatsApp", texto: `${base} Te paso fotos y el video. ¿Te queda bien visitarlo ${quiereVisita(l) ? "esta semana" : "en los próximos días"}? Tengo turnos mañana y pasado.` },
-    { dia: "Día 1", canal: "Llamada", texto: "Llamar para fijar día y hora de visita y confirmar forma de pago." },
-    { dia: "Día 2", canal: "WhatsApp", texto: `${n}, te guardo un turno para ver ${inmueble}. ¿Mañana a la tarde o el sábado a la mañana?` },
-    { dia: "Después de la visita", canal: "WhatsApp", texto: `¿Qué te pareció ${inmueble}? Si te cerró, armamos la oferta y se la presento al propietario hoy mismo.` },
+    primero,
+    respuesta(`¿Te gustaría verla ${quiereVisita(l) ? "esta semana" : "en los próximos días"}? ${visita}`),
+    { dia: "Día 2, si no respondió", canal: "WhatsApp", texto: `${n}, te dejo la ficha de ${inmueble} por si no llegaste a verla${ficha ? `: ${ficha}` : "."}\nSi te interesa verla, ${visita.charAt(0).toLowerCase() + visita.slice(1)}` },
+    { dia: "Después de la visita", canal: "WhatsApp", texto: `¿Qué te pareció ${inmueble}? Si te cerró, armamos la oferta y se la presentamos al propietario.` },
   ];
   if (s === "financia" || s === "financia100") return [
-    { dia: "Hoy, en menos de 5 min", canal: "WhatsApp", texto: `${base} Te paso fotos y video. Para ayudarte con la financiación: ¿ya tenés un crédito preaprobado o lo estás averiguando?` },
-    { dia: "Día 2", canal: "WhatsApp", texto: `${n}, te dejo los requisitos generales para crédito hipotecario y con qué bancos conviene consultar. Las condiciones se validan con tu banco.` },
-    { dia: "Día 5", canal: "Llamada", texto: "Llamar: ¿avanzó con el banco? Si tiene preaprobación, agendar visita." },
-    { dia: "Día 10", canal: "WhatsApp", texto: `${n}, ¿cómo vas con el crédito? Si querés lo vemos juntos y coordinamos la visita.` },
+    primero,
+    respuesta("Para orientarte: ¿cómo pensás hacer la compra, con ahorros, vendiendo otra propiedad o con crédito?"),
+    { dia: "Día 3, si no respondió", canal: "WhatsApp", texto: `${n}, ¿pudiste ver la ficha de ${inmueble}? Si ya tenés resuelta la forma de pago y te interesa verla, ${visita.charAt(0).toLowerCase() + visita.slice(1)}` },
+    { dia: "Día 10", canal: "WhatsApp", texto: `${n}, ¿cómo vas con la búsqueda? Si querés ver ${inmueble}, ${visita.charAt(0).toLowerCase() + visita.slice(1)}` },
   ];
   if (s === "nutrir") return [
-    { dia: "Hoy", canal: "WhatsApp", texto: `${base} Te paso la info completa para que la tengas a mano. ¿Qué estás buscando exactamente: zona, ambientes y presupuesto?` },
-    { dia: "Día 7", canal: "WhatsApp", texto: `${n}, entraron opciones parecidas a lo que buscás. ¿Querés que te las mande?` },
-    { dia: "Día 21", canal: "WhatsApp", texto: `${n}, ¿seguís buscando? Si me decís zona y presupuesto, te aviso apenas entre algo.` },
+    primero,
+    respuesta("¿Qué estás buscando exactamente: zona, ambientes y presupuesto?"),
+    { dia: "Día 7", canal: "WhatsApp", texto: `${n}, ¿seguís buscando? Si me contás zona, ambientes y presupuesto, te aviso cuando tengamos algo que encaje.` },
+    { dia: "Día 21", canal: "WhatsApp", texto: `${n}, ¿cómo va la búsqueda? Si querés, te mantengo al tanto de lo que entre en la zona.` },
   ];
   return [
-    { dia: "Hoy, en menos de 5 min", canal: "WhatsApp", texto: `${base} Te paso fotos y video. ¿Querés coordinar una visita?` },
-    { dia: "Día 1", canal: "Llamada", texto: "Llamar para calificar: forma de pago, plazo y quién decide." },
-    { dia: "Día 3", canal: "WhatsApp", texto: `${n}, ¿pudiste ver el material de ${inmueble}? Tengo turnos de visita esta semana.` },
-    { dia: "Día 7", canal: "WhatsApp", texto: `${n}, ¿lo seguís considerando? Si no es lo que buscás, contame qué necesitás y te paso opciones.` },
+    primero,
+    respuesta(`¿Te gustaría verla? ${visita}`),
+    { dia: "Día 3, si no respondió", canal: "WhatsApp", texto: `${n}, ¿pudiste ver la ficha de ${inmueble}? Si te interesa verla, ${visita.charAt(0).toLowerCase() + visita.slice(1)}` },
+    { dia: "Día 7", canal: "WhatsApp", texto: `${n}, ¿la seguís considerando? Si no es lo que buscás, contame qué necesitás y te aviso cuando tengamos algo que encaje.` },
   ];
 }
 
@@ -100,6 +106,7 @@ export default function Compradores() {
     };
   };
   const nombreInm = (slug: string) => inm.find((i) => i.slug === slug)?.nombre || slug;
+  const fichaInm = (slug: string) => { const i = inm.find((x) => x.slug === slug); return i?.link_ficha || i?.link_fotos || null; };
   useEffect(() => setLimite(24), [sel, filtro]);
   const vis = useMemo(() => leads.filter((l) => {
     const r = rels[l.relation_id];
@@ -213,7 +220,7 @@ export default function Compradores() {
       <div className="compr-lista">
         {vis.slice(0, limite).map((l) => {
           const r = rels[l.relation_id] || {}; const seg = segmento(l); const etapa = r.etapa || "nuevo";
-          const primer = secuencia(l, nombreInm(l.inmueble))[0];
+          const primer = secuencia(l, nombreInm(l.inmueble), fichaInm(l.inmueble))[0];
           const wa = waLink(l.telefono, primer.texto);
           return (
             <div key={l.lead_id} className="compr-card">
@@ -275,7 +282,7 @@ export default function Compradores() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-cab"><h2>Secuencia para {(abierto.nombre || "").split(" ")[0]}</h2><button className="icono" onClick={() => setAbierto(null)} aria-label="Cerrar">✕</button></div>
             <p className="sub chico">Propuesta según lo que contestó en el formulario: <b>{segmento(abierto).nombre}</b>. Cada mensaje se manda desde tu WhatsApp y queda registrado.</p>
-            {secuencia(abierto, nombreInm(abierto.inmueble)).map((p, i) => {
+            {secuencia(abierto, nombreInm(abierto.inmueble), fichaInm(abierto.inmueble)).map((p, i) => {
               const wa = p.canal === "WhatsApp" ? waLink(abierto.telefono, p.texto) : null;
               return (
                 <div key={i} className="item">
