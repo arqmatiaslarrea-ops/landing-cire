@@ -144,7 +144,7 @@ export default function Campanas() {
           </tbody>
         </table>
       </div>
-      <p className="sub chico" style={{ marginTop: 10 }}>Tildá hasta 4 filas para compararlas. El gasto, las impresiones y los clics se cargan a mano por conjunto hasta conectar la API de anuncios de Meta; con eso el costo por lead se calcula solo.</p>
+      <p className="sub chico" style={{ marginTop: 10 }}>Tildá hasta 4 filas para compararlas. El gasto por conjunto se trae solo de la API de anuncios de Meta todos los días (total desde el inicio, en dólares al blue de cada día). El detalle por semana, mes y propiedad está en Pauta y aprendizaje.</p>
     </>
   );
 }
