@@ -51,6 +51,15 @@ const quiereVender = (t: string) =>
 const quiereComprar = (t: string) =>
   tiene(t, "ficha", "apto credito", "sigue disponible", "esta disponible", "visitar", "verla", "verlo", "busco (comprar|depto|departamento|ph|casa)", "quiero comprar", "zonaprop", "argenprop", "expensas", /^info/, "mas info", "me interesa");
 
+// Comprador: pide ficha, precio, detalles de una propiedad publicada. Las respuestas del banco son para quien vende,
+// así que con un comprador solo se usan las que sirven para los dos; el resto pasa a Juan (15/12).
+const esComprador = (t: string) =>
+  !quiereVender(t) && (quiereComprar(t) || tiene(t, "precio", "cuanto (sale|cuesta|esta|piden)", "presupuesto", "ambientes", "dormitorio", "cochera", "balcon",
+    "a la calle", "contrafrente", "contra frente", "me pasas", "me pasarias", "disponible", "apto", "el ph", "este ph", "el depto", "este depto", "la propiedad"));
+const FAQ_COMPRADOR = new Set(["alquiler", "es_bot"]);
+const faqsPara = (v: Record<string, any>, faqs: Faq[]) => (v.motivo === "comprar" ? faqs.filter((f) => FAQ_COMPRADOR.has(f.id)) : faqs);
+const PASO_A_JUAN = "Esa se la paso a Juan, que atiende a quienes buscan comprar, y te responde por acá.";
+
 const op = (id: string, titulo: string): Opcion => ({ id, titulo });
 const SI_NO = [op("si", "Sí"), op("no", "No")];
 
@@ -262,7 +271,7 @@ export const NODOS: Record<string, Nodo> = {
   },
   C_PROP: {
     libre: true,
-    pregunta: () => ({ texto: "¿Por qué propiedad consultás? Pasame el link, la calle o el barrio." }),
+    pregunta: () => ({ texto: "¿Por qué propiedad consultás? Pasame el link, la calle o el barrio, y le paso tu consulta a Juan, que atiende a quienes buscan comprar." }),
     leer: (_t, _p, _v, e) => {
       const x = (e.texto || "").trim();
       return x.length >= 3 ? { consulta_compra: x.slice(0, 300) } : null;
@@ -394,8 +403,8 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
     return listo();
   }
   if (estado.nodo === "PREGUNTAS") {
-    const faq = buscarFaq(e.texto || "", faqs);
-    if (pidePersona(t)) return derivar(estado, salidas, acciones, e, "Pidió hablar con una persona", "Dale, le aviso a Mati y te escribe por acá.");
+    const faq = buscarFaq(e.texto || "", faqsPara(v, faqs));
+    if (pidePersona(t)) return derivar(estado, salidas, acciones, e, "Pidió hablar con una persona", v.motivo === "comprar" ? "Dale, le aviso a Juan y te escribe por acá." : "Dale, le aviso a Mati y te escribe por acá.");
     if (faq) {
       estado.faqs.push(faq.id);
       v.preguntas = [...(v.preguntas || []), (e.texto || "").slice(0, 200)].slice(-6);
@@ -404,8 +413,9 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
     }
     if (pregunta(t)) {
       v.preguntas = [...(v.preguntas || []), (e.texto || "").slice(0, 200)].slice(-6);
-      acciones.push({ tipo: "derivar", a: "mati", motivo: `Pregunta sin respuesta en el banco: "${(e.texto || "").slice(0, 300)}"`, resumen: resumen(v, e.canal), prioridad: "alta", sigue: true });
-      salidas.push({ texto: PASO_A_MATI });
+      const aJuan = v.motivo === "comprar";
+      acciones.push({ tipo: "derivar", a: aJuan ? "juan_buceta" : "mati", motivo: `Pregunta sin respuesta en el banco: "${(e.texto || "").slice(0, 300)}"`, resumen: resumen(v, e.canal), prioridad: "alta", sigue: true });
+      salidas.push({ texto: aJuan ? PASO_A_JUAN : PASO_A_MATI });
       return listo();
     }
     if (tiene(t, /^(gracias|ok|oka|dale|joya|genial|perfecto|listo|buenisimo|bueno)\b/) && t.length < 25) {
@@ -419,6 +429,14 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
 
   if (estado.nodo === "INICIO") {
     salidas.push({ texto: BIENVENIDA });
+    if (esComprador(t)) {
+      v.primer_mensaje = (e.texto || "").slice(0, 300);
+      v.motivo = "comprar";
+      if (pidePersona(t)) return derivar(estado, salidas, acciones, e, "Comprador: pidió hablar con una persona", "Dale, le aviso a Juan, que atiende a quienes buscan comprar, y te escribe por acá.");
+      const fc = buscarFaq(e.texto || "", faqsPara(v, faqs));
+      if (fc) { salidas.push({ texto: fc.respuesta }); estado.faqs.push(fc.id); }
+      return preguntar("C_PROP", estado, salidas, e);
+    }
     const faq = buscarFaq(e.texto || "", faqs);
     if (faq) { salidas.push({ texto: faq.respuesta }); estado.faqs.push(faq.id); }
     if (pidePersona(t)) return modoRapido(estado, salidas, e);
@@ -434,10 +452,17 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
 
   if (pidePersona(t) && !e.payload) {
     if (v.motivo === "vender" && v.direccion && v.titularidad) return preguntar("CONTACTO", estado, [...salidas, { texto: "Dale. Ya casi está: con tu contacto le paso tu caso a Mati." }], e);
-    if (v.motivo !== "vender") return derivar(estado, salidas, acciones, e, "Pidió hablar con una persona", "Dale, le aviso a Mati y te escribe por acá.");
+    if (v.motivo !== "vender") return derivar(estado, salidas, acciones, e, "Pidió hablar con una persona", v.motivo === "comprar" ? "Dale, le aviso a Juan y te escribe por acá." : "Dale, le aviso a Mati y te escribe por acá.");
     return modoRapido(estado, salidas, e);
   }
 
+  // Un comprador que hace una pregunta en medio del flujo: no se toma como dato; se la pasa a Juan y se sigue.
+  if (v.motivo === "comprar" && !e.payload && pregunta(t) && t.length > 6 && !buscarFaq(e.texto || "", faqsPara(v, faqs))) {
+    v.preguntas = [...(v.preguntas || []), (e.texto || "").slice(0, 200)].slice(-6);
+    acciones.push({ tipo: "derivar", a: "juan_buceta", motivo: `Pregunta de comprador: "${(e.texto || "").slice(0, 300)}"`, resumen: resumen(v, e.canal), prioridad: "alta", sigue: true });
+    salidas.push({ texto: PASO_A_JUAN }, { texto: "Mientras tanto, sigamos:" }, nodo.pregunta(v, e.canal));
+    return listo();
+  }
   const leido = nodo.leer(t, e.payload, v, e);
   if (leido) {
     Object.assign(v, leido);
@@ -445,7 +470,7 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
     return avanzar(nodo.siguiente(v, e), estado, salidas, acciones, e);
   }
 
-  const faq = buscarFaq(e.texto || "", faqs);
+  const faq = buscarFaq(e.texto || "", faqsPara(v, faqs));
   if (faq) {
     salidas.push({ texto: faq.respuesta });
     estado.faqs.push(faq.id);
@@ -456,7 +481,7 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
   if (pregunta(t) && t.length > 6) {
     v.preguntas = [...(v.preguntas || []), (e.texto || "").slice(0, 200)].slice(-6);
     acciones.push({ tipo: "derivar", a: v.motivo === "comprar" ? "juan_buceta" : "mati", motivo: `Pregunta sin respuesta en el banco: "${(e.texto || "").slice(0, 300)}"`, resumen: resumen(v, e.canal), prioridad: "alta", sigue: true });
-    salidas.push({ texto: PASO_A_MATI }, { texto: "Mientras tanto, sigamos:" }, nodo.pregunta(v, e.canal));
+    salidas.push({ texto: v.motivo === "comprar" ? PASO_A_JUAN : PASO_A_MATI }, { texto: "Mientras tanto, sigamos:" }, nodo.pregunta(v, e.canal));
     return listo();
   }
   estado.fallos++;
