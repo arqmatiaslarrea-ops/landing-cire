@@ -6,7 +6,8 @@
 // Tareas: solo DMs sin responder hace más de N horas y menos de 7 días, y que no terminen en un cierre (gracias, ok, etc.).
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const G = "https://graph.facebook.com/v21.0";
+// v21.0 deja de funcionar el 21/01/2027 (changelog de Meta). Se puede fijar con GRAPH_API_VERSION.
+const G = "https://graph.facebook.com/" + (Deno.env.get("GRAPH_API_VERSION") || "v26.0").trim();
 const PAGINA = "1149263084933091"; // CIRE Inmobiliaria: formularios
 // Páginas cuyos mensajes se ordenan (CIRE Inversores trae los DMs de @arq_matilarrea)
 const PAGINAS = [

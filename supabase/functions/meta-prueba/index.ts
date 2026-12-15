@@ -2,7 +2,8 @@
 // Con body {diag_ig: "<ig_user_id>"} lista las últimas publicaciones y sus comentarios (solo lectura) para diagnosticar la captura.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const G = "https://graph.facebook.com/v21.0";
+// v21.0 deja de funcionar el 21/01/2027 (changelog de Meta). Se puede fijar con GRAPH_API_VERSION.
+const G = "https://graph.facebook.com/" + (Deno.env.get("GRAPH_API_VERSION") || "v26.0").trim();
 Deno.serve(async (req) => {
   const { data: tok } = await admin.rpc("crm_secreto", { p_nombre: "agenda_token" });
   if (!tok || req.headers.get("x-agenda-token") !== tok) return new Response("no autorizado", { status: 401 });

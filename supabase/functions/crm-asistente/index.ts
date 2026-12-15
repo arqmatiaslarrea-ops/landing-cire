@@ -3,7 +3,8 @@ import { procesar, ESTADO_INICIAL, norm, unir, entrantesIG, type MsgIG, type Acc
 import { FAQ_BASE } from "./_shared/asistente-faq.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const G = "https://graph.facebook.com/v21.0";
+// v21.0 deja de funcionar el 21/01/2027 (changelog de Meta). Se puede fijar con GRAPH_API_VERSION.
+const G = "https://graph.facebook.com/" + (Deno.env.get("GRAPH_API_VERSION") || "v26.0").trim();
 const IG_CUENTA = { cuenta: "cire_ar", ig: "17841447677358043", pagina: "1149263084933091" };
 const CRM_URL = "https://landing-cire.vercel.app";
 const REMITENTE = "CRM CIRE <crm@rankaagency.com>";

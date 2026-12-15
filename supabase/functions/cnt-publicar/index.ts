@@ -3,7 +3,8 @@
 // accion "publicar": publica un creation_id ya preparado y devuelve el permalink.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const G = "https://graph.facebook.com/v21.0";
+// v21.0 deja de funcionar el 21/01/2027 (changelog de Meta). Se puede fijar con GRAPH_API_VERSION.
+const G = "https://graph.facebook.com/" + (Deno.env.get("GRAPH_API_VERSION") || "v26.0").trim();
 const CUENTAS: Record<string, string> = { cire_ar: "17841447677358043", arq_matilarrea: "17841474129443100" };
 const PREFIJO = Deno.env.get("SUPABASE_URL") + "/storage/v1/object/public/cnt-publico/";
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
