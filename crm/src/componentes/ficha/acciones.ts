@@ -25,12 +25,12 @@ const WA_COMPRADOR = "Hola {nombre}, ¿cómo estás? Me presento: soy Juan, asis
 export const ACCIONES: Record<string, Record<string, Accion[]>> = {
   vendedores_motivados: {
     nuevo: [
-      { id: "wa1", label: "Primer WhatsApp", ayuda: "El mensaje de su avatar está armado en la Tanda; desde acá abre el chat con el genérico, lo pasa a Intentando contactar y deja la llamada", principal: true, wa: WA_VENDEDOR, registrar: { tipo: "whatsapp", resultado: "Mensaje enviado" }, mover: "intentando_contactar", tarea: { titulo: "Llamar: acompaña el primer WhatsApp", tipo: "llamar", enHoras: 0.08 } },
+      { id: "wa1", label: "Primer WhatsApp", ayuda: "El mensaje de su avatar está armado en la Tanda; desde acá abre el chat con el genérico, lo pasa a Intentando contactar y deja el seguimiento por WhatsApp para mañana", principal: true, wa: WA_VENDEDOR, registrar: { tipo: "whatsapp", resultado: "Mensaje enviado" }, mover: "intentando_contactar", tarea: { titulo: "Seguir por WhatsApp si no responde", tipo: "whatsapp", enHoras: 24 } },
       { id: "llamar", label: "Llamar ahora", ayuda: "Abre el registro de la llamada", abrir: "registro" },
       { id: "noatiende", label: "No atendió", ayuda: "Lo registra, pasa a Intentando contactar y deja la segunda llamada a las 4 h", registrar: { tipo: "llamada", resultado: "No atendió" }, mover: "intentando_contactar", tarea: { titulo: "Segunda llamada", tipo: "llamar", enHoras: 4 } },
     ],
     intentando_contactar: [
-      { id: "resp", label: "Respondió", ayuda: "Pasa a Contactado con tarea de llamar en 5 minutos y hacer el descubrimiento", principal: true, respondio: true },
+      { id: "resp", label: "Respondió", ayuda: "Pasa a Contactado con tarea de seguir por WhatsApp en 5 minutos y hacer el descubrimiento", principal: true, respondio: true },
       { id: "llamar", label: "Llamar ahora", ayuda: "Abre el registro de la llamada", abrir: "registro" },
       { id: "n1", label: "Sin respuesta: Nutrición fría", ayuda: "3 intentos en 72 h sin respuesta. No se descarta: recibe un mensaje los días 7, 21 y 45, y uno por mes hasta los 6 meses", nutricion: "N1" },
     ],
@@ -77,7 +77,7 @@ export const ACCIONES: Record<string, Record<string, Accion[]>> = {
       { id: "cerrar", label: "Escriturado: cerrar", ayuda: "Pasa a Cerrado", principal: true, mover: "cerrado" },
     ],
     nutricion: [
-      { id: "resp", label: "Respondió", ayuda: "Vuelve a Contactado con tarea de llamar en 5 minutos", principal: true, respondio: true },
+      { id: "resp", label: "Respondió", ayuda: "Vuelve a Contactado con tarea de seguir por WhatsApp en 5 minutos", principal: true, respondio: true },
     ],
   },
   compradores: {

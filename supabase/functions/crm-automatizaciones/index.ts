@@ -111,12 +111,13 @@ async function secuencias() {
       const { data: p } = await sb.from("crm_contact_profiles").select("datos").eq("contact_id", i.contact_id).eq("perfil", "vendedor_motivado").maybeSingle();
       const d = p?.datos || {};
       if (RIESGO.test(`${d.situacion || ""} ${d.info_adicional || ""}`) || /urgente|menos de 2/i.test(d.urgencia || "")) {
-        await tareaUnica(i.contact_id, i.relation_id, r.unidad, "Handoff: urgencia, sucesión, deuda u ocupación. Llamar y hacer el descubrimiento", r.responsable);
+        // Regla de Mati (14/12): no llamamos; la única llamada es con un vendedor en distress, coordinada por Mati.
+        await tareaUnica(i.contact_id, i.relation_id, r.unidad, "Vendedor en distress (urgencia, sucesión, deuda u ocupación): coordinar la llamada con Mati", "mati", "revisar");
         await sb.from("crm_inscripciones").update({ estado: "pausada_humano", motivo_fin: "Handoff por urgencia o situación legal" }).eq("id", i.id);
         continue;
       }
     }
-    if (i.paso_actual === 2) await tareaUnica(i.contact_id, i.relation_id, r.unidad, "Dos mensajes sin respuesta: llamar", r.responsable);
+    if (i.paso_actual === 2) await tareaUnica(i.contact_id, i.relation_id, r.unidad, "Dos mensajes sin respuesta: tercer WhatsApp", r.responsable, "whatsapp");
     const paso = s.pasos[i.paso_actual];
     if (!paso) { await sb.from("crm_inscripciones").update({ estado: "terminada", motivo_fin: "Secuencia completa" }).eq("id", i.id); continue; }
     if (Date.now() < new Date(i.inicio).getTime() + paso.dia * 864e5) continue;
