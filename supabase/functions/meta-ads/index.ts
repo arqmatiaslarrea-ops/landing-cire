@@ -2,7 +2,7 @@
 // conjuntos, anuncios ni presupuestos. Guarda métricas diarias por anuncio y después corre el motor de aprendizaje.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const G = "https://graph.facebook.com/" + (Deno.env.get("GRAPH_API_VERSION") || "v23.0");
+const G = "https://graph.facebook.com/" + (Deno.env.get("GRAPH_API_VERSION") || "v26.0").trim();
 async function j(url: string) { try { return await (await fetch(url)).json(); } catch (e) { return { error: { message: String(e) } }; } }
 async function todo(url: string, max = 40) {
   const out: any[] = []; let next: string | null = url; let k = 0; let error: string | null = null;
