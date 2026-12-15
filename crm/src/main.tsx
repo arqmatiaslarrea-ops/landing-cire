@@ -21,6 +21,7 @@ import Agenda from "./paginas/Agenda";
 import Cerebro from "./paginas/Cerebro";
 import Compradores from "./paginas/Compradores";
 import Campanas from "./paginas/Campanas";
+import Pauta from "./paginas/Pauta";
 import Directorio from "./paginas/Directorio";
 import PanelRanka, { Estrella } from "./paginas/PanelRanka";
 import FinanzasRanka from "./paginas/FinanzasRanka";
@@ -77,7 +78,7 @@ const MENU: [string, [string, string][]][] = [
   ["Ranka", [["/ranka", "Panel Ranka"], ["/ranka/finanzas", "Finanzas Ranka"]]],
   ["Ventas", [["/embudos", "Embudos"], ["/compradores", "Compradores"], ["/contactos", "Contactos"], ["/ofertas", "Ofertas"], ["/captacion", "Captación: rangos y guiones"]]],
   ["Activos y red", [["/propiedades", "Propiedades"], ["/inmobiliarias", "Inmobiliarias"], ["/gremios", "Gremios"], ["/directorio", "Directorio"]]],
-  ["Marketing", [["/listas", "Listas y eventos"], ["/campanas", "Campañas"], ["/seguimiento", "Seguimiento automático"]]],
+  ["Marketing", [["/listas", "Listas y eventos"], ["/pauta", "Pauta y aprendizaje"], ["/campanas", "Campañas"], ["/seguimiento", "Seguimiento automático"]]],
   ["Resultados", [["/tablero", "Tablero"], ["/cerebro", "Cerebro"], ["/equipo", "Equipo"]]],
 ];
 const BARRA: [string, string, string][] = [["/", "Mi día", "M3 12l9-8 9 8M5 10v10h14V10"], ["/agenda", "Agenda", "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"], ["/embudos", "Embudos", "M4 5h16l-6 8v6l-4-2v-4z"], ["/contactos", "Contactos", "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0"]];
@@ -280,6 +281,7 @@ function App() {
               <Route path="/cerebro" element={<Cerebro />} />
               <Route path="/compradores" element={<Compradores />} />
               <Route path="/campanas" element={<Campanas />} />
+              <Route path="/pauta" element={<Pauta />} />
               <Route path="/directorio" element={<Directorio />} />
               <Route path="/equipo" element={<Equipo />} />
               <Route path="/captacion" element={<Captacion />} />
