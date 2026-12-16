@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { EMBUDOS, PERFILES, UNIDADES, etiqueta, fecha, supabase, type Perfil, type Unidad } from "../config";
 import { puedeOperar, useYo } from "../main";
+import { coincideTelefono, colasTelefono } from "../telefono";
 
 export type FilaContacto = {
   id: string; nombre: string; email: string | null; telefono: string | null; barrio: string | null; created_at: string;
@@ -15,8 +16,9 @@ const relacionDe = (c: FilaContacto, f: Partial<Filtro>) => c.relaciones.find((r
 
 export function aplicarFiltro(filas: FilaContacto[], f: Filtro) {
   const q = f.q.trim().toLowerCase();
+  const colas = colasTelefono(f.q);
   return filas.filter((c) => {
-    if (q && ![c.nombre, c.email, c.telefono, c.barrio].some((v) => v?.toLowerCase().includes(q))) return false;
+    if (q && ![c.nombre, c.email, c.telefono, c.barrio].some((v) => v?.toLowerCase().includes(q)) && !coincideTelefono(c.telefono, colas)) return false;
     if (f.perfil && !c.perfiles.includes(f.perfil as Perfil)) return false;
     if (f.barrio && !c.barrio?.toLowerCase().includes(f.barrio.toLowerCase())) return false;
     if (f.desde || f.hasta) {
