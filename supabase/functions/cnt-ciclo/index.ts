@@ -15,6 +15,9 @@ const PREFIJO = Deno.env.get("SUPABASE_URL") + "/storage/v1/object/public/cnt-pu
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const HORA = (d: string) => new Date(d).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) + " h";
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// Etiqueta de IA de Meta (is_ai_generated): la llevan las piezas marcadas con foto "ia" o "mixta", o con tags.ia = true.
+// Desde el 02/12/2026 Meta saca de recomendaciones el contenido realista hecho con IA sin etiqueta. Ver Cumplimiento Meta en el Cerebro.
+const conIA = (tags: any) => ["ia", "mixta"].includes(String(tags?.foto ?? "").trim().toLowerCase()) || tags?.ia === true;
 const T = () => Deno.env.get("META_PUBLISHER_TOKEN")!;
 const post = async (p: string, params: Record<string, string>) => (await fetch(`${G}${p}`, { method: "POST", body: new URLSearchParams({ ...params, access_token: T() }) })).json();
 const get = async (p: string) => (await fetch(`${G}${p}${p.includes("?") ? "&" : "?"}access_token=${T()}`)).json();
@@ -54,12 +57,12 @@ async function publicar() {
     await sb.from("cnt_piezas").update({ estado: "publicando" }).eq("id", p.id).eq("estado", "en_cola");
     let cid: string;
     if (urls.length === 1) {
-      const c = await post(`/${ig}/media`, { image_url: urls[0], caption: p.caption || "" }); if (!c.id) { await falla(c.error?.message || "contenedor"); continue; } cid = c.id;
+      const c = await post(`/${ig}/media`, { image_url: urls[0], caption: p.caption || "", ...(conIA(p.tags) ? { is_ai_generated: "true" } : {}) }); if (!c.id) { await falla(c.error?.message || "contenedor"); continue; } cid = c.id;
     } else {
       const hijos: string[] = []; let mal = "";
       for (const u of urls.slice(0, 10)) { const r = await post(`/${ig}/media`, { image_url: u, is_carousel_item: "true" }); if (!r.id) { mal = r.error?.message || "hijo"; break; } hijos.push(r.id); }
       if (mal) { await falla(mal); continue; }
-      const c = await post(`/${ig}/media`, { media_type: "CAROUSEL", children: hijos.join(","), caption: p.caption || "" }); if (!c.id) { await falla(c.error?.message || "carrusel"); continue; } cid = c.id;
+      const c = await post(`/${ig}/media`, { media_type: "CAROUSEL", children: hijos.join(","), caption: p.caption || "", ...(conIA(p.tags) ? { is_ai_generated: "true" } : {}) }); if (!c.id) { await falla(c.error?.message || "carrusel"); continue; } cid = c.id;
     }
     let st = ""; for (let i = 0; i < 12; i++) { st = (await get(`/${cid}?fields=status_code`)).status_code; if (st === "FINISHED" || st === "ERROR") break; await espera(3000); }
     if (st !== "FINISHED") { await falla(`contenedor ${st}`); continue; }

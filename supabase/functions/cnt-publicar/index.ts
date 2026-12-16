@@ -1,6 +1,7 @@
 // CIRE Publisher: arma y publica carruseles en Instagram (@cire_ar y @arq_matilarrea).
 // accion "preparar": crea los contenedores y devuelve creation_id (no publica).
 // accion "publicar": publica un creation_id ya preparado y devuelve el permalink.
+// ia: true pone la etiqueta de IA de Meta (is_ai_generated) en el carrusel. Va en el contenedor, no en cada imagen.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 // v21.0 deja de funcionar el 21/01/2027 (changelog de Meta). Se puede fijar con GRAPH_API_VERSION.
@@ -27,7 +28,7 @@ Deno.serve(async (req) => {
       if (!r.id) return Response.json({ error: "hijo", detalle: r.error?.message, url: u }, { status: 502 });
       hijos.push(r.id);
     }
-    const c = await post(`/${ig}/media`, { media_type: "CAROUSEL", children: hijos.join(","), caption: b.caption || "" });
+    const c = await post(`/${ig}/media`, { media_type: "CAROUSEL", children: hijos.join(","), caption: b.caption || "", ...(b.ia === true ? { is_ai_generated: "true" } : {}) });
     if (!c.id) return Response.json({ error: "carrusel", detalle: c.error?.message }, { status: 502 });
     let estado = "";
     for (let i = 0; i < 10; i++) { estado = (await get(`/${c.id}?fields=status_code`)).status_code; if (estado === "FINISHED" || estado === "ERROR") break; await espera(3000); }
