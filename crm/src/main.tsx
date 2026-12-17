@@ -29,6 +29,7 @@ import Notificaciones from "./componentes/Notificaciones";
 import Equipo from "./paginas/Equipo";
 import Captacion from "./paginas/Captacion";
 import { iniciarPostHog } from "./posthog";
+import { colasTelefono } from "./telefono";
 
 iniciarPostHog();
 
@@ -167,7 +168,7 @@ function Buscador() {
     const like = `%${t.replace(/[%,()]/g, " ")}%`;
     const h = setTimeout(async () => {
       const [c, p, o] = await Promise.all([
-        supabase.from("crm_contacts").select("id,nombre,telefono,email").or(`nombre.ilike.${like},telefono.ilike.${like},email.ilike.${like}`).limit(6),
+        supabase.from("crm_contacts").select("id,nombre,telefono,email").or([`nombre.ilike.${like}`, `telefono.ilike.${like}`, `email.ilike.${like}`, ...colasTelefono(t).map((c) => `telefono_norm.like.%${c}%`)].join(",")).limit(6),
         supabase.from("crm_propiedades").select("id,direccion,barrio").ilike("direccion", like).limit(4),
         supabase.from("crm_organizaciones").select("id,nombre,barrio").ilike("nombre", like).limit(4),
       ]);

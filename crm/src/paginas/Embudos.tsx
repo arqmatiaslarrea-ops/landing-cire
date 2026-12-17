@@ -8,6 +8,7 @@ import Temperatura, { hace, nivelTemp } from "../componentes/Temperatura";
 import Registro, { type ContextoRegistro } from "../componentes/Registro";
 import ProximoPaso from "../componentes/ProximoPaso";
 import { AVATARES, CARRILES, exigeProximoPaso, type Avatar, type Carril } from "../captacion";
+import { coincideTelefono, colasTelefono } from "../telefono";
 
 export default function Embudos() {
   const yo = useYo();
@@ -24,6 +25,8 @@ export default function Embudos() {
   const [rels, setRels] = useState<any[]>([]);
   const [arrastrando, setArrastrando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
+  const [abiertas, setAbiertas] = useState<Record<string, boolean>>({}); // columnas vacías que se desplegaron a mano
+  const [cargado, setCargado] = useState(false);
   const [registro, setRegistro] = useState<ContextoRegistro | null>(null);
   const [pedir, setPedir] = useState<{ id: string; etapa: string } | null>(null); // movida que espera próximo paso o carril
   const [carril, setCarril] = useState<Carril>("N2");
@@ -35,6 +38,7 @@ export default function Embudos() {
   const cargar = async () => {
     const { data } = await traerTodo(() => supabase.from("crm_vista_relaciones").select("*").order("id").eq("embudo", embudoId));
     setRels((data || []).filter((r: any) => !r.interno)); // los contactos internos (pruebas propias) no son leads
+    setCargado(true);
     if (embudoId === "compradores") {
       const filas: any[] = [];
       for (let d = 0; ; d += 1000) {
@@ -52,7 +56,7 @@ export default function Embudos() {
   };
   const INM: Record<string, string> = { amenabar: "Amenábar", mitre: "Mitre", bogota: "Bogotá", acoyte: "Acoyte", honorio: "Honorio Pueyrredón", gaona: "Gaona" };
   const oracion = (t?: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
-  useEffect(() => { cargar(); setTemp(""); }, [embudoId]);
+  useEffect(() => { setCargado(false); setAbiertas({}); cargar(); setTemp(""); }, [embudoId]);
 
   const mover = async (id: string, etapa: string, proximo?: { texto: string; fecha: string }) => {
     const r = rels.find((x) => x.id === id);
@@ -69,9 +73,29 @@ export default function Embudos() {
   };
 
   const etapas = emb.etapas.filter((e) => verCerradas || !e.cierre);
+  const colas = useMemo(() => colasTelefono(q), [q]);
   const vis = useMemo(() => rels.filter((r) =>
-    (!soloMios || r.responsable === yo.clave) && (!temp || nivelTemp(r.temperatura) === temp) && (!q || r.nombre?.toLowerCase().includes(q.toLowerCase()) || r.barrio?.toLowerCase().includes(q.toLowerCase()))
-  ), [rels, soloMios, temp, q]);
+    (!soloMios || r.responsable === yo.clave) && (!temp || nivelTemp(r.temperatura) === temp) && (!q || [r.nombre, r.barrio, r.inm_barrio, r.inm_direccion].some((t) => t?.toLowerCase().includes(q.toLowerCase())) || coincideTelefono(r.telefono, colas))
+  ), [rels, soloMios, temp, q, colas]);
+  // Si se busca un teléfono, también se muestra a quien lo tenga aunque no esté en este embudo (o en ninguno)
+  const [afuera, setAfuera] = useState<{ id: string; nombre: string; telefono: string | null; donde: string }[]>([]);
+  useEffect(() => {
+    if (!colas.length) { setAfuera([]); return; }
+    const h = setTimeout(async () => {
+      const { data } = await supabase.from("crm_contacts").select("id,nombre,telefono,telefono_norm").or(colas.map((c) => `telefono_norm.like.%${c}%`).join(",")).limit(10);
+      const enTablero = new Set(vis.map((r) => r.contact_id));
+      const otros = (data || []).filter((c: any) => !enTablero.has(c.id) && (coincideTelefono(c.telefono_norm, colas) || coincideTelefono(c.telefono, colas)));
+      const ids = otros.map((c: any) => c.id);
+      const { data: rs } = ids.length ? await supabase.from("crm_vista_relaciones").select("contact_id,embudo,etapa").in("contact_id", ids) : { data: [] as any[] };
+      const nombreEmbudo = (id: string) => EMBUDOS.find((e) => e.id === id)?.nombre || id;
+      const nombreEtapa = (emb: string, et: string) => EMBUDOS.find((e) => e.id === emb)?.etapas.find((x) => x.id === et)?.nombre || et;
+      setAfuera(otros.map((c: any) => {
+        const suyas = (rs || []).filter((r: any) => r.contact_id === c.id);
+        return { id: c.id, nombre: c.nombre, telefono: c.telefono, donde: suyas.length ? suyas.map((r: any) => `${nombreEmbudo(r.embudo)} · ${nombreEtapa(r.embudo, r.etapa)}`).join(" / ") : "Sin embudo" };
+      }));
+    }, 250);
+    return () => clearTimeout(h);
+  }, [colas, vis]);
   const dias = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
 
   return (
@@ -83,37 +107,55 @@ export default function Embudos() {
         <select value={embudoId} onChange={(e) => setEmbudoId(e.target.value)}>
           {EMBUDOS.map((e) => <option key={e.id} value={e.id}>{UNIDADES[e.unidad]} · {e.nombre}</option>)}
         </select>
-        <input type="search" placeholder="Buscar nombre o barrio" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder="Buscar nombre, teléfono, barrio o dirección" value={q} onChange={(e) => setQ(e.target.value)} />
         {!esComprador && <div className="segmentos">
           {[["", "Todas"], ["caliente", "🔥 Calientes"], ["tibia", "Tibias"], ["fria", "Frías"]].map(([k, v]) => <button key={k} className={temp === k ? "activo" : ""} onClick={() => setTemp(k)}>{v}</button>)}
         </div>}
         <label className="fila chico"><input type="checkbox" checked={soloMios} onChange={(e) => setSoloMios(e.target.checked)} /> Solo míos</label>
         <label className="fila chico"><input type="checkbox" checked={verCerradas} onChange={(e) => setVerCerradas(e.target.checked)} /> Ver cierres</label>
       </div>
-      <div className="kanban">
+      {afuera.length > 0 && (
+        <div className="embudo-afuera">
+          <p className="chico"><b>Con ese teléfono, fuera de este tablero:</b></p>
+          <ul>{afuera.map((c) => <li key={c.id}><Link to={`/contactos/${c.id}`}>{c.nombre}</Link> <span className="sub">{c.telefono} · {c.donde}</span></li>)}</ul>
+        </div>
+      )}
+      <div className="kanban kanban-embudos">
         {etapas.map((et) => {
           const cartas = vis.filter((r) => r.etapa === et.id).sort((a, b) => puntaje(b) - puntaje(a) || +new Date(b.created_at) - +new Date(a.created_at));
+          // Una etapa sin tarjetas se pliega a una franja angosta: el tablero entra en pantalla y sigue aceptando tarjetas arrastradas
+          const plegada = cargado && cartas.length === 0 && !abiertas[et.id] && sobre !== et.id;
+          const hito = !et.cierre ? PROXIMO_HITO[embudoId]?.[et.id] : undefined;
           return (
-            <div key={et.id} className={`columna ${sobre === et.id ? "sobre" : ""} ${et.cierre ? "cierre" : ""}`}
+            <div key={et.id} className={`columna ${sobre === et.id ? "sobre" : ""} ${et.cierre ? "cierre" : ""} ${plegada ? "plegada" : ""}`}
+              title={plegada ? `${et.nombre}: sin tarjetas${hito ? `. ${hito}` : ""}` : undefined}
               onDragOver={(e) => { if (puede) { e.preventDefault(); setSobre(et.id); } }}
               onDragLeave={() => setSobre(null)}
               onDrop={(e) => { e.preventDefault(); setSobre(null); if (arrastrando) mover(arrastrando, et.id); setArrastrando(null); }}>
-              <h3><span>{et.nombre}</span><span className="contador">{cartas.length}</span></h3>
-              {!et.cierre && PROXIMO_HITO[embudoId]?.[et.id] && <p className="columna-hito">{PROXIMO_HITO[embudoId][et.id]}</p>}
+              {plegada ? (
+                <button type="button" className="columna-plegada" onClick={() => setAbiertas({ ...abiertas, [et.id]: true })} aria-label={`Desplegar ${et.nombre}, sin tarjetas`}>
+                  <span className="contador">0</span><span className="columna-plegada-nombre">{et.nombre}</span>
+                </button>
+              ) : (
+                <>
+                  <h3><span>{et.nombre}</span><span className="columna-cab-der">{cartas.length === 0 && abiertas[et.id] && <button type="button" className="icono columna-plegar" onClick={() => setAbiertas({ ...abiertas, [et.id]: false })} aria-label={`Plegar ${et.nombre}`} title="Plegar">‹</button>}<span className="contador">{cartas.length}</span></span></h3>
+                  {hito && <p className="columna-hito">{hito}</p>}
+                </>
+              )}
               {cartas.slice(0, limite[et.id] || 20).map((r) => {
                 const d = dias(r.etapa_desde || r.created_at);
                 const estanc = !et.cierre && et.id !== "nuevo" && (!r.ultima_gestion || Date.now() - +new Date(r.ultima_gestion) > 7 * 864e5);
                 const corto = (t?: string) => (t || "").replace(/\s*\(.*\)\s*$/, "");
-                const inm = esComprador ? "" : [r.inm_direccion, r.inm_m2 && `${String(r.inm_m2).replace(/\s*m2|\s*m²/i, "")} m²`, r.inm_precio && !/no especif/i.test(r.inm_precio) && r.inm_precio].filter(Boolean).join(" · ");
+                const inm = esComprador ? "" : [r.inm_direccion, r.inm_m2 && !/no especif/i.test(String(r.inm_m2)) && `${String(r.inm_m2).replace(/\s*m2|\s*m²/i, "")} m²`, r.inm_precio && !/no especif/i.test(r.inm_precio) && r.inm_precio].filter(Boolean).join(" · ");
                 const siguiente = r.proximo_paso;
                 const m = esComprador ? meta[r.id] : null;
                 return (
                   <div key={r.id} className={`carta ${nivelTemp(r.temperatura)} ${estanc ? "estancada" : ""}`} draggable={puede}
                     onDragStart={() => setArrastrando(r.id)} onDragEnd={() => setArrastrando(null)}
                     onClick={(e) => { if (!(e.target as HTMLElement).closest("button,select,a,input")) navegar(`/contactos/${r.contact_id}?rel=${r.id}`); }}
-                    title="Abrir la ficha">
+                  >
                     <div className="carta-cab">
-                      <Link to={`/contactos/${r.contact_id}?rel=${r.id}`} className="carta-nombre">{r.nombre}</Link>
+                      <Link to={`/contactos/${r.contact_id}?rel=${r.id}`} className="carta-nombre" title={`Abrir la ficha de ${r.nombre}`}>{r.nombre}</Link>
                       {esComprador ? (puntaje(r) >= 4 ? <span className="chip listo">Listo</span> : null) : <Temperatura t={r.temperatura} />}
                     </div>
                     {(() => {
@@ -153,8 +195,8 @@ export default function Embudos() {
                     </div>
                     {puede && (
                       <div className="carta-acc">
-                        <Link to={`/contactos/${r.contact_id}?rel=${r.id}`}><button className="chico">Ficha</button></Link>
                         <button className="chico" onClick={() => setRegistro({ contactId: r.contact_id, nombre: r.nombre, telefono: r.telefono, relaciones: [{ id: r.id, unidad: r.unidad, embudo: r.embudo }] })}>Registrar</button>
+                        <Link to={`/contactos/${r.contact_id}?rel=${r.id}`} className="boton chico">Ficha</Link>
                         <select className="chico" aria-label="Mover a otra etapa" value={r.etapa} onChange={(e) => mover(r.id, e.target.value)}>
                           {etapas.map((x) => <option key={x.id} value={x.id}>{x.id === r.etapa ? "Mover a…" : x.nombre}</option>)}
                         </select>
