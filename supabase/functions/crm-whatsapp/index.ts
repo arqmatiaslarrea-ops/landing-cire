@@ -1,7 +1,8 @@
 // Webhook de la API oficial de WhatsApp (vía 360dialog o Meta Cloud API directo) → CRM.
 // - GET: verificación del webhook de Meta (hub.verify_token = secreto WHATSAPP_VERIFY_TOKEN). 360dialog no la usa.
-// - POST: se acepta si trae la firma de Meta (x-hub-signature-256) o el encabezado x-crm-wa-secreto que se carga en el Hub
-//   de 360dialog (secreto WHATSAPP_WEBHOOK_SECRETO). Procesa mensajes entrantes, ecos de lo que se manda desde la app del
+// - POST: se acepta si trae la firma de Meta (x-hub-signature-256) o la clave WHATSAPP_WEBHOOK_SECRETO, en el encabezado
+//   x-crm-wa-secreto o en la URL (?k=...), que es como se carga en el Hub de 360dialog. Lo que llega sin clave se guarda
+//   en cuarentena (crm_whatsapp_crudo) y se puede reprocesar con ?reprocesar=1 y el secreto interno. Procesa mensajes entrantes, ecos de lo que se manda desde la app del
 //   celular o un dispositivo vinculado (coexistencia), estados de entrega y, una sola vez al conectar, el historial de chats
 //   (hasta 6 meses) y la agenda de la app.
 //   Cada mensaje queda en crm_mensajes, en la ficha del contacto (por teléfono). Las fotos y documentos se bajan,
@@ -14,6 +15,9 @@ import { bajarMedia } from "../_shared/whatsapp.ts";
 const URL = Deno.env.get("SUPABASE_URL")!;
 const sb = createClient(URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 60);
+// Etapa de validación (pedido de Mati, 18/12): todo lo que entra por WhatsApp le llega a él. Al pasar a Juan, poner null
+// y vuelve a usarse el responsable de cada relación.
+const RESPONSABLE_FIJO: string | null = "mati";
 const LEGAL = /escritur|reglament|declarator|sucesi|titulo|título|deuda|abl|expensa|libre deuda|informe de dominio|plano/i;
 
 // La firma se calcula sobre los bytes tal cual llegaron (no sobre el JSON releído) y se compara en tiempo constante.
@@ -26,14 +30,41 @@ async function firmaValida(req: Request, crudo: ArrayBuffer) {
   return crypto.subtle.verify("HMAC", clave, firma, crudo);
 }
 
-// 360dialog no firma: manda el encabezado fijo que se cargó en su Hub. Se compara en tiempo constante.
-function secretoValido(req: Request) {
-  const esperado = (Deno.env.get("WHATSAPP_WEBHOOK_SECRETO") || "").trim();
-  const recibido = (req.headers.get("x-crm-wa-secreto") || "").trim();
-  if (esperado.length < 16 || recibido.length !== esperado.length) return false;
+// 360dialog no firma con nuestra clave: con coexistencia, Meta entrega directo a la URL cargada en el Hub y no
+// agrega encabezados propios. Por eso la clave (WHATSAPP_WEBHOOK_SECRETO) puede venir en el encabezado
+// x-crm-wa-secreto o en la misma URL (?k=...). Se compara en tiempo constante.
+function iguales(a: string, b: string) {
+  if (a.length < 16 || a.length !== b.length) return false;
   let dif = 0;
-  for (let i = 0; i < esperado.length; i++) dif |= esperado.charCodeAt(i) ^ recibido.charCodeAt(i);
+  for (let i = 0; i < a.length; i++) dif |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return dif === 0;
+}
+function secretoValido(req: Request, u: globalThis.URL) {
+  const esperado = (Deno.env.get("WHATSAPP_WEBHOOK_SECRETO") || "").trim();
+  return iguales(esperado, (req.headers.get("x-crm-wa-secreto") || "").trim()) || iguales(esperado, (u.searchParams.get("k") || "").trim());
+}
+
+// Lo que llega sin autenticación válida no se procesa, pero se guarda crudo (crm_whatsapp_crudo): el historial de la
+// app llega una sola vez y no se puede volver a pedir. Se reprocesa a mano (modo interno de abajo) después de comprobar
+// en los registros que vino de Meta.
+async function guardarCrudo(req: Request, crudo: ArrayBuffer) {
+  if (crudo.byteLength > 5_000_000) return;
+  let cuerpo: any = null;
+  try { cuerpo = JSON.parse(new TextDecoder().decode(crudo)); } catch { return; }
+  const campos = [...new Set((cuerpo?.entry || []).flatMap((e: any) => (e.changes || []).map((c: any) => String(c.field))))] as string[];
+  await sb.from("crm_whatsapp_crudo").insert({
+    ip: req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip"),
+    reenviado_por: req.headers.get("x-forwarded-for"),
+    agente: req.headers.get("user-agent"),
+    cabeceras: [...req.headers.keys()],
+    campos,
+    cuerpo,
+  });
+}
+
+async function secretoInternoValido(req: Request) {
+  const { data } = await sb.rpc("crm_secreto", { p_nombre: "crm_secreto_interno" });
+  return iguales(String(data || ""), (req.headers.get("x-crm-secreto") || "").trim());
 }
 
 // Busca el contacto por los últimos 10 dígitos; si no existe lo crea y deja la tarea de clasificarlo
@@ -100,7 +131,7 @@ async function procesarMensaje(m: any, perfilNombre: string | undefined, direcci
   // Respondió: se corta la nutrición automática y alguien contesta en 5 minutos (una sola tarea abierta por vez).
   await sb.from("crm_inscripciones").update({ estado: "pausada_humano", motivo_fin: "Respondió por WhatsApp" }).eq("contact_id", contacto.id).eq("estado", "activa");
   const { data: abierta } = await sb.from("crm_tareas").select("id").eq("contact_id", contacto.id).eq("hecha", false).eq("origen", "whatsapp").limit(1);
-  if (!abierta?.length) await sb.from("crm_tareas").insert({ contact_id: contacto.id, relation_id: rel?.id || null, unidad: rel?.unidad || "inmobiliaria", tipo: "whatsapp", titulo: `Respondió por WhatsApp: contestar — ${contacto.nombre}`, vence: new Date(Date.now() + 5 * 6e4).toISOString(), responsable: rel?.responsable || "mati", prioridad: "alta", origen: "whatsapp" });
+  if (!abierta?.length) await sb.from("crm_tareas").insert({ contact_id: contacto.id, relation_id: rel?.id || null, unidad: rel?.unidad || "inmobiliaria", tipo: "whatsapp", titulo: `Respondió por WhatsApp: contestar — ${contacto.nombre}`, vence: new Date(Date.now() + 5 * 6e4).toISOString(), responsable: RESPONSABLE_FIJO || rel?.responsable || "mati", prioridad: "alta", origen: "whatsapp" });
 }
 
 Deno.serve(async (req) => {
@@ -111,11 +142,40 @@ Deno.serve(async (req) => {
   }
   if (req.method !== "POST") return new Response("no", { status: 405 });
   const crudo = await req.arrayBuffer();
-  if (!secretoValido(req) && !(await firmaValida(req, crudo))) return new Response("firma inválida", { status: 401 });
+
+  // Modo interno: reprocesar lo guardado en cuarentena (ids ya revisados), con el secreto interno del CRM.
+  if (u.searchParams.get("reprocesar") === "1") {
+    if (!(await secretoInternoValido(req))) return new Response("no", { status: 401 });
+    const ids: number[] = (JSON.parse(new TextDecoder().decode(crudo) || "{}").ids || []).map(Number).filter(Boolean);
+    const { data: filas } = await sb.from("crm_whatsapp_crudo").select("id,cuerpo").in("id", ids).is("procesado_at", null).order("id");
+    const tarea = (async () => {
+      for (const f of filas || []) {
+        await procesar(f.cuerpo).catch((e) => console.error("reproceso", f.id, e));
+        await sb.from("crm_whatsapp_crudo").update({ procesado_at: new Date().toISOString(), nota: "reprocesado" }).eq("id", f.id);
+      }
+    })();
+    // deno-lint-ignore no-explicit-any
+    const rt0 = (globalThis as any).EdgeRuntime;
+    if (rt0?.waitUntil) rt0.waitUntil(tarea); else await tarea;
+    return new Response(JSON.stringify({ en_cola: (filas || []).length }), { headers: { "Content-Type": "application/json" } });
+  }
+
+  if (!secretoValido(req, u) && !(await firmaValida(req, crudo))) {
+    await guardarCrudo(req, crudo).catch((e) => console.error("cuarentena", e));
+    console.warn("webhook sin clave válida: guardado en cuarentena");
+    return new Response("firma inválida", { status: 401 });
+  }
   const b = JSON.parse(new TextDecoder().decode(crudo) || "{}");
   // Se responde 200 enseguida y se procesa en segundo plano: si Meta espera, reintenta y duplica
   // (igual hay filtro por wa_message_id).
-  const procesar = async () => {
+  const tarea = procesar(b).catch((e) => console.error("webhook", e));
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt?.waitUntil) rt.waitUntil(tarea); else await tarea;
+  return new Response("ok");
+});
+
+async function procesar(b: any) {
     for (const entry of b.entry || []) {
       for (const ch of entry.changes || []) {
         const v = ch.value || {};
@@ -163,10 +223,4 @@ Deno.serve(async (req) => {
         if (ch.field === "account_update") console.warn("whatsapp account_update", JSON.stringify(v).slice(0, 500));
       }
     }
-  };
-  const tarea = procesar().catch((e) => console.error("webhook", e));
-  // deno-lint-ignore no-explicit-any
-  const rt = (globalThis as any).EdgeRuntime;
-  if (rt?.waitUntil) rt.waitUntil(tarea); else await tarea;
-  return new Response("ok");
-});
+}
