@@ -8,6 +8,7 @@ import Registro from "../componentes/Registro";
 import Descubrimiento from "../componentes/Descubrimiento";
 import Temperatura, { hace } from "../componentes/Temperatura";
 import AccionesSugeridas from "../componentes/ficha/AccionesSugeridas";
+import Visitas, { type VisitasRef } from "../componentes/ficha/Visitas";
 import OfertasNegociacion, { type OfertasRef } from "../componentes/ficha/OfertasNegociacion";
 import BuscarInmobiliaria from "../componentes/ficha/BuscarInmobiliaria";
 import Seguimiento from "../componentes/ficha/Seguimiento";
@@ -60,6 +61,7 @@ export default function Ficha() {
   const [anuncios, setAnuncios] = useState<any[]>([]); // formularios de Meta que completó (uno por campaña)
   const [inmuebles, setInmuebles] = useState<any[]>([]);
   const ofertasRef = useRef<OfertasRef>(null);
+  const visitasRef = useRef<VisitasRef>(null);
 
   const cargar = async () => {
     const [a, b, r, x, t, d, v, m] = await Promise.all([
@@ -137,6 +139,7 @@ export default function Ficha() {
     if (que === "propiedad") crearPropiedad();
     if (que === "descartar") setDescartarN((n) => n + 1);
     if (que === "sonda") setModal("sonda");
+    if (que === "visita") visitasRef.current?.nueva();
     if (que === "oferta") { ofertasRef.current?.nueva(); setTimeout(() => document.getElementById("ofertas")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
   };
   const sumarPerfil = async () => {
@@ -301,6 +304,9 @@ export default function Ficha() {
           {rel && <AccionesSugeridas rel={{ ...rel }} contacto={c} puede={puede} inmueble={rel.embudo === "compradores" ? interes?.nombre : null} abrir={abrirAccion} alCambiar={cargar} />}
           {(esVendedor || vendedor) && vendedor && (
             <div id="inmueble"><Inmueble contactId={id!} datos={vendedor} puede={puedeOperar(yo, "inmobiliaria") || puedeOperar(yo, "desarrolladora")} alGuardar={cargar} /></div>
+          )}
+          {rel && ["vendedores_motivados", "compradores", "exclusivas"].includes(rel.embudo) && (
+            <Visitas ref={visitasRef} contacto={c} rel={rel} puede={puede} lugar={rel.embudo === "compradores" ? (interes?.nombre || "") : [vacio(vendedor?.direccion) ? "" : vendedor?.direccion, vendedor?.barrio].filter(Boolean).join(", ")} alCambiar={cargar} />
           )}
           {esVendedor && (puedeOperar(yo, "inmobiliaria") || puedeOperar(yo, "desarrolladora")) && (
             <OfertasNegociacion ref={ofertasRef} contactId={id!} rel={rel} puede={puede} direccion={vendedor?.direccion} barrio={vendedor?.barrio} propiedades={propsC} alCambiar={cargar} />
