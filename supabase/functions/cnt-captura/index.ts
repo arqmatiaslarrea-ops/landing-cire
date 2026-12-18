@@ -20,7 +20,7 @@ const G = "https://graph.facebook.com/" + (Deno.env.get("GRAPH_API_VERSION") || 
 const IG: Record<string, string> = { cire_ar: "17841447677358043", matias_larrea: "17841474129443100" };
 const PAGINA: Record<string, string> = { cire_ar: "1149263084933091", matias_larrea: "1088815104313595" };
 const CUENTA_ADS = "act_27273497345588619"; // CIRE - Inmobiliaria
-const TEL_MATI = "+54 11 5495-0446";
+const TEL_MATI = "+54 11 7313-3170";
 const T = () => Deno.env.get("META_PUBLISHER_TOKEN")!;
 const get = async (p: string, tok = T()) => (await fetch(`${G}${p}${p.includes("?") ? "&" : "?"}access_token=${tok}`)).json();
 const post = async (p: string, body: unknown, tok: string) => (await fetch(`${G}${p}${p.includes("?") ? "&" : "?"}access_token=${tok}`, {

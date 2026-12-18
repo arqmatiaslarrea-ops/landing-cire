@@ -12,8 +12,8 @@ const CRM = "https://landing-cire.vercel.app";
 const FN = "https://dhbyfrjkeecuvlkqlbne.supabase.co/functions/v1";
 const REMITENTE = (Deno.env.get("CRM_REMITENTE") || "").trim() || "CIRE <crm@rankaagency.com>"; // secreto CRM_REMITENTE
 let RESPONDER_A = (Deno.env.get("CRM_RESPONDER_A") || "").trim(); // secreto CRM_RESPONDER_A; si falta, el mail del usuario "mati"
-// Número público de CIRE en los mails. Al pasar al número nuevo de la API: secreto WHATSAPP_PUBLICO (solo dígitos, 549...).
-const WHATSAPP = `https://wa.me/${(Deno.env.get("WHATSAPP_PUBLICO") || "5491154950446").replace(/\D/g, "")}`;
+// Número público de CIRE en los mails: la línea de WhatsApp Business del CRM (se puede cambiar con el secreto WHATSAPP_PUBLICO).
+const WHATSAPP = `https://wa.me/${(Deno.env.get("WHATSAPP_PUBLICO") || "5491173133170").replace(/\D/g, "")}`;
 // Video de nutrición antes de la llamada (secreto CRM_VIDEO_PRELLAMADA). Si falta, los recordatorios salen sin el link.
 const VIDEO = (Deno.env.get("CRM_VIDEO_PRELLAMADA") || "").trim();
 const bloqueVideo = () => VIDEO ? `<p><a href="${VIDEO}" style="background:#ff551a;color:#fff;padding:10px 16px;text-decoration:none;font-weight:bold">Mirá el video antes de la llamada</a></p>` : "";

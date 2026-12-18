@@ -2,7 +2,7 @@
 // Perfiles: avatares I1 a I4 del "Proceso comercial del avatar inversor" (Claude Doc, 13/12) y ficha 31 del Cerebro (avatar D).
 // Regla dura del Cerebro (02): sin promesas de rentabilidad. Se habla de "escenario proyectado" y "rentabilidad estimada".
 
-export const WHATSAPP_NUMBER = "5491154950446";
+export const WHATSAPP_NUMBER = "5491173133170";
 export const INSTAGRAM = "https://www.instagram.com/arq_matilarrea/";
 export const urlWhatsApp = (texto: string) =>
   `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(texto)}`;

@@ -28,7 +28,7 @@ const REMITENTE = env("CRM_REMITENTE") || "CIRE <crm@rankaagency.com>";
 const MAIL_REMITENTE = REMITENTE.match(/<([^>]+)>/)?.[1] || REMITENTE;
 // Mails a leads: salen de una casilla que no recibe respuestas (Mati, 09/12/2026: ninguna conversación por mail; todo por WhatsApp)
 const NO_REPLY = "CIRE <no-reply@rankaagency.com>";
-const WHATSAPP = "https://wa.me/5491154950446";
+const WHATSAPP = "https://wa.me/5491173133170";
 const PIE_NO_REPLY = `<p style="color:#777;font-size:12px;margin-top:24px">Este es un mail automático y no recibe respuestas. Para cualquier cosa, escribinos por <a href="${WHATSAPP}" style="color:#777">WhatsApp</a>.</p>`;
 // Dueño del calendario: la dirección iCal secreta de Google lleva el id del calendario (/ical/<id>/private-…)
 const duenoCal = (url: string) => { try { const m = String(url || "").match(/\/ical\/([^/]+)\//); return m ? decodeURIComponent(m[1]).toLowerCase() : ""; } catch { return ""; } };

@@ -12,7 +12,7 @@ import { FUENTES } from "./fuentes.mjs";
 
 const SITE = "https://www.cireinmobiliaria.com";
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "public");
-const WHATSAPP = "5491154950446";
+const WHATSAPP = "5491173133170";
 const GTM = "GTM-M4KFVJ67";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -42,7 +42,7 @@ const organizacion = {
   description:
     "CIRE compra en forma directa propiedades con problemas en la Ciudad de Buenos Aires (herencias, deudas, embargos, mucha obra o urgencia de venta), en el estado en que están y sin comisión.",
   areaServed: { "@type": "City", name: "Ciudad Autónoma de Buenos Aires", containedInPlace: { "@type": "Country", name: "Argentina" } },
-  telephone: "+54 9 11 5495-0446",
+  telephone: "+54 9 11 7313-3170",
   sameAs: ["https://www.instagram.com/cire_ar/"],
   founder: { "@id": PERSONA_ID },
 };
@@ -493,7 +493,7 @@ ${GUIAS.map((g) => `- [${g.titulo}](${urlGuia(g)}): ${g.resumen}`).join("\n")}
 ## Sobre CIRE
 
 - [Inicio](${SITE}/): qué compra CIRE, cómo funciona la oferta y preguntas frecuentes.
-- [Contacto por WhatsApp](https://wa.me/${WHATSAPP}): +54 9 11 5495-0446.
+- [Contacto por WhatsApp](https://wa.me/${WHATSAPP}): +54 9 11 7313-3170.
 
 ## Optional
 

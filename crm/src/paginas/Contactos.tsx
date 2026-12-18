@@ -8,6 +8,7 @@ export type FilaContacto = {
   id: string; nombre: string; email: string | null; telefono: string | null; barrio: string | null; created_at: string;
   perfiles: Perfil[]; relaciones: { unidad: Unidad; embudo: string; etapa: string; estado: string; responsable: string | null; proximo_paso: string | null }[];
   ultima_actividad: string | null;
+  origen_canal?: string | null;
 };
 
 export type Filtro = { q: string; perfil: string; unidad: string; embudo: string; etapa: string; estado: string; barrio: string; desde: string; hasta: string; fechaCampo: "alta" | "actividad" };
@@ -18,6 +19,10 @@ export function aplicarFiltro(filas: FilaContacto[], f: Filtro) {
   const q = f.q.trim().toLowerCase();
   const colas = colasTelefono(f.q);
   return filas.filter((c) => {
+    // Chats viejos que entraron con el historial de WhatsApp Business: no son leads, van aparte (se ven con su opción o buscándolos).
+    const historialWa = c.origen_canal === "whatsapp_historial" && !c.relaciones.length;
+    if (f.unidad === "historial_wa" && !historialWa) return false;
+    if (historialWa && f.unidad !== "historial_wa" && !q) return false;
     if (q && ![c.nombre, c.email, c.telefono, c.barrio].some((v) => v?.toLowerCase().includes(q)) && !coincideTelefono(c.telefono, colas)) return false;
     if (f.perfil && !c.perfiles.includes(f.perfil as Perfil)) return false;
     if (f.barrio && !c.barrio?.toLowerCase().includes(f.barrio.toLowerCase())) return false;
@@ -25,6 +30,7 @@ export function aplicarFiltro(filas: FilaContacto[], f: Filtro) {
       const d = (f.fechaCampo === "actividad" ? c.ultima_actividad : c.created_at)?.slice(0, 10);
       if (!d || (f.desde && d < f.desde) || (f.hasta && d > f.hasta)) return false;
     }
+    if (f.unidad === "historial_wa") return true;
     if (f.unidad === "sin_unidad") return !c.relaciones.length;
     const rels = c.relaciones.filter((r) => (!f.unidad || r.unidad === f.unidad) && (!f.embudo || r.embudo === f.embudo) && (!f.etapa || r.etapa === f.etapa) && (!f.estado || r.estado === f.estado));
     if ((f.unidad || f.embudo || f.etapa || f.estado) && !rels.length) return false;
@@ -66,9 +72,9 @@ export function BarraFiltros({ f, setF }: { f: Filtro; setF: (f: Filtro) => void
   const yo = useYo();
   const unidades = (Object.keys(UNIDADES) as Unidad[]).filter((u) => puedeOperar(yo, u) && EMBUDOS.some((e) => e.unidad === u));
   const etapas = EMBUDOS.find((e) => e.id === f.embudo)?.etapas || [];
-  const valorEmbudo = f.unidad === "sin_unidad" ? "sin_unidad" : f.embudo || (f.unidad ? `u:${f.unidad}` : "");
+  const valorEmbudo = f.unidad === "sin_unidad" || f.unidad === "historial_wa" ? f.unidad : f.embudo || (f.unidad ? `u:${f.unidad}` : "");
   const elegirEmbudo = (v: string) => {
-    if (v === "sin_unidad") return setF({ ...f, unidad: "sin_unidad", embudo: "", etapa: "" });
+    if (v === "sin_unidad" || v === "historial_wa") return setF({ ...f, unidad: v, embudo: "", etapa: "" });
     if (v.startsWith("u:")) return setF({ ...f, unidad: v.slice(2), embudo: "", etapa: "" });
     const e = EMBUDOS.find((x) => x.id === v);
     setF({ ...f, unidad: e?.unidad || "", embudo: v, etapa: "" });
@@ -85,6 +91,7 @@ export function BarraFiltros({ f, setF }: { f: Filtro; setF: (f: Filtro) => void
           </optgroup>
         ))}
         {yo.admin && <option value="sin_unidad">Sin embudo (bases importadas)</option>}
+        {yo.admin && <option value="historial_wa">Historial de WhatsApp (chats viejos)</option>}
       </select>
       {f.embudo && (
         <select value={f.etapa} onChange={(e) => setF({ ...f, etapa: e.target.value })} aria-label="Etapa">
