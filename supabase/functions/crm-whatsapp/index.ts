@@ -73,7 +73,14 @@ async function contactoDe(tel: string, nombre?: string, historico = false) {
   const norm = tel.replace(/\D/g, "").slice(-10);
   const { data } = await sb.from("crm_contacts").select("id,nombre,created_at").eq("telefono_norm", norm).order("created_at").limit(1);
   if (data?.[0]) return { ...data[0], nuevo: false };
-  const { data: c } = await sb.from("crm_contacts").insert({ nombre: nombre || `WhatsApp ${norm}`, telefono: "+" + tel.replace(/\D/g, "") }).select("id,nombre,created_at").single();
+  // telefono_norm es la clave por la que se lo vuelve a encontrar (índice único): sin ella cada mensaje crearía otra ficha.
+  const { data: c, error } = await sb.from("crm_contacts").insert({ nombre: nombre || `WhatsApp ${norm}`, telefono: "+" + tel.replace(/\D/g, ""), telefono_norm: norm, ...(historico ? { origen_canal: "whatsapp_historial", origen_at: new Date().toISOString() } : {}) }).select("id,nombre,created_at").single();
+  if (error || !c) {
+    // Dos mensajes del mismo número al mismo tiempo: el otro ya lo creó.
+    const { data: otro } = await sb.from("crm_contacts").select("id,nombre,created_at").eq("telefono_norm", norm).order("created_at").limit(1);
+    if (otro?.[0]) return { ...otro[0], nuevo: false };
+    throw new Error(`no se pudo crear el contacto ${norm}: ${error?.message}`);
+  }
   if (!historico) await sb.from("crm_tareas").insert({ contact_id: c!.id, unidad: "inmobiliaria", tipo: "whatsapp", titulo: `Contacto nuevo por WhatsApp: clasificar — ${c!.nombre}`, vence: new Date(Date.now() + 5 * 6e4).toISOString(), responsable: "mati", prioridad: "alta", origen: "whatsapp" });
   return { ...c!, nuevo: true };
 }
