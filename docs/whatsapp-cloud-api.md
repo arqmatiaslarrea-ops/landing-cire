@@ -1,14 +1,44 @@
 # WhatsApp Cloud API en el CRM de CIRE
 
-Número propio de CIRE (línea nueva, sin WhatsApp instalado) conectado a la API oficial de Meta.
+Número propio de CIRE (línea Tuenti 011 7313-3170) conectado a la API oficial de WhatsApp.
 Todo lo que entra y sale queda en la ficha del contacto (`crm_mensajes`).
+
+**Desde el 18/12/2026 el camino elegido es la coexistencia vía 360dialog** (ver la sección siguiente): el número
+vive en la app WhatsApp Business del celular (Mati, y Juan como dispositivo vinculado) y a la vez en el CRM.
+Meta solo habilita la coexistencia a través de un partner oficial o de una app aprobada como proveedor de tecnología;
+con la app propia de Meta el número tendría que salir de la app del celular. La puesta en marcha "Meta directo"
+de más abajo queda como alternativa.
+
+## Coexistencia vía 360dialog (camino elegido)
+
+Costo: USD 59 / EUR 49 por número por mes (plan Regular) más las tarifas de Meta por mensaje. Lo que se manda desde
+la app del celular sigue siendo gratis. Fuentes: documentación de Meta "Onboard WhatsApp Business app users"
+(7/12/2026) y de 360dialog "Coexistence Onboarding".
+
+Límites de la coexistencia:
+- La app del celular principal se tiene que abrir al menos una vez cada 13 días; si no, Meta desconecta el número de la API (ojo en viajes).
+- Hasta 4 dispositivos vinculados; Windows y WearOS no sirven. Al conectar se desvinculan todos y hay que volver a vincularlos.
+- En los chats individuales se apagan mensajes temporales, "ver una vez" y ubicación en vivo; las listas de difusión pasan a solo lectura. Los grupos no llegan al CRM.
+- 20 mensajes por segundo como máximo.
+- El historial (hasta 6 meses) y la agenda llegan una sola vez, al webhook, dentro de las 24 h del alta. 360dialog no guarda copia.
+
+Pasos (en orden):
+1. **App en el celular** (Mati): WhatsApp Business con la línea Tuenti, nombre "CIRE", versión al día.
+2. **CRM listo antes del alta**: desplegar `crm-whatsapp` con este código (acepta el encabezado `x-crm-wa-secreto`, el historial y la agenda).
+3. **Secreto del webhook** (Mati, Supabase → Edge Functions → Secrets): `WHATSAPP_WEBHOOK_SECRETO`, un valor largo inventado (16 caracteres o más).
+4. **Cuenta en 360dialog** (Mati: abre la cuenta, acepta términos y carga la tarjeta): Hub → "Add channel" → plan → número → "Yes, Business App" → portfolio "CIRE - Inmobiliaria" → escanear el QR desde la app del celular → aceptar compartir historial y contactos.
+5. **Webhook** (Mati, en el Hub → número → API Settings): URL `https://dhbyfrjkeecuvlkqlbne.supabase.co/functions/v1/crm-whatsapp` y encabezado `x-crm-wa-secreto` con el mismo valor del paso 3. Al guardar empieza la sincronización del historial.
+6. **API key** (Mati): generarla en el Hub (API Keys) y cargarla como secreto `WHATSAPP_360_API_KEY`. Con eso el CRM manda por 360dialog.
+7. **Plantillas**: crearlas en WhatsApp Manager (mismo portfolio) o en el Hub con `docs/whatsapp-plantillas.json`.
+8. **Prueba**: escribir desde otro celular → aparece en la ficha; contestar desde la app → aparece como enviado desde el celular; contestar desde la ficha → llega y se ve en la app.
+
 
 ## Qué hace el código
 
 | Pieza | Qué hace |
 |---|---|
 | `supabase/functions/_shared/whatsapp.ts` | Envío (texto o plantilla), formato de celular 549…, ventana de 24 h, consentimiento. Registra todo en `crm_mensajes`. |
-| `crm-whatsapp` (webhook) | Recibe mensajes, fotos y documentos; actualiza estados (entregado, leído, fallido con el código de Meta); pausa la secuencia y crea la tarea "contestar en 5 minutos". Verifica la firma sobre los bytes crudos y procesa en segundo plano. |
+| `crm-whatsapp` (webhook) | Recibe mensajes, fotos y documentos; actualiza estados (entregado, leído, fallido con el código de Meta); pausa la secuencia y crea la tarea "contestar en 5 minutos". Con coexistencia, también lo que se manda desde la app del celular (ecos), el historial de chats al conectar (sin crear tareas) y los nombres de la agenda. Acepta la firma de Meta o el encabezado `x-crm-wa-secreto` de 360dialog y procesa en segundo plano. |
 | `crm-whatsapp-enviar` (nueva) | Botón "Enviar" de la ficha. Texto libre dentro de las 24 h desde el último mensaje del contacto; fuera de eso, solo plantilla y solo con consentimiento. |
 | `crm-automatizaciones` | Un paso de secuencia con `wa_plantilla` sale por WhatsApp (plantilla) si la API está conectada, hay celular y consentimiento (y no pidió la baja). Si no, sigue por mail. Misma regla de aprobación (3 tandas y paso revisado). Hoy la secuencia de vendedores está apagada: desde el 13/12 va como WhatsApp asistido desde la Tanda (`crm_guiones_wa`), así que este canal queda listo pero sin uso hasta que se decida mandar esos guiones por la API. |
 | `crm-notificar` | Aviso interno de lead nuevo con la plantilla `lead_nuevo_cire` y botón a la ficha. |
@@ -23,7 +53,7 @@ Todo lo que entra y sale queda en la ficha del contacto (`crm_mensajes`).
 - **Calidad y límite de envíos:** arranca en 250 personas distintas por día fuera de la ventana; sube con la verificación del negocio y buena calidad.
 - **Costos:** Meta cobra por mensaje entregado; lo que entra es gratis; 1.000 respuestas gratis por mes y por número; las plantillas se cobran por categoría (marketing es la más cara). Tarifa de Argentina: tabla de precios de Meta.
 
-## Puesta en marcha (en orden)
+## Puesta en marcha con Meta directo (alternativa, sin coexistencia)
 
 1. **Línea nueva** (Mati): chip Tuenti con número nuevo, sin instalar WhatsApp en ese número. Mantenerla con saldo: si la línea se da de baja, el número puede reasignarse.
 2. **Portfolio de Meta** (Mati + Tomi Capiello): acceso de administrador a "CIRE - Inmobiliaria" e iniciar la verificación del negocio.
