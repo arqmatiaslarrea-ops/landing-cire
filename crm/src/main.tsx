@@ -47,6 +47,23 @@ export function useMarca(marca: "ranka" | "cire" | null) {
   }, [marca]);
 }
 export const puedeOperar = (yo: Yo, u: Unidad) => yo.admin || yo.unidades.includes(u);
+// Qué sección ve cada usuario según sus unidades. Los datos además los filtra la base (cada uno lee solo su unidad).
+export const esCire = (yo: Yo) => yo.admin || yo.unidades.some((u) => u === "inmobiliaria" || u === "desarrolladora");
+export const esRanka = (yo: Yo) => yo.admin || yo.unidades.some((u) => u === "ranka" || u === "ranka_by_cire");
+const SOLO_ADMIN = new Set(["/pauta", "/campanas", "/cerebro", "/equipo"]);
+const SOLO_CIRE = new Set(["/tanda", "/compradores", "/ofertas", "/captacion", "/propiedades", "/gremios"]);
+export function puedeVer(yo: Yo, ruta: string) {
+  const base = "/" + (ruta.split("/")[1] || "");
+  if (yo.admin) return true;
+  if (SOLO_ADMIN.has(base)) return false;
+  if (SOLO_CIRE.has(base)) return esCire(yo);
+  if (base === "/ranka") return esRanka(yo);
+  return true;
+}
+function Restringida({ ruta, children }: { ruta: string; children: React.ReactNode }) {
+  const yo = useYo();
+  return puedeVer(yo, ruta) ? <>{children}</> : <div className="tarjeta"><h1>Sin acceso</h1><p className="sub">Esta sección es de otra unidad de negocio. Volvé a <NavLink to="/">Mi día</NavLink>.</p></div>;
+}
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -103,10 +120,8 @@ function Lateral({ yo, alCambiarClave }: { yo: Yo; alCambiarClave: () => void })
   const movil = useMovil();
   const loc = useLocation();
   const rk = soloRanka(yo);
-  // Sofi ve lo de Ranka: su inicio es el Panel Ranka y no le mostramos lo que es sólo de CIRE
-  const SOLO_CIRE = new Set(["/tanda", "/compradores", "/ofertas", "/captacion", "/propiedades", "/gremios", "/cerebro", "/ranka"]);
-  const base = yo.admin ? MENU : MENU.map(([g, items]) => [g, items.filter(([to]) => to !== "/equipo")] as [string, [string, string][]]);
-  const menu = rk ? base.map(([g, items]) => [g, items.filter(([to]) => !SOLO_CIRE.has(to)).map(([to, txt]) => (to === "/" ? [to, "Panel Ranka"] : [to, txt]))] as [string, [string, string][]]).filter(([, i]) => i.length) : base;
+  // Cada uno ve las secciones de las unidades que opera (Sofi: Ranka; Juan: CIRE). Pauta, campañas, Cerebro y Equipo: solo Mati.
+  const menu = MENU.map(([g, items]) => [g, items.filter(([to]) => puedeVer(yo, to)).map(([to, txt]) => (rk && to === "/" ? [to, "Panel Ranka"] : [to, txt]))] as [string, [string, string][]]).filter(([, i]) => i.length);
   const enRanka = rk || loc.pathname.startsWith("/ranka");
   useEffect(() => { setAbierto(false); window.scrollTo(0, 0); }, [loc.pathname]);
   useEffect(() => { document.body.style.overflow = abierto ? "hidden" : ""; }, [abierto]);
@@ -263,29 +278,29 @@ function App() {
           <main>
             <Routes>
               <Route path="/" element={soloRanka(yo) ? <PanelRanka /> : <MiDia />} />
-              <Route path="/ranka" element={<PanelRanka />} />
-              <Route path="/ranka/finanzas" element={<FinanzasRanka />} />
+              <Route path="/ranka" element={<Restringida ruta="/ranka"><PanelRanka /></Restringida>} />
+              <Route path="/ranka/finanzas" element={<Restringida ruta="/ranka/finanzas"><FinanzasRanka /></Restringida>} />
               <Route path="/tablero" element={<Inicio />} />
               <Route path="/contactos" element={<Contactos />} />
               <Route path="/contactos/:id" element={<Ficha />} />
               <Route path="/embudos" element={<Embudos />} />
-              <Route path="/ofertas" element={<Ofertas />} />
-              <Route path="/propiedades" element={<Propiedades />} />
-              <Route path="/propiedades/:id" element={<Propiedad />} />
+              <Route path="/ofertas" element={<Restringida ruta="/ofertas"><Ofertas /></Restringida>} />
+              <Route path="/propiedades" element={<Restringida ruta="/propiedades"><Propiedades /></Restringida>} />
+              <Route path="/propiedades/:id" element={<Restringida ruta="/propiedades/:id"><Propiedad /></Restringida>} />
               <Route path="/inmobiliarias" element={<Organizaciones />} />
               <Route path="/listas" element={<Listas />} />
               <Route path="/reuniones" element={<Reuniones />} />
               <Route path="/seguimiento" element={<Envios />} />
-              <Route path="/gremios" element={<Gremios />} />
-              <Route path="/tanda" element={<Tanda />} />
+              <Route path="/gremios" element={<Restringida ruta="/gremios"><Gremios /></Restringida>} />
+              <Route path="/tanda" element={<Restringida ruta="/tanda"><Tanda /></Restringida>} />
               <Route path="/agenda" element={<Agenda />} />
-              <Route path="/cerebro" element={<Cerebro />} />
-              <Route path="/compradores" element={<Compradores />} />
-              <Route path="/campanas" element={<Campanas />} />
-              <Route path="/pauta" element={<Pauta />} />
+              <Route path="/cerebro" element={<Restringida ruta="/cerebro"><Cerebro /></Restringida>} />
+              <Route path="/compradores" element={<Restringida ruta="/compradores"><Compradores /></Restringida>} />
+              <Route path="/campanas" element={<Restringida ruta="/campanas"><Campanas /></Restringida>} />
+              <Route path="/pauta" element={<Restringida ruta="/pauta"><Pauta /></Restringida>} />
               <Route path="/directorio" element={<Directorio />} />
-              <Route path="/equipo" element={<Equipo />} />
-              <Route path="/captacion" element={<Captacion />} />
+              <Route path="/equipo" element={<Restringida ruta="/equipo"><Equipo /></Restringida>} />
+              <Route path="/captacion" element={<Restringida ruta="/captacion"><Captacion /></Restringida>} />
               <Route path="*" element={<div className="tarjeta"><h1>Esta página no existe</h1><p className="sub">Volvé a <NavLink to="/">Mi día</NavLink>.</p></div>} />
             </Routes>
           </main>
