@@ -1,6 +1,6 @@
 -- La lista de Contactos necesita saber el origen para separar los chats viejos que entraron con el historial de
 -- WhatsApp Business (origen_canal = 'whatsapp_historial') de los leads. Se agrega la columna al final de la vista.
-create or replace view public.crm_vista_contactos as
+create or replace view public.crm_vista_contactos with (security_invoker = true) as
  SELECT id,
     nombre,
     email,
