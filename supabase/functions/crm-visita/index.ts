@@ -17,7 +17,7 @@ const CRM = "https://landing-cire.vercel.app";
 const REMITENTE = (Deno.env.get("CRM_REMITENTE") || "").trim() || "CIRE <crm@rankaagency.com>";
 const MAIL_REMITENTE = REMITENTE.match(/<([^>]+)>/)?.[1] || REMITENTE;
 const NO_REPLY = "CIRE <no-reply@rankaagency.com>";
-const WHATSAPP = `https://wa.me/${(Deno.env.get("WHATSAPP_PUBLICO") || "5491154950446").replace(/\D/g, "")}`;
+const WHATSAPP = `https://wa.me/${(Deno.env.get("WHATSAPP_PUBLICO") || "5491173133170").replace(/\D/g, "")}`;
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-crm-secreto", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));

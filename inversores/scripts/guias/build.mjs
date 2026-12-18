@@ -13,7 +13,7 @@ import { FUENTES } from "./fuentes.mjs";
 
 const SITE = "https://www.cireinversores.com";
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "public");
-const WHATSAPP = "5491154950446";
+const WHATSAPP = "5491173133170";
 const GTM = "GTM-KGWKD4W3";
 const IMAGEN = `${SITE}/cire-logo.png`;
 
@@ -52,7 +52,7 @@ export const organizacion = {
   description:
     "CIRE arma operaciones privadas de Fix & Flip en la Ciudad de Buenos Aires: compra propiedades con problemas por debajo del valor de mercado, las reforma y las vende. Los inversores participan desde USD 20.000 con un mutuo a su nombre y un contrato de desarrollo, con rendición mensual. No constituye oferta pública.",
   areaServed: { "@type": "City", name: "Ciudad Autónoma de Buenos Aires", containedInPlace: { "@type": "Country", name: "Argentina" } },
-  telephone: "+54 9 11 5495-0446",
+  telephone: "+54 9 11 7313-3170",
   founder: { "@id": PERSONA_ID },
   sameAs: ["https://www.cireinmobiliaria.com/"],
 };
@@ -569,7 +569,7 @@ ${GUIAS.map((g) => `- [${g.titulo}](${urlGuia(g)}): ${g.resumen}`).join("\n")}
 ## Sobre CIRE Inversores
 
 - [Inicio](${SITE}/): cómo entra tu capital, trayectoria, riesgos, preguntas frecuentes y ficha para inversores.
-- [Contacto por WhatsApp](https://wa.me/${WHATSAPP}): +54 9 11 5495-0446.
+- [Contacto por WhatsApp](https://wa.me/${WHATSAPP}): +54 9 11 7313-3170.
 - [CIRE Inmobiliaria](https://www.cireinmobiliaria.com/): el sitio de CIRE para propietarios que quieren vender.
 
 ## Optional

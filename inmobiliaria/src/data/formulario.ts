@@ -2,7 +2,7 @@
 // Pregunta lo que el bot y el comercial necesitan para no volver a preguntarlo (cerebro/42, punto 7).
 // La calificación real la calcula la base (trg_inmo_lead_calificar); esto es solo el espejo para la pantalla final.
 
-export const WHATSAPP_NUMBER = "5491154950446";
+export const WHATSAPP_NUMBER = "5491173133170";
 export const INSTAGRAM = "https://www.instagram.com/cire_ar/";
 
 // Los 48 barrios oficiales de CABA. "Fuera de CABA" corta el formulario.

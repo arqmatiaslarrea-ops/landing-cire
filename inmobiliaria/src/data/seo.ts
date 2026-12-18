@@ -25,7 +25,7 @@ export const jsonLd = () => ({
       url: `${SITE}/`,
       logo: { "@type": "ImageObject", url: `${SITE}/logo-cire.png`, width: 512, height: 512 },
       founder: { "@type": "Person", "@id": `${SITE}/#matias-larrea`, name: "Matías Larrea", jobTitle: "Arquitecto y desarrollador inmobiliario" },
-      telephone: "+54 9 11 5495-0446",
+      telephone: "+54 9 11 7313-3170",
       image: `${SITE}/og-image.jpg`,
       description:
         "CIRE compra en forma directa propiedades con problemas en Capital Federal: herencias y sucesiones, deudas, embargos, deterioro o urgencia de venta. Sin comisión inmobiliaria y en el estado en que están.",
@@ -39,7 +39,7 @@ export const jsonLd = () => ({
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "sales",
-        telephone: "+54 9 11 5495-0446",
+        telephone: "+54 9 11 7313-3170",
         areaServed: "AR",
         availableLanguage: "es",
       },
