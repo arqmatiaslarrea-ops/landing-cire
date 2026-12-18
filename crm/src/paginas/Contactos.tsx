@@ -62,35 +62,44 @@ export function exportarCSV(filas: FilaContacto[], nombre: string, f: Partial<Fi
 }
 
 export function BarraFiltros({ f, setF }: { f: Filtro; setF: (f: Filtro) => void }) {
-  const embudos = EMBUDOS.filter((e) => !f.unidad || e.unidad === f.unidad);
+  // Un solo selector de embudo (agrupado por unidad): la unidad sale del embudo. El barrio se busca en el buscador.
+  const yo = useYo();
+  const unidades = (Object.keys(UNIDADES) as Unidad[]).filter((u) => puedeOperar(yo, u) && EMBUDOS.some((e) => e.unidad === u));
   const etapas = EMBUDOS.find((e) => e.id === f.embudo)?.etapas || [];
+  const valorEmbudo = f.unidad === "sin_unidad" ? "sin_unidad" : f.embudo || (f.unidad ? `u:${f.unidad}` : "");
+  const elegirEmbudo = (v: string) => {
+    if (v === "sin_unidad") return setF({ ...f, unidad: "sin_unidad", embudo: "", etapa: "" });
+    if (v.startsWith("u:")) return setF({ ...f, unidad: v.slice(2), embudo: "", etapa: "" });
+    const e = EMBUDOS.find((x) => x.id === v);
+    setF({ ...f, unidad: e?.unidad || "", embudo: v, etapa: "" });
+  };
   return (
     <div className="filtros">
       <input type="search" placeholder="Buscar nombre, teléfono, email o barrio" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-      <select value={f.perfil} onChange={(e) => setF({ ...f, perfil: e.target.value })}>
-        <option value="">Todos los perfiles</option>
-        {Object.entries(PERFILES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-      </select>
-      <select value={f.unidad} onChange={(e) => setF({ ...f, unidad: e.target.value, embudo: "", etapa: "" })}>
-        <option value="">Todas las unidades</option>
-        {Object.entries(UNIDADES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        <option value="sin_unidad">Sin unidad (bases importadas)</option>
-      </select>
-      <select value={f.embudo} onChange={(e) => setF({ ...f, embudo: e.target.value, etapa: "" })}>
-        <option value="">Todos los embudos</option>
-        {embudos.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+      <select value={valorEmbudo} onChange={(e) => elegirEmbudo(e.target.value)} aria-label="Embudo">
+        <option value="">Todos mis embudos</option>
+        {unidades.map((u) => (
+          <optgroup key={u} label={UNIDADES[u]}>
+            <option value={`u:${u}`}>Toda {UNIDADES[u]}</option>
+            {EMBUDOS.filter((e) => e.unidad === u).map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+          </optgroup>
+        ))}
+        {yo.admin && <option value="sin_unidad">Sin embudo (bases importadas)</option>}
       </select>
       {f.embudo && (
-        <select value={f.etapa} onChange={(e) => setF({ ...f, etapa: e.target.value })}>
+        <select value={f.etapa} onChange={(e) => setF({ ...f, etapa: e.target.value })} aria-label="Etapa">
           <option value="">Todas las etapas</option>
           {etapas.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
         </select>
       )}
+      <select value={f.perfil} onChange={(e) => setF({ ...f, perfil: e.target.value })} aria-label="Perfil">
+        <option value="">Todos los perfiles</option>
+        {Object.entries(PERFILES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </select>
       <select value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value })}>
         <option value="">Cualquier estado</option>
         {["prospecto", "cliente_activo", "ex_cliente", "aliado", "descartado"].map((s) => <option key={s} value={s}>{etiqueta(s)}</option>)}
       </select>
-      <input placeholder="Barrio" value={f.barrio} onChange={(e) => setF({ ...f, barrio: e.target.value })} style={{ width: 130 }} />
       <span className="fila" style={{ gap: 6 }}>
         <select value={f.fechaCampo} onChange={(e) => setF({ ...f, fechaCampo: e.target.value as Filtro["fechaCampo"] })} aria-label="Fecha a filtrar">
           <option value="alta">Alta entre</option>

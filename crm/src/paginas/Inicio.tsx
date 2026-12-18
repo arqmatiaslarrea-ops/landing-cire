@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { EMBUDOS, UNIDADES, fecha, supabase, type Unidad, traerTodo, diaBA, hoyBA } from "../config";
 import { RUTINA_META, lunesDe } from "../captacion";
+import { puedeOperar, useYo } from "../main";
 
 type Rel = { unidad: Unidad; embudo: string; etapa: string; estado: string; created_at: string; proximo_paso: string | null; contact_id: string; origen: string | null; responsable: string | null; primer_contacto_at: string | null };
 type Oferta = { fecha: string; monto_usd: number; cuenta_plan_260: boolean; etapa_loacc: string };
@@ -20,6 +21,7 @@ export function metaPlan260(hasta = new Date()) {
 }
 
 export default function Inicio() {
+  const yo = useYo();
   const [rels, setRels] = useState<Rel[]>([]);
   const [ofertas, setOfertas] = useState<Oferta[]>([]);
   const [recientes, setRecientes] = useState<any[]>([]);
@@ -102,7 +104,7 @@ export default function Inicio() {
         </div>
       </div>
 
-      {EMBUDOS.map((e) => {
+      {EMBUDOS.filter((e) => puedeOperar(yo, e.unidad)).map((e) => {
         const r = rels.filter((x) => x.embudo === e.id && x.estado !== "descartado");
         if (!r.length) return null;
         return (

@@ -15,7 +15,9 @@ export default function Embudos() {
   const navegar = useNavigate();
   const [limite, setLimite] = useState<Record<string, number>>({});
   const [params] = useSearchParams();
-  const inicial = (params.get("embudo") && EMBUDOS.some((e) => e.id === params.get("embudo")) ? params.get("embudo")! : null) || EMBUDOS.find((e) => puedeOperar(yo, e.unidad))?.id || EMBUDOS[0].id;
+  // Solo los embudos de las unidades que opera (Juan no ve los de Ranka; Sofi no ve los de CIRE)
+  const mios = EMBUDOS.filter((e) => puedeOperar(yo, e.unidad));
+  const inicial = (params.get("embudo") && mios.some((e) => e.id === params.get("embudo")) ? params.get("embudo")! : null) || mios[0]?.id || EMBUDOS[0].id;
   const [embudoId, setEmbudoId] = useState(inicial);
   useMarca(EMBUDOS.find((e) => e.id === embudoId)?.unidad.startsWith("ranka") ? "ranka" : null);
   const [verCerradas, setVerCerradas] = useState(false);
@@ -105,7 +107,7 @@ export default function Embudos() {
       </div>
       <div className="filtros">
         <select value={embudoId} onChange={(e) => setEmbudoId(e.target.value)}>
-          {EMBUDOS.map((e) => <option key={e.id} value={e.id}>{UNIDADES[e.unidad]} · {e.nombre}</option>)}
+          {mios.map((e) => <option key={e.id} value={e.id}>{UNIDADES[e.unidad]} · {e.nombre}</option>)}
         </select>
         <input type="search" placeholder="Buscar nombre, teléfono, barrio o dirección" value={q} onChange={(e) => setQ(e.target.value)} />
         {!esComprador && <div className="segmentos">
