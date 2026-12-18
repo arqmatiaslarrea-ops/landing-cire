@@ -5,6 +5,7 @@
 // - "reporte_semanal" lunes 8:00: actividad propia y de los socios, solo a Mati.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { configurado as waConfigurado, enviar as enviarWa, telefonoWa, tieneConsentimiento } from "../_shared/whatsapp.ts";
+import { PLANTILLA as PLANTILLA_VISITA, horaLarga, horaCorta as horaCortaVisita, primerNombre, paginaVisita, mapa } from "../_shared/visita.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const CRM = "https://landing-cire.vercel.app";
@@ -191,10 +192,58 @@ async function nutricionAutomatica() {
   if (error) throw new Error(error.message);
 }
 
+// Visitas: recordatorio un día antes y una hora antes por WhatsApp (plantillas aprobadas) y por mail si dejó.
+// Si la API no está conectada o no aceptó WhatsApp, el recordatorio queda como tarea para mandarlo a mano.
+async function recordatorioVisita(m: any, ahora: number) {
+  const c = m.crm_contacts || {};
+  const falta = new Date(m.inicio).getTime() - ahora;
+  const anticipacion = new Date(m.inicio).getTime() - new Date(m.created_at).getTime();
+  const nombre = primerNombre(c.nombre);
+  const lugar = m.lugar || "la propiedad";
+  const pagina = paginaVisita(m.token_confirmacion);
+  const puedeWa = waConfigurado() && m.wa_ok && !!telefonoWa(c.telefono) && !c.baja_at;
+  const hora = horaCortaVisita(m.inicio);
+  const aviso = async (tipo: "24h" | "1h") => {
+    const plantilla = tipo === "24h" ? PLANTILLA_VISITA.recordatorio : PLANTILLA_VISITA.unaHora;
+    const params = [nombre, lugar, tipo === "24h" ? horaLarga(m.inicio) : hora];
+    let wa = "no";
+    if (puedeWa) {
+      const w = await enviarWa(sb, { contactId: m.contact_id, telefono: c.telefono, enviadoPor: "sistema", plantilla, parametros: params, botonUrl: m.token_confirmacion });
+      wa = w.ok ? "enviado" : `error: ${w.error}`;
+    }
+    if (wa !== "enviado" && telefonoWa(c.telefono) && !c.baja_at) {
+      await tareaUnica(m.contact_id, m.relation_id, m.unidad, tipo === "24h" ? `Recordale la visita de mañana (${hora}) por WhatsApp` : `En 1 h es la visita (${hora}): avisale por WhatsApp`, m.responsable, "whatsapp");
+    }
+    let ml = "sin_mail";
+    if (c.email) {
+      const cuerpo = tipo === "24h"
+        ? `<p>Hola ${esc(nombre)}, te recordamos la visita a <b>${esc(lugar)}</b> del <b>${esc(horaLarga(m.inicio))}</b>.</p><p><a href="${pagina}&a=ok" style="background:#ff551a;color:#fff;padding:10px 16px;text-decoration:none">Confirmo que voy</a></p><p><a href="${pagina}&a=cal">Agregar a Google Calendar</a>${m.lugar ? ` · <a href="${esc(mapa(m.lugar))}">Cómo llegar</a>` : ""}</p><p>Si necesitás cambiar el horario, escribinos por <a href="${WHATSAPP}">WhatsApp</a>.</p>`
+        : `<p>Hola ${esc(nombre)}, en una hora nos vemos en <b>${esc(lugar)}</b> (${esc(hora)}).</p>${m.lugar ? `<p><a href="${esc(mapa(m.lugar))}">Cómo llegar</a></p>` : ""}<p>Si te surge algo, escribinos por <a href="${WHATSAPP}">WhatsApp</a>.</p>`;
+      const r = await mail(c.email, tipo === "24h" ? `${nombre}, te recordamos la visita: ${horaLarga(m.inicio)}` : `${nombre}, en una hora nos vemos`, envolver(cuerpo), true);
+      ml = r.ok ? "enviado" : "error";
+    }
+    await sb.from("crm_reuniones").update(tipo === "24h" ? { wa_24h_at: new Date().toISOString(), recordatorio_24h_at: new Date().toISOString() } : { wa_1h_at: new Date().toISOString(), recordatorio_1h_at: new Date().toISOString() }).eq("id", m.id);
+    await sb.from("crm_activities").insert({ contact_id: m.contact_id, unidad: m.unidad, tipo: "recordatorio", detalle: { tipo, visita: true, whatsapp: wa, mail: ml } });
+  };
+  if (["agendada", "confirmada"].includes(m.estado)) {
+    // Un día antes (si se agendó con más de 6 h de anticipación) y una hora antes (el ciclo corre cada 5 min)
+    if (!m.wa_24h_at && falta > 70 * 6e4 && falta <= 24 * 3600e3 && anticipacion > 6 * 3600e3) await aviso("24h");
+    if (!m.wa_1h_at && falta > 10 * 6e4 && falta <= 65 * 6e4) await aviso("1h");
+    // Aviso a quien va a la visita, 1 h antes
+    if (falta > 0 && falta <= 65 * 6e4) {
+      const resp = await responsableActivo(m.responsable);
+      const { data: ya } = await sb.from("crm_notificaciones").select("id").eq("para", resp).eq("link", `/contactos/${m.contact_id}`).ilike("titulo", "En 1 h: visita%").gte("created_at", new Date(ahora - 2 * 3600e3).toISOString()).limit(1);
+      if (!ya?.length) await sb.from("crm_notificaciones").insert({ para: resp, tipo: "aviso", titulo: `En 1 h: visita con ${c.nombre || "un contacto"}`, detalle: `${hora} · ${lugar}`, link: `/contactos/${m.contact_id}` });
+    }
+  }
+  if (["agendada", "confirmada"].includes(m.estado) && falta < -2 * 3600e3) await tareaUnica(m.contact_id, m.relation_id, m.unidad, `¿Se hizo la visita de las ${hora}? Marcala en la ficha`, m.responsable, "revisar", "normal");
+}
+
 async function recordatorios() {
   const ahora = Date.now();
-  const { data: rs } = await sb.from("crm_reuniones").select("*, crm_contacts(nombre,email,telefono)").in("estado", ["agendada", "confirmada", "no_asistio"]).gte("inicio", new Date(ahora - 3 * 864e5).toISOString());
+  const { data: rs } = await sb.from("crm_reuniones").select("*, crm_contacts(nombre,email,telefono,baja_at)").in("estado", ["agendada", "confirmada", "no_asistio"]).gte("inicio", new Date(ahora - 3 * 864e5).toISOString());
   for (const m of rs || []) {
+    if (m.tipo === "visita") { await recordatorioVisita(m, ahora); continue; }
     const c = m.crm_contacts || {};
     const falta = new Date(m.inicio).getTime() - ahora;
     const anticipacion = new Date(m.inicio).getTime() - new Date(m.created_at).getTime();

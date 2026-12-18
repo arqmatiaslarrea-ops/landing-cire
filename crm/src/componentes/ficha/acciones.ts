@@ -16,7 +16,7 @@ export type Accion = {
   nutricion?: string;             // pasa al carril de nutrición por WhatsApp (N1 a N5, R)
   respondio?: boolean;            // respondió: vuelve a Contactado con tarea a 5 minutos
   exclusiva?: boolean;            // abre la oportunidad en el tablero de exclusivas (Autorización firmada)
-  abrir?: "registro" | "descubrimiento" | "oferta" | "propiedad" | "descartar" | "sonda";
+  abrir?: "registro" | "descubrimiento" | "oferta" | "propiedad" | "descartar" | "sonda" | "visita";
 };
 
 const WA_VENDEDOR = "Hola {nombre}, soy {yo} de CIRE. Vi que nos dejaste los datos de tu propiedad. ¿Tenés 5 minutos para que te haga unas preguntas cortas y ver si podemos ayudarte?";
@@ -51,7 +51,7 @@ export const ACCIONES: Record<string, Record<string, Accion[]>> = {
       { id: "n4", label: "Todavía no lo hablaron: Nutrición familiar", ayuda: "Guía, video de Mati y kit para los padres", nutricion: "N4" },
     ],
     calificado: [
-      { id: "visita", label: "Agendar visita", ayuda: "Pasa a Visita y deja la tarea en la fecha que elijas (menos de 48 h del verde)", principal: true, mover: "visita", tarea: { titulo: "Visita a la propiedad", tipo: "visita", pedirFecha: true } },
+      { id: "visita", label: "Agendar visita", ayuda: "Fecha, hora y dirección: le llega la confirmación con el link para su calendario y recordatorios 24 h y 1 h antes", principal: true, abrir: "visita" },
       { id: "prop", label: "Crear la propiedad", ayuda: "La crea con los datos del inmueble para calcular la oferta", abrir: "propiedad" },
     ],
     visita: [
@@ -90,7 +90,7 @@ export const ACCIONES: Record<string, Record<string, Accion[]>> = {
       { id: "nutrir", label: "Nutrir por mail", ayuda: "Secuencia de compradores", secuencia: "compradores" },
     ],
     calificado: [
-      { id: "visita", label: "Agendar visita", ayuda: "Pasa a Visita agendada con la tarea en la fecha que elijas", principal: true, mover: "visita_agendada", tarea: { titulo: "Visita con comprador", tipo: "visita", pedirFecha: true } },
+      { id: "visita", label: "Agendar visita", ayuda: "Fecha, hora y dirección: le llega la confirmación con el link para su calendario y recordatorios 24 h y 1 h antes", principal: true, abrir: "visita" },
     ],
     visita_agendada: [
       { id: "visito", label: "Visitó", ayuda: "Pasa a Visitó y deja seguimiento en 48 h", principal: true, mover: "visito", registrar: { tipo: "visita", resultado: "Visita hecha" }, tarea: { titulo: "Seguimiento después de la visita", tipo: "seguimiento", enDias: 2 } },
