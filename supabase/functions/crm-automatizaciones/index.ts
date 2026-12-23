@@ -13,7 +13,8 @@ const FN = "https://dhbyfrjkeecuvlkqlbne.supabase.co/functions/v1";
 const REMITENTE = (Deno.env.get("CRM_REMITENTE") || "").trim() || "CIRE <crm@rankaagency.com>"; // secreto CRM_REMITENTE
 let RESPONDER_A = (Deno.env.get("CRM_RESPONDER_A") || "").trim(); // secreto CRM_RESPONDER_A; si falta, el mail del usuario "mati"
 // Número público de CIRE en los mails: la línea de WhatsApp Business del CRM (se puede cambiar con el secreto WHATSAPP_PUBLICO).
-const WHATSAPP = `https://wa.me/${(Deno.env.get("WHATSAPP_PUBLICO") || "5491173133170").replace(/\D/g, "")}`;
+const WA_CIRE = (Deno.env.get("WHATSAPP_PUBLICO") || "5491173133170").replace(/\D/g, "");
+const WHATSAPP = `https://wa.me/${WA_CIRE}`;
 // Video de nutrición antes de la llamada (secreto CRM_VIDEO_PRELLAMADA). Si falta, los recordatorios salen sin el link.
 const VIDEO = (Deno.env.get("CRM_VIDEO_PRELLAMADA") || "").trim();
 const bloqueVideo = () => VIDEO ? `<p><a href="${VIDEO}" style="background:#ff551a;color:#fff;padding:10px 16px;text-decoration:none;font-weight:bold">Mirá el video antes de la llamada</a></p>` : "";
@@ -63,7 +64,6 @@ async function mailComprador(contactId: string, nombreCrudo: string, paso: any) 
   const asesor = String(u?.nombre || "Juan").split(" ")[0];
   const faltan: string[] = [];
   if (!inm) faltan.push("inmueble del anuncio");
-  if (!u?.whatsapp) faltan.push(`WhatsApp de ${asesor}`);
   const activo = !inm || inm.estado === "activo";
   if (inm && activo && !inm.precio_usd && !inm.link_ficha && !inm.link_fotos) faltan.push(`ficha de ${inm.nombre} (precio o links)`);
   const ficha = [inm?.ambientes || inm?.descripcion, inm?.m2_totales ? `${miles(inm.m2_totales)} m²` : "", inm?.precio_usd ? `USD ${miles(inm.precio_usd)}` : "", inm?.expensas_ars ? `expensas $ ${miles(inm.expensas_ars)}` : ""].filter(Boolean).join(" · ");
@@ -72,7 +72,8 @@ async function mailComprador(contactId: string, nombreCrudo: string, paso: any) 
   const vars: Record<string, string> = {
     nombre, inmueble: nomInm, barrio: inm?.barrio || "la zona", ficha, destacados: inm?.destacados || "", links, asesor, asesor_completo: u?.nombre || asesor,
     otros: otros.length ? `También consultaste por ${otros.join(" y ")}: ${asesor} te pasa esa info en el mismo chat.` : "",
-    wa: u?.whatsapp ? waDe(u.whatsapp, `Hola ${asesor}, soy ${nombreCompleto}. Vi el aviso de ${nomInm}${inm?.barrio ? ` (${inm.barrio})` : ""} y quiero más info.`) : "",
+    // Botón de WhatsApp: siempre la línea de CIRE (7313), que entra al CRM; ya no el celular del asesor (23/12/2026, pedido de Mati).
+    wa: waDe(WA_CIRE, `Hola, soy ${nombreCompleto}. Vi el aviso de ${nomInm}${inm?.barrio ? ` (${inm.barrio})` : ""} y quiero más info.`),
   };
   const base = !activo && paso.si_vendido ? paso.si_vendido : paso;
   const llenar = (t: string) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "").split("\n").filter((l) => l.trim() && !/\|\s*$/.test(l)).join("\n");
