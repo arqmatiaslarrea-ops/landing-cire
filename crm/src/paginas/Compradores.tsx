@@ -221,7 +221,9 @@ export default function Compradores() {
         {vis.slice(0, limite).map((l) => {
           const r = rels[l.relation_id] || {}; const seg = segmento(l); const etapa = r.etapa || "nuevo";
           const primer = secuencia(l, nombreInm(l.inmueble), fichaInm(l.inmueble))[0];
-          const wa = waLink(l.telefono, primer.texto);
+          // De un inmueble archivado no se ofrece la ficha ni la secuencia (24/12/2026)
+          const enVentaHoy = inm.find((x) => x.slug === l.inmueble)?.estado === "activo";
+          const wa = enVentaHoy ? waLink(l.telefono, primer.texto) : null;
           return (
             <div key={l.lead_id} className="compr-card">
               <div className="compr-card-cab">
@@ -241,7 +243,8 @@ export default function Compradores() {
                   <select className="chico" value={etapa} onChange={(e) => moverEtapa(l, e.target.value)} aria-label="Etapa">
                     {ETAPAS.filter((e) => e.id !== "descartado").map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
                   </select>
-                  <button className="chico" onClick={() => setAbierto(l)}>Secuencia</button>
+                  {enVentaHoy && <button className="chico" onClick={() => setAbierto(l)}>Secuencia</button>}
+                  {!enVentaHoy && <span className="sub chico">Ya no está en venta: no se le manda la ficha</span>}
                   <Descartar relationId={l.relation_id} nombre={(l.nombre || "").split(" ")[0]} alCambiar={cargar} />
                 </div>
               )}

@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { procesar, ESTADO_INICIAL, norm, unir, entrantesIG, type MsgIG, type Accion, type Canal, type Estado, type Faq, type Salida } from "./_shared/asistente.ts";
 import { FAQ_BASE } from "./_shared/asistente-faq.ts";
+import { cargarCfgBaja, correspondeAviso, esCierre, fichaAutomaticaDe, habilitado as habilitadoBaja, nombraBaja, reservar, liberar, NODO_ND, type Baja, type CfgBaja } from "./_shared/no-disponible.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 // v21.0 deja de funcionar el 21/01/2027 (changelog de Meta). Se puede fijar con GRAPH_API_VERSION.
@@ -71,6 +72,7 @@ async function aplicar(conv: any, acciones: Accion[], estado: Estado) {
         await sb.from("asis_conversaciones").update({ contact_id: cid }).eq("id", conv.id);
         conv.contact_id = cid;
         if (conv.canal === "instagram") await sb.from("crm_contacts").update({ ig_username: conv.ig_usuario, origen_canal: "instagram_asistente", origen_at: new Date().toISOString() }).eq("id", cid).is("origen_canal", null);
+        if (estado.vars.pieza_id) await sb.from("crm_contacts").update({ origen_pieza_id: estado.vars.pieza_id }).eq("id", cid).is("origen_pieza_id", null);
         const { data: rel } = await sb.from("crm_relations").select("id").eq("contact_id", cid).eq("unidad", "inmobiliaria").eq("embudo", "vendedores_motivados").maybeSingle();
         await sb.from("crm_tareas").insert({ contact_id: cid, relation_id: rel?.id || null, unidad: "inmobiliaria", tipo: "whatsapp",
           titulo: `Asistente: ${a.semaforo === "verde" ? "caso que califica" : "caso para revisar"} (${lead.codigo_ref}). Escribile por WhatsApp`,
@@ -114,8 +116,46 @@ async function aplicar(conv: any, acciones: Accion[], estado: Estado) {
   }
 }
 
+// Propiedad dada de baja (24/12, Mati): un solo aviso por persona, sin ficha, sin tarea y sin pasarla a Juan.
+async function avisarBaja(conv: any, estado: Estado, b: Baja, enviar: (s: Salida[]) => Promise<{ mid?: string; error?: string }[]>) {
+  const red = conv.canal as string, persona = String((red === "instagram" ? conv.ig_usuario : null) || conv.externo_id);
+  const real = conv.cuenta !== "simulacion";
+  const ahora = new Date().toISOString();
+  const primero = real ? await reservar(sb, red, persona, b.slug, "privado") : estado.vars.no_disponible !== b.slug;
+  let error: string | null = null;
+  if (primero) {
+    const [r] = await enviar([{ texto: b.texto }]);
+    error = r?.error || null;
+    await registrar(conv, { direccion: "saliente", autor: "asistente", mid: r?.mid || null, texto: b.texto, nodo: NODO_ND, error });
+    if (error && real) await liberar(sb, red, persona, b.slug);
+  }
+  const vars = { ig_usuario: estado.vars.ig_usuario, nombre: estado.vars.nombre, telefono: estado.vars.telefono, no_disponible: b.slug, no_disponible_at: ahora };
+  const campos: any = { updated_at: ahora };
+  if (!error) Object.assign(campos, { estado: { nodo: "CERRADO", vars, fallos: 0, faqs: [] }, nodo: "CERRADO", modo: "cerrado" });
+  if (primero && !error) campos.ultimo_saliente_at = ahora;
+  await sb.from("asis_conversaciones").update(campos).eq("id", conv.id);
+  return { enviados: primero && !error ? 1 : 0, no_disponible: b.slug, ...(error ? { errores: 1 } : {}) };
+}
+const leTocaBaja = (cfg: CfgBaja | undefined, conv: any, at: string) =>
+  !!cfg?.modo && Date.parse(at) >= cfg.desde && habilitadoBaja(cfg, conv.ig_usuario, !!conv.prueba);
+
 type Entrante = { mid: string; texto: string; payload?: string; at: string; nombre?: string; media?: boolean };
-async function atender(conv: any, entrantes: Entrante[], fs: Faq[], enviar: (salidas: Salida[]) => Promise<{ mid?: string; error?: string }[]>, palabraPrueba?: string) {
+// Remix (23/12/2026, ok de Mati): si el primer mensaje trae la palabra clave de una pieza de @cire_ar publicada en los últimos 14 días
+// (ej. OFERTA), el lead queda atribuido a esa pieza (angulo, utm_content y origen_pieza_id). Si dos piezas usan la misma palabra, gana la más reciente.
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+async function palabraClave(texto: string): Promise<{ palabra: string; angulo: string | null; pieza_id: string; inmueble: string | null } | null> {
+  const t = norm(texto || ""); if (!t) return null;
+  const desde = new Date(Date.now() - 14 * 864e5).toISOString();
+  const { data } = await sb.from("cnt_piezas").select("id,angulo,palabra_clave,inmueble_slug,publicado_at").eq("cuenta", IG_CUENTA.cuenta).eq("estado", "publicada")
+    .gte("publicado_at", desde).not("palabra_clave", "is", null).order("publicado_at", { ascending: false }).limit(50);
+  for (const p of data || []) {
+    const w = norm(p.palabra_clave || ""); if (!w) continue;
+    if (new RegExp(`(^|\\s)${escRe(w)}(\\s|$)`).test(t)) return { palabra: p.palabra_clave, angulo: p.angulo || null, pieza_id: p.id,
+      inmueble: w === "oferta" ? null : p.inmueble_slug || null }; // OFERTA es de quien vende, aunque la pieza sea de una propiedad (24/12)
+  }
+  return null;
+}
+async function atender(conv: any, entrantes: Entrante[], fs: Faq[], enviar: (salidas: Salida[]) => Promise<{ mid?: string; error?: string }[]>, palabraPrueba?: string, cfgBaja?: CfgBaja) {
   let estado: Estado = conv.estado && conv.estado.nodo ? conv.estado : structuredClone(ESTADO_INICIAL);
   if (conv.ig_usuario) estado.vars.ig_usuario = conv.ig_usuario;
   const nuevos: Entrante[] = [];
@@ -124,6 +164,20 @@ async function atender(conv: any, entrantes: Entrante[], fs: Faq[], enviar: (sal
     if (ok) nuevos.push(m);
   }
   if (!nuevos.length || ["humano", "baja"].includes(conv.modo)) return { enviados: 0 };
+  if (["INICIO", "CERRADO"].includes(estado.nodo) && !estado.vars.pieza_id) {
+    const k = await palabraClave(nuevos.map((m) => m.texto).join(" "));
+    if (k) Object.assign(estado.vars, { palabra_clave: k.palabra, angulo: k.angulo, pieza_id: k.pieza_id, pieza_inmueble: k.inmueble });
+  }
+  if (leTocaBaja(cfgBaja, conv, nuevos[nuevos.length - 1].at)) {
+    const v = estado.vars, junto = nuevos.map((m) => m.texto).join("\n");
+    const contexto = v.pieza_inmueble || v.inmueble || nombraBaja(v.consulta_compra || "", cfgBaja!)?.slug || (estado.nodo === "CERRADO" ? v.no_disponible : null);
+    // Si ya estaba por dejar el contacto para esa propiedad, también corresponde el aviso.
+    const aMitad = v.motivo === "comprar" && estado.nodo === "CONTACTO" ? cfgBaja!.bajas.find((b) => b.slug === contexto) : null;
+    const b = correspondeAviso(junto, cfgBaja!, { motivo: estado.nodo === "CERRADO" ? null : v.motivo, contexto }) || aMitad || null;
+    if (b) return await avisarBaja(conv, estado, b, enviar);
+    if (estado.nodo === "CERRADO" && v.no_disponible && Date.now() - Date.parse(v.no_disponible_at || "") < 72 * 3600000 && esCierre(junto, cfgBaja!))
+      return { enviados: 0, no_disponible: "cierre" };
+  }
   const re = palabraPrueba ? new RegExp(palabraPrueba, "ig") : null;
   const textos = nuevos.map((m) => {
     if (re && re.test(m.texto)) return m.texto.replace(re, "").trim() || (estado.nodo === "INICIO" ? "hola" : "");
@@ -184,6 +238,7 @@ async function instagram(aj: Ajustes) {
   const r = await (await fetch(`${G}/${IG_CUENTA.pagina}/conversations?platform=instagram&fields=id,updated_time,participants,messages.limit(12){id,from,message,created_time,attachments}&limit=25&access_token=${tok}`)).json();
   if (r.error) return { ig: `error: ${r.error.message}` };
   const fs = await faqs();
+  const cfgBaja = await cargarCfgBaja(sb);
   const res: any[] = [];
   for (const c of r.data || []) {
     if (new Date(c.updated_time).getTime() < ventana) continue;
@@ -208,17 +263,26 @@ async function instagram(aj: Ajustes) {
       const igual = (recientes || []).find((x: any) => x.texto && (m.message || "").trim() === x.texto.trim().slice(0, 1000) && x.mid !== m.id);
       if (igual) { nuestros.add(m.id); vistos.add(m.id); }
     }
-    let ultimoOtro = 0;
+    let ultimoOtro = 0, otroAMano = 0;
+    let fichaDe: string | null = null; // propiedad dada de baja cuya ficha automática recibió por privado
     for (const m of msgs) {
       if (m.from?.id !== IG_CUENTA.ig || nuestros.has(m.id)) continue;
       const at = new Date(m.created_time).getTime();
       if (!vistos.has(m.id)) await registrar(conv, { direccion: "saliente", autor: "equipo", mid: m.id, texto: m.message || null, created_at: m.created_time });
       ultimoOtro = Math.max(ultimoOtro, at);
+      const auto = fichaAutomaticaDe(m.message, cfgBaja);
+      if (auto) fichaDe = auto; else otroAMano = Math.max(otroAMano, at);
     }
     if (!conv.prueba && ultimoOtro && Date.now() - ultimoOtro < silencioMs) {
       if (conv.modo !== "humano") await sb.from("asis_conversaciones").update({ modo: "humano", humano_at: new Date(ultimoOtro).toISOString() }).eq("id", conv.id);
       for (const m of msgs.filter((m: any) => m.from?.id !== IG_CUENTA.ig && !vistos.has(m.id)))
         await registrar(conv, { direccion: "entrante", autor: "persona", mid: m.id, texto: m.message || null, nodo: "silencio", created_at: m.created_time });
+      // Solo recibió la ficha automática de una propiedad que ya no está y ahora pregunta: se le avisa (24/12). Si contestó alguien a mano, no.
+      const pend = msgs.filter((m: any) => m.from?.id !== IG_CUENTA.ig && !vistos.has(m.id) && leTocaBaja(cfgBaja, conv, m.created_time));
+      if (fichaDe && conv.nodo !== "HUMANO" && Date.now() - otroAMano >= silencioMs && pend.length) {
+        const b = correspondeAviso(pend.map((m: any) => m.message || "").join("\n"), cfgBaja, { contexto: fichaDe });
+        if (b) res.push({ usuario: conv.ig_usuario, ...(await avisarBaja(conv, conv.estado?.nodo ? conv.estado : structuredClone(ESTADO_INICIAL), b, enviarIG(tok, otro.id))) });
+      }
       continue;
     }
     if (conv.modo === "humano" && conv.humano_at && Date.now() - new Date(conv.humano_at).getTime() >= silencioMs) {
@@ -231,7 +295,7 @@ async function instagram(aj: Ajustes) {
     if (!nuevos.length) continue;
     const primero = !conv.estado?.nodo || conv.estado.nodo === "INICIO";
     if (!conv.prueba && primero && Date.now() - new Date(nuevos[nuevos.length - 1].at).getTime() < esperaMs) continue;
-    res.push({ usuario: conv.ig_usuario, ...(await atender(conv, nuevos, fs, enviarIG(tok, otro.id), conv.prueba ? palabra : undefined)) });
+    res.push({ usuario: conv.ig_usuario, ...(await atender(conv, nuevos, fs, enviarIG(tok, otro.id), conv.prueba ? palabra : undefined, cfgBaja)) });
   }
   return { ig: res };
 }
@@ -277,7 +341,7 @@ async function whatsapp(req: Request, aj: Ajustes) {
   const conv = await conversacion("whatsapp", Deno.env.get("WHATSAPP_PHONE_ID") || "wa", tel, { prueba, contact_id: c?.id || null });
   if (conv.modo === "baja") return { wa: "baja" };
   const fs = await faqs();
-  return { wa: await atender(conv, [{ mid: String(b.wa_message_id || crypto.randomUUID()), texto: String(b.texto || ""), payload: b.payload || undefined, at: new Date().toISOString(), nombre: b.nombre || undefined }], fs, enviarWA(tel)) };
+  return { wa: await atender(conv, [{ mid: String(b.wa_message_id || crypto.randomUUID()), texto: String(b.texto || ""), payload: b.payload || undefined, at: new Date().toISOString(), nombre: b.nombre || undefined }], fs, enviarWA(tel), undefined, await cargarCfgBaja(sb)) };
 }
 
 Deno.serve(async (req) => {
@@ -295,6 +359,8 @@ Deno.serve(async (req) => {
 });
 
 async function simular(b: any, aj: Ajustes) {
+  const cfgBaja = await cargarCfgBaja(sb);
+  if (b.no_disponible) { cfgBaja.modo = 2; cfgBaja.desde = 0; }
   const externo = String(b.externo || "sim-1");
   if (b.reiniciar) await sb.from("asis_conversaciones").delete().eq("cuenta", "simulacion").eq("externo_id", externo);
   const conv = await conversacion("instagram", "simulacion", externo, { ig_usuario: "simulacion", prueba: true });
@@ -307,7 +373,7 @@ async function simular(b: any, aj: Ajustes) {
   for (const m of soloRegistrar) await registrar(conv, { direccion: "entrante", autor: "persona", mid: m.id, texto: m.message || null, nodo: "ignorado", created_at: m.created_time });
   const nuevos: Entrante[] = aContestar.map((m) => ({ mid: m.id, texto: m.message || "", at: m.created_time, media: m.media }));
   const enviar = async (s: Salida[]) => s.map(() => ({ mid: `sim-${crypto.randomUUID()}` }));
-  const r = nuevos.length ? await atender(conv, nuevos, await faqs(), enviar, (aj.palabra_prueba || "PRUEBACIRE").trim()) : { enviados: 0 };
+  const r = nuevos.length ? await atender(conv, nuevos, await faqs(), enviar, (aj.palabra_prueba || "PRUEBACIRE").trim(), cfgBaja) : { enviados: 0 };
   const { data: c } = await sb.from("asis_conversaciones").select("nodo,modo").eq("id", conv.id).single();
   return { ignorados: soloRegistrar.length, contestados: nuevos.length, ...r, nodo: c?.nodo, modo: c?.modo };
 }

@@ -13,7 +13,8 @@ import Rutina from "../componentes/Rutina";
 const ZONAS = ["Saavedra", "Coghlan", "Villa Urquiza", "Villa Pueyrredón", "Nuñez", "Belgrano", "Villa Ortúzar", "Colegiales", "Villa Devoto", "Villa del Parque", "Agronomía", "Parque Chas"];
 const hoyISO = () => hoyBA();
 const nombre1 = (n: string) => (n || "").trim().split(" ")[0].toLowerCase().replace(/^\p{L}/u, (c) => c.toUpperCase());
-// Reactivación de compradores de inmuebles archivados (lista armada el 09/12/2026): de a 25 por día hábil
+// Reactivación de compradores de inmuebles archivados (lista armada el 09/12/2026): de a 25 por día hábil.
+// Es el nombre de la lista en la base: no cambiarlo acá solo. Lo que se ofrece sale de los inmuebles activos.
 const LISTA_REACTIVACION = "Reactivación compradores: Acoyte y Honorio";
 const POR_DIA = 25;
 const usd = (n: number) => `USD ${Number(n).toLocaleString("es-AR")}`;
@@ -93,10 +94,12 @@ export default function Tanda() {
     ]);
   };
   const fichaCorta = (i: any) => `${i.nombre} (${[i.ambientes || i.descripcion, i.barrio, i.precio_usd ? usd(i.precio_usd) : ""].filter(Boolean).join(", ")})`;
-  // Si consultó por algo que sigue en venta (ej. Acoyte), se le ofrece lo otro de la zona; si no, todo lo que está en venta
+  // Si consultó por algo que sigue en venta (ej. Acoyte), se le ofrece lo otro de la zona; si no hay otra cosa, se le recuerda eso mismo.
+  // Si lo que consultó ya no está, todo lo que está en venta (24/12/2026).
   const msgCompr = (c: any) => {
     const sigue = enVenta.some((i) => i.slug === c.antesSlug);
     const ofrecer = enVenta.filter((i) => i.slug !== c.antesSlug);
+    if (sigue && !ofrecer.length) return `Hola ${nombre1(c.nombre)}, ¿cómo estás? Soy ${yo.nombre.split(" ")[0]}, de CIRE. Hace un tiempo consultaste por ${fichaCorta(enVenta.find((i) => i.slug === c.antesSlug))}. Sigue en venta. ¿Te paso fotos y video? Si no querés recibir más mensajes nuestros, respondé BAJA y no te escribimos más.`;
     const intro = sigue ? `Hace un tiempo consultaste por ${c.antes}. Te cuento que muy cerca también tenemos` : `Hace un tiempo consultaste por ${c.antes || "una de nuestras propiedades"}, que ya no está disponible. Muy cerca tenemos`;
     return `Hola ${nombre1(c.nombre)}, ¿cómo estás? Soy ${yo.nombre.split(" ")[0]}, de CIRE. ${intro} ${ofrecer.map(fichaCorta).join(" y ")}. ¿Te paso fotos y video? Si no querés recibir más mensajes nuestros, respondé BAJA y no te escribimos más.`;
   };
@@ -132,7 +135,7 @@ export default function Tanda() {
           <h2 style={{ marginTop: 0 }}>Compradores para reactivar <small className="sub">{comprHoy}/{POR_DIA} hoy · quedan {comprQuedan}</small></h2>
           <p className="sub chico">Consultaron por Acoyte, Bogotá o Emilio Mitre (Caballito) y estaban listos o buscando activamente, con capital o financiación parcial. Les ofrecemos lo que está en venta cerca. De a {POR_DIA} por día, mensaje a mano y con opción de baja: así cuidamos el número y la normativa. Si alguien responde BAJA, tocá "Pidió la baja".</p>
           {compr.map((c) => {
-            const wa = waLink(c.telefono, msgCompr(c)); const ya = hechos.has("c" + c.contact_id);
+            const wa = enVenta.length ? waLink(c.telefono, msgCompr(c)) : null; const ya = hechos.has("c" + c.contact_id);
             return (
               <div className="item" key={c.contact_id} style={{ opacity: ya ? 0.5 : 1 }}>
                 <div className="item-txt">

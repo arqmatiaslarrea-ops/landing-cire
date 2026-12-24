@@ -356,6 +356,8 @@ export function datosLead(v: Record<string, any>, canal: Canal): Record<string, 
     origen_importacion: canal === "instagram" ? "asistente_instagram" : "asistente_whatsapp",
     utm_source: canal,
     utm_medium: "asistente",
+    angulo: v.angulo || null,
+    utm_content: v.angulo || v.palabra_clave || null,
   };
 }
 
@@ -371,7 +373,7 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
 
   if (["CERRADO", "BAJA"].includes(estado.nodo) && !e.payload) {
     if (estado.nodo === "BAJA") return listo();
-    Object.assign(estado, structuredClone(ESTADO_INICIAL), { vars: { ig_usuario: v.ig_usuario, nombre: v.nombre, telefono: v.telefono } });
+    Object.assign(estado, structuredClone(ESTADO_INICIAL), { vars: { ig_usuario: v.ig_usuario, nombre: v.nombre, telefono: v.telefono, palabra_clave: v.palabra_clave, angulo: v.angulo, pieza_id: v.pieza_id, pieza_inmueble: v.pieza_inmueble } });
   }
 
   if (esBaja(t)) {
@@ -441,7 +443,7 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
     if (faq) { salidas.push({ texto: faq.respuesta }); estado.faqs.push(faq.id); }
     if (pidePersona(t)) return modoRapido(estado, salidas, e);
     v.primer_mensaje = (e.texto || "").slice(0, 300);
-    if (quiereVender(t)) { v.motivo = "vender"; salidas.push({ texto: INTRO_VENTA }); return preguntar("V_CABA", estado, salidas, e); }
+    if (quiereVender(t) || (v.pieza_id && !v.pieza_inmueble && !quiereComprar(t))) { v.motivo = "vender"; salidas.push({ texto: INTRO_VENTA }); return preguntar("V_CABA", estado, salidas, e); }
     if (quiereComprar(t) && !faq) { v.motivo = "comprar"; return preguntar("C_PROP", estado, salidas, e); }
     if (faq) { v.preguntas = [...(v.preguntas || []), (e.texto || "").slice(0, 200)]; }
     return preguntar("MENU", estado, salidas, e);
