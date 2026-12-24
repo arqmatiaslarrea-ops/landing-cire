@@ -14,7 +14,11 @@ export type Accion =
   | { tipo: "descarte"; motivo: string; resumen: string }
   | { tipo: "nota"; texto: string; codigo_ref?: string }
   | { tipo: "baja" };
-export type Entrada = { texto?: string; payload?: string; canal: Canal; telefono?: string; nombre?: string; media?: boolean };
+// Propiedad en venta (crm_inmuebles_venta, estado activo). La pasa index.ts para que el asistente pueda dar el precio (23/12).
+export type Inmueble = { slug: string; nombre: string; barrio?: string | null; precio_usd?: number | null; ambientes?: string | null; m2_totales?: number | null;
+  expensas_ars?: number | null; destacados?: string | null; link_ficha?: string | null };
+export type Entrada = { texto?: string; payload?: string; canal: Canal; telefono?: string; nombre?: string; media?: boolean;
+  inmuebles?: Inmueble[]; contexto?: "historia" | "publicacion" | null };
 export type Resultado = { estado: Estado; salidas: Salida[]; acciones: Accion[] };
 
 export const ESTADO_INICIAL: Estado = { nodo: "INICIO", vars: {}, fallos: 0, faqs: [] };
@@ -29,6 +33,51 @@ const telefonoDe = (t: string) => {
   const d = (t || "").replace(/\D/g, "");
   return d.length >= 8 && d.length <= 15 ? d : null;
 };
+
+// Nombre del perfil (Instagram) o de WhatsApp: se usa si parece un nombre de persona, para no volver a preguntarlo (23/12, Mati).
+export const nombreValido = (s?: string | null) => {
+  const x = (s || "").replace(/[^\p{L}\s'.-]/gu, " ").replace(/\s+/g, " ").trim();
+  if (x.length < 2 || x.length > 40 || x.split(" ").length > 4) return null;
+  if (/(propiedad|inmobiliaria|negocio|ventas|oficial|store|shop|empresa|construc|desarroll|real estate|grupo)/i.test(x)) return null;
+  return x;
+};
+
+// Qué propiedad nombra un texto. Devuelve el slug solo si una sola propiedad suma más coincidencias que las otras.
+const STOP_DEST = new Set(["expensas", "metros", "entrada", "completa", "estacion", "credito", "profesional", "independiente", "parque", "placares", "dormitorios", "ambientes"]);
+export function clavesInmueble(i: Inmueble): string[] {
+  const k = new Set<string>([norm(i.slug)]);
+  for (const w of norm(i.nombre || "").replace(/[^a-z0-9 ]+/g, " ").split(" ")) if (w.length >= 5) k.add(w);
+  const amb = norm(i.ambientes || "");
+  if (/^ph\b/.test(amb)) k.add("ph");
+  if (/^(departamento|depto|monoambiente)/.test(amb)) { k.add("depto"); k.add("departamento"); k.add("dpto"); }
+  if (/^casa\b/.test(amb)) k.add("casa");
+  for (const w of norm(i.destacados || "").replace(/[^a-z0-9 ]+/g, " ").split(" ")) if (w.length >= 7 && !STOP_DEST.has(w)) k.add(w);
+  return [...k].filter(Boolean);
+}
+export function detectarInmueble(texto: string, inmuebles: Inmueble[] = []): string | null {
+  const t = ` ${norm(texto).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ")} `;
+  if (!t.trim() || !inmuebles.length) return null;
+  const puntos = inmuebles.map((i) => ({ slug: i.slug, p: clavesInmueble(i).filter((k) => t.includes(` ${k} `) || (k.length >= 7 && t.includes(` ${k}`))).length }));
+  puntos.sort((a, b) => b.p - a.p);
+  if (!puntos[0].p || (puntos[1] && puntos[1].p === puntos[0].p)) return null;
+  return puntos[0].slug;
+}
+const usd = (n?: number | null) => (n ? `USD ${Math.round(Number(n)).toLocaleString("es-AR")}` : "");
+const tipoDe = (i: Inmueble) => (/^ph\b/i.test(i.ambientes || "") ? "PH" : /^casa/i.test(i.ambientes || "") ? "Casa" : "Depto");
+export function fichaTexto(i: Inmueble, corta = false): string {
+  const partes: string[] = [];
+  const tipo = tipoDe(i);
+  const titulo = `${tipo === "Casa" ? "La casa" : `El ${tipo === "PH" ? "PH" : "depto"}`} de ${i.nombre}${i.barrio ? ` (${i.barrio})` : ""}`;
+  if (corta && i.precio_usd) return `${titulo} está en ${usd(i.precio_usd)}.`;
+  partes.push(i.precio_usd ? `${titulo} está en ${usd(i.precio_usd)}.` : `${titulo}: el precio te lo confirma Juan.`);
+  const det = [i.ambientes, i.m2_totales ? `${i.m2_totales} m²` : ""].filter(Boolean).join(", ");
+  if (det) partes.push(`${det}.`);
+  if (i.destacados) partes.push(i.destacados.trim());
+  if (i.link_ficha) partes.push(`Ficha con fotos: ${i.link_ficha}`);
+  return partes.join(" ").replace(/\.\./g, ".").replace(" Ficha con fotos:", "\n\nFicha con fotos:");
+}
+const pidePrecio = (t: string) => tiene(t, "precio", "valor", "cuanto (sale|cuesta|esta|piden|vale|es)", "en cuanto", "cuanto\\??$", "dolares", "usd");
+const etiquetaInm = (i: Inmueble) => `${tipoDe(i)} ${i.nombre.split(" ")[0]}`.slice(0, 20);
 
 export function buscarFaq(texto: string, faqs: Faq[]): Faq | null {
   const t = norm(texto);
@@ -245,7 +294,9 @@ export const NODOS: Record<string, Nodo> = {
     pregunta: (v, c) =>
       c === "whatsapp"
         ? { texto: v.nombre ? "" : "¿Cómo te llamás?" }
-        : { texto: v.nombre ? "¿A qué número de WhatsApp te escribimos? Con código de área alcanza (por ejemplo 11 5555 5555)." : "Para pasarle tu caso al equipo: ¿cómo te llamás y a qué número de WhatsApp te escribimos?" },
+        : v.motivo === "comprar" && v.inmueble && v.nombre
+          ? { texto: "Si querés verla o que Juan te cuente más, pasame tu WhatsApp con código de área (por ejemplo 11 5555 5555) y te escribe por ahí." }
+          : { texto: v.nombre ? "¿A qué número de WhatsApp te escribimos? Con código de área alcanza (por ejemplo 11 5555 5555)." : "Para pasarle tu caso al equipo: ¿cómo te llamás y a qué número de WhatsApp te escribimos?" },
     leer: (t, _p, v, e) => {
       const x = (e.texto || "").trim();
       const tel = e.canal === "whatsapp" ? e.telefono || null : telefonoDe(x) || v.telefono || null;
@@ -271,12 +322,20 @@ export const NODOS: Record<string, Nodo> = {
   },
   C_PROP: {
     libre: true,
-    pregunta: () => ({ texto: "¿Por qué propiedad consultás? Pasame el link, la calle o el barrio, y le paso tu consulta a Juan, que atiende a quienes buscan comprar." }),
-    leer: (_t, _p, _v, e) => {
+    pregunta: (v) => {
+      const ops: Opcion[] = (v._inms || []).map((i: Inmueble) => op(`inm:${i.slug}`, etiquetaInm(i)));
+      return ops.length
+        ? { texto: "¿Por cuál propiedad consultás? Elegila abajo o escribime la calle o el barrio.", opciones: ops }
+        : { texto: "¿Por qué propiedad consultás? Pasame el link, la calle o el barrio, y le paso tu consulta a Juan, que atiende a quienes buscan comprar." };
+    },
+    leer: (_t, p, _v, e) => {
       const x = (e.texto || "").trim();
+      const porBoton = p?.startsWith("inm:") ? p.slice(4) : null;
+      const slug = porBoton || detectarInmueble(x, e.inmuebles || []);
+      if (slug) return { inmueble: slug, consulta_compra: (e.inmuebles || []).find((i) => i.slug === slug)?.nombre || slug };
       return x.length >= 3 ? { consulta_compra: x.slice(0, 300) } : null;
     },
-    siguiente: () => "CONTACTO",
+    siguiente: (v) => (v.inmueble ? "C_FICHA" : "CONTACTO"),
   },
   O_CONSULTA: {
     libre: true,
@@ -289,7 +348,8 @@ export const NODOS: Record<string, Nodo> = {
   },
 };
 
-const BIENVENIDA = "¡Hola! Soy el asistente automático de CIRE, no Mati. Te ayudo con lo básico y le paso todo al equipo para que te escriba.";
+const bienvenida = (v: Record<string, any>) => { const n = primerNombre(v.nombre);
+  return `¡Hola${n ? `, ${n}` : ""}! Soy el asistente automático de CIRE, no Mati. Te ayudo con lo básico y le paso todo al equipo para que te escriba.`; };
 const INTRO_VENTA = "Compramos propiedades en Capital Federal, sobre todo las que tienen alguna complicación. Te hago unas preguntas cortas y, si es un caso para nosotros, le paso tu caso a Mati.";
 const NO_ENTENDI = "No te entendí. ¿Me elegís una de las opciones o me lo escribís con otras palabras?";
 const AUDIO = "Todavía no puedo escuchar audios. ¿Me lo escribís?";
@@ -299,7 +359,8 @@ const etiqueta = (lista: Opcion[], id?: string) => lista.find((o) => o.id === id
 
 export function resumen(v: Record<string, any>, canal: Canal): string {
   const l: string[] = [];
-  if (v.motivo === "comprar") l.push(`Comprador. Consulta por: ${v.consulta_compra || "—"}`);
+  if (v.motivo === "comprar") l.push(`Comprador. Consulta por: ${v.consulta_compra || v.inmueble || "—"}${v.inmueble ? ` (propiedad: ${v.inmueble}${v.ficha_enviada ? ", ya recibió precio y ficha" : ""})` : ""}`);
+  if (v.contexto === "historia") l.push("Escribió respondiendo a una historia de @cire_ar.");
   if (v.titularidad === "inmobiliaria") l.push("Inmobiliaria o corredor que trae la propiedad de un cliente.");
   if (v.direccion) l.push(`Dirección: ${v.direccion}${v.caba === false ? " (fuera de CABA)" : ""}`);
   if (v.tipo_propiedad) l.push(`Tipo: ${v.tipo_propiedad}`);
@@ -356,13 +417,17 @@ export function datosLead(v: Record<string, any>, canal: Canal): Record<string, 
     origen_importacion: canal === "instagram" ? "asistente_instagram" : "asistente_whatsapp",
     utm_source: canal,
     utm_medium: "asistente",
+    angulo: v.angulo || null,
+    utm_content: v.angulo || v.palabra_clave || null,
   };
 }
 
 export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): Resultado {
   const estado: Estado = structuredClone(estadoPrevio || ESTADO_INICIAL);
   const v = estado.vars;
-  if (e.nombre && !v.nombre && e.canal === "whatsapp") v.nombre = e.nombre;
+  if (e.nombre && !v.nombre) { const nv = nombreValido(e.nombre); if (nv) { v.nombre = nv; v.nombre_de_perfil = true; } }
+  if (e.contexto && !v.contexto) v.contexto = e.contexto;
+  const inms = e.inmuebles || [];
   if (e.telefono && !v.telefono) v.telefono = e.telefono;
   const salidas: Salida[] = [];
   const acciones: Accion[] = [];
@@ -371,7 +436,7 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
 
   if (["CERRADO", "BAJA"].includes(estado.nodo) && !e.payload) {
     if (estado.nodo === "BAJA") return listo();
-    Object.assign(estado, structuredClone(ESTADO_INICIAL), { vars: { ig_usuario: v.ig_usuario, nombre: v.nombre, telefono: v.telefono } });
+    Object.assign(estado, structuredClone(ESTADO_INICIAL), { vars: { ig_usuario: v.ig_usuario, nombre: v.nombre, telefono: v.telefono, palabra_clave: v.palabra_clave, angulo: v.angulo, pieza_id: v.pieza_id, pieza_inmueble: v.pieza_inmueble, inmueble: v.inmueble, ficha_enviada: v.ficha_enviada, nombre_de_perfil: v.nombre_de_perfil } });
   }
 
   if (esBaja(t)) {
@@ -428,20 +493,24 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
   }
 
   if (estado.nodo === "INICIO") {
-    salidas.push({ texto: BIENVENIDA });
-    if (esComprador(t)) {
+    salidas.push({ texto: bienvenida(v) });
+    // Comprador: si la propiedad ya se sabe (pieza, historia, palabra clave o el texto), no se pregunta (23/12, Mati).
+    const slugInicio = v.inmueble || (v.pieza_inmueble && inms.some((i) => i.slug === v.pieza_inmueble) ? v.pieza_inmueble : null) || detectarInmueble(e.texto || "", inms);
+    if (esComprador(t) || (slugInicio && !quiereVender(t))) {
       v.primer_mensaje = (e.texto || "").slice(0, 300);
       v.motivo = "comprar";
+      if (slugInicio) v.inmueble = slugInicio;
       if (pidePersona(t)) return derivar(estado, salidas, acciones, e, "Comprador: pidió hablar con una persona", "Dale, le aviso a Juan, que atiende a quienes buscan comprar, y te escribe por acá.");
       const fc = buscarFaq(e.texto || "", faqsPara(v, faqs));
       if (fc) { salidas.push({ texto: fc.respuesta }); estado.faqs.push(fc.id); }
+      if (v.inmueble) return conInmueble(estado, salidas, e, inms);
       return preguntar("C_PROP", estado, salidas, e);
     }
     const faq = buscarFaq(e.texto || "", faqs);
     if (faq) { salidas.push({ texto: faq.respuesta }); estado.faqs.push(faq.id); }
     if (pidePersona(t)) return modoRapido(estado, salidas, e);
     v.primer_mensaje = (e.texto || "").slice(0, 300);
-    if (quiereVender(t)) { v.motivo = "vender"; salidas.push({ texto: INTRO_VENTA }); return preguntar("V_CABA", estado, salidas, e); }
+    if (quiereVender(t) || (v.pieza_id && !v.pieza_inmueble && !quiereComprar(t))) { v.motivo = "vender"; salidas.push({ texto: INTRO_VENTA }); return preguntar("V_CABA", estado, salidas, e); }
     if (quiereComprar(t) && !faq) { v.motivo = "comprar"; return preguntar("C_PROP", estado, salidas, e); }
     if (faq) { v.preguntas = [...(v.preguntas || []), (e.texto || "").slice(0, 200)]; }
     return preguntar("MENU", estado, salidas, e);
@@ -456,11 +525,23 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
     return modoRapido(estado, salidas, e);
   }
 
+  // Comprador en medio del flujo: si nombra la propiedad o pide el precio de la que ya se sabe, se responde con la ficha (23/12).
+  if (v.motivo === "comprar" && !e.payload && estado.nodo !== "C_PROP") {
+    const slug = !v.inmueble ? detectarInmueble(e.texto || "", inms) : null;
+    if (slug) { v.inmueble = slug; v.consulta_compra = v.consulta_compra || (inms.find((i) => i.slug === slug)?.nombre ?? slug); return conInmueble(estado, salidas, e, inms); }
+    const inm = inms.find((i) => i.slug === v.inmueble);
+    if (inm && pidePrecio(t)) { salidas.push({ texto: fichaTexto(inm, !!v.ficha_enviada) }); v.ficha_enviada = true; salidas.push(nodo.pregunta({ ...v, _inms: inms }, e.canal)); return listo(); }
+    if (estado.nodo === "CONTACTO" && e.canal === "instagram" && v.nombre && !telefonoDe(e.texto || "") &&
+        tiene(t, /^(no|gracias|ok|oka|dale|joya|genial|perfecto|listo|buenisimo|bueno|solo queria)\b/) && t.length < 60) {
+      salidas.push({ texto: `¡De nada${primerNombre(v.nombre) ? `, ${primerNombre(v.nombre)}` : ""}! Cuando quieras verla, pasame tu WhatsApp por acá y Juan te escribe para coordinar.` });
+      return listo();
+    }
+  }
   // Un comprador que hace una pregunta en medio del flujo: no se toma como dato; se la pasa a Juan y se sigue.
   if (v.motivo === "comprar" && !e.payload && pregunta(t) && t.length > 6 && !buscarFaq(e.texto || "", faqsPara(v, faqs))) {
     v.preguntas = [...(v.preguntas || []), (e.texto || "").slice(0, 200)].slice(-6);
     acciones.push({ tipo: "derivar", a: "juan_buceta", motivo: `Pregunta de comprador: "${(e.texto || "").slice(0, 300)}"`, resumen: resumen(v, e.canal), prioridad: "alta", sigue: true });
-    salidas.push({ texto: PASO_A_JUAN }, { texto: "Mientras tanto, sigamos:" }, nodo.pregunta(v, e.canal));
+    salidas.push({ texto: PASO_A_JUAN }, { texto: "Mientras tanto, sigamos:" }, nodo.pregunta({ ...v, _inms: inms }, e.canal));
     return listo();
   }
   const leido = nodo.leer(t, e.payload, v, e);
@@ -475,25 +556,32 @@ export function procesar(estadoPrevio: Estado | null, e: Entrada, faqs: Faq[]): 
     salidas.push({ texto: faq.respuesta });
     estado.faqs.push(faq.id);
     v.preguntas = [...(v.preguntas || []), (e.texto || "").slice(0, 200)].slice(-6);
-    salidas.push(nodo.pregunta(v, e.canal));
+    salidas.push(nodo.pregunta({ ...v, _inms: inms }, e.canal));
     return listo();
   }
   if (pregunta(t) && t.length > 6) {
     v.preguntas = [...(v.preguntas || []), (e.texto || "").slice(0, 200)].slice(-6);
     acciones.push({ tipo: "derivar", a: v.motivo === "comprar" ? "juan_buceta" : "mati", motivo: `Pregunta sin respuesta en el banco: "${(e.texto || "").slice(0, 300)}"`, resumen: resumen(v, e.canal), prioridad: "alta", sigue: true });
-    salidas.push({ texto: v.motivo === "comprar" ? PASO_A_JUAN : PASO_A_MATI }, { texto: "Mientras tanto, sigamos:" }, nodo.pregunta(v, e.canal));
+    salidas.push({ texto: v.motivo === "comprar" ? PASO_A_JUAN : PASO_A_MATI }, { texto: "Mientras tanto, sigamos:" }, nodo.pregunta({ ...v, _inms: inms }, e.canal));
     return listo();
   }
   estado.fallos++;
-  if (estado.fallos >= 3) return derivar(estado, salidas, acciones, e, `El asistente no entendió tres respuestas seguidas (última: "${(e.texto || "").slice(0, 200)}")`, "Mejor te paso con Mati, que lo sigue con vos por acá.");
-  salidas.push({ texto: NO_ENTENDI }, nodo.pregunta(v, e.canal));
+  if (estado.fallos >= 3) return derivar(estado, salidas, acciones, e, `El asistente no entendió tres respuestas seguidas (última: "${(e.texto || "").slice(0, 200)}")`, v.motivo === "comprar" ? "Mejor te paso con Juan, que lo sigue con vos por acá." : "Mejor te paso con Mati, que lo sigue con vos por acá.");
+  salidas.push({ texto: NO_ENTENDI }, nodo.pregunta({ ...v, _inms: inms }, e.canal));
   return listo();
+}
+
+function conInmueble(estado: Estado, salidas: Salida[], e: Entrada, inms: Inmueble[], acciones: Accion[] = []): Resultado {
+  const v = estado.vars;
+  const inm = inms.find((i) => i.slug === v.inmueble);
+  if (inm) { salidas.push({ texto: fichaTexto(inm) }); v.ficha_enviada = true; v.consulta_compra = v.consulta_compra || inm.nombre; }
+  return preguntar("CONTACTO", estado, salidas, e, acciones);
 }
 
 function preguntar(nodo: string, estado: Estado, salidas: Salida[], e: Entrada, acciones: Accion[] = []): Resultado {
   estado.nodo = nodo;
   estado.fallos = 0;
-  const s = NODOS[nodo].pregunta(estado.vars, e.canal);
+  const s = NODOS[nodo].pregunta({ ...estado.vars, _inms: e.inmuebles || [] }, e.canal);
   if (s.texto) salidas.push(s);
   else if (nodo === "CONTACTO") {
     const sig = NODOS.CONTACTO.siguiente(estado.vars, e);
@@ -521,6 +609,7 @@ function derivar(estado: Estado, salidas: Salida[], acciones: Accion[], e: Entra
 function avanzar(sig: string, estado: Estado, salidas: Salida[], acciones: Accion[], e: Entrada): Resultado {
   const v = estado.vars;
   const n = primerNombre(v.nombre);
+  if (sig === "C_FICHA") return conInmueble(estado, salidas, e, e.inmuebles || [], acciones);
   if (sig === "V_INTRO") {
     salidas.push({ texto: INTRO_VENTA });
     return preguntar("V_CABA", estado, salidas, e, acciones);
@@ -543,7 +632,7 @@ function avanzar(sig: string, estado: Estado, salidas: Salida[], acciones: Accio
   if (sig === "CIERRE") {
     estado.nodo = "CERRADO";
     if (v.motivo === "comprar") {
-      salidas.push({ texto: `¡Gracias${n ? `, ${n}` : ""}! Le paso tu consulta a Juan, que atiende las visitas, y te escribe por WhatsApp con la ficha.` });
+      salidas.push({ texto: `¡Gracias${n ? `, ${n}` : ""}! Le paso tu consulta a Juan, que atiende las visitas, y te escribe por WhatsApp${v.ficha_enviada ? " para coordinar" : " con la ficha"}.` });
       acciones.push({ tipo: "derivar", a: "juan_buceta", motivo: "Comprador interesado", resumen: resumen(v, e.canal), prioridad: "normal" });
       return { estado, salidas, acciones };
     }
@@ -574,7 +663,7 @@ export function unir(salidas: Salida[]): Salida[] {
   return [{ texto: s.slice(0, -1).map((x) => x.texto).join("\n\n") }, ultima];
 }
 
-export type MsgIG = { id: string; from?: { id: string }; message?: string; created_time: string; attachments?: { data?: { mime_type?: string }[] } };
+export type MsgIG = { id: string; from?: { id: string }; message?: string; created_time: string; attachments?: { data?: { mime_type?: string }[] }; story?: any; shares?: any };
 export const fechaIG = (s: string) => Date.parse(String(s || "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
 const esMediaIG = (m: MsgIG) => (m.attachments?.data || []).some((a) => /^(audio|video)\//.test(a.mime_type || ""));
 export function entrantesIG(msgs: MsgIG[], igPropio: string, vistos: Set<string>, limite: number) {

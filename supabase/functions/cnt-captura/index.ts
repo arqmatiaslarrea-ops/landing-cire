@@ -12,8 +12,12 @@
 //      texto o el nombre del anuncio). Si alguien comenta pidiendo info ("me pasás la ficha", "precio", "info", "PH"...)
 //      se le manda por privado la ficha de ESA propiedad y se contesta el comentario. Nunca cruza propiedades: si la
 //      publicación no tiene propiedad clara, no manda nada. Modo en asis_ajustes.fichas_modo (0 simulación, 1 prueba, 2 todos).
+//   6) PROPIEDAD DADA DE BAJA (24/12): si la publicación es de una propiedad que ya no se vende y tiene texto cargado en
+//      asis_ajustes (no_disponible_texto_<slug>), a quien pide info se le avisa una sola vez por privado que no está
+//      disponible. No se manda ficha ni se contesta en público. Ver _shared/no-disponible.ts.
 // Modo ManyChat (header x-manychat-token): sin cambios.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
+import { cargarCfgBaja, habilitado as habilitadoBaja, pideInfo, nombraOferta, esVendedor, reservar, liberar, NODO_ND, type CfgBaja } from "./_shared/no-disponible.ts";
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 // v21.0 deja de funcionar el 21/01/2027 (changelog de Meta). Se puede fijar con GRAPH_API_VERSION.
 const G = "https://graph.facebook.com/" + (Deno.env.get("GRAPH_API_VERSION") || "v26.0").trim();
@@ -41,8 +45,14 @@ async function registrarPiezas(cuenta: string) {
   const { data: ya } = await sb.from("cnt_piezas").select("id,ig_media_id,palabra_clave,codigo,inmueble_slug").in("ig_media_id", ids.length ? ids : ["-"]);
   const porMedia = new Map((ya || []).map((p: any) => [p.ig_media_id, p]));
   let nuevas = 0;
+  // 23/12/2026: si la pieza ya existe por código (la publicó el sistema y le falta ig_media_id), se completa en vez de duplicarla.
   for (const m of medias) {
     if (porMedia.has(m.id)) continue;
+    const cod = codigoDe(m.permalink);
+    if (cod) {
+      const { data: mismo } = await sb.from("cnt_piezas").select("id,ig_media_id,palabra_clave,codigo,inmueble_slug").eq("codigo", cod).is("ig_media_id", null).order("created_at", { ascending: true }).limit(1).maybeSingle();
+      if (mismo) { await sb.from("cnt_piezas").update({ ig_media_id: m.id }).eq("id", mismo.id); porMedia.set(m.id, { ...mismo, ig_media_id: m.id }); continue; }
+    }
     const formato = m.media_product_type === "REELS" ? "reel" : m.media_type === "CAROUSEL_ALBUM" ? "carrusel" : m.media_type === "VIDEO" ? "video" : "imagen";
     const { data: p } = await sb.from("cnt_piezas").insert({ cuenta, red: "instagram", formato, estado: "publicada", origen: "externa",
       ig_media_id: m.id, url: m.permalink, codigo: codigoDe(m.permalink), publicado_at: m.timestamp, caption: m.caption || null,
@@ -102,13 +112,16 @@ async function capturar(cuenta: string, activa: boolean) {
 
 // ---------------- Fichas por publicación ----------------
 let INMUEBLES: any[] = [];
-function detectar(textos: (string | null | undefined)[]): string | null {
+let BAJAS: any[] = []; // dadas de baja con aviso cargado (24/12)
+let CFG_BAJA: CfgBaja = { modo: 0, desde: Date.now(), prueba: [], bajas: [], activos: [], phActivo: false };
+const detectar = (textos: (string | null | undefined)[]) => detectarEn(INMUEBLES, textos) || detectarEn(BAJAS, textos);
+function detectarEn(lista: any[], textos: (string | null | undefined)[]): string | null {
   // Devuelve el slug de la propiedad si el primer texto que nombra alguna nombra UNA sola. Si nombra dos, no decide.
   for (const t0 of textos) {
     const t = ` ${norm(t0 || "").replace(/[^A-Z0-9]+/g, " ")} `;
     if (!t.trim()) continue;
     const hits = new Set<string>();
-    for (const i of INMUEBLES) for (const k of i._claves) if (t.includes(` ${k} `)) hits.add(i.slug);
+    for (const i of lista) for (const k of i._claves) if (t.includes(` ${k} `)) hits.add(i.slug);
     if (hits.size === 1) return [...hits][0];
     if (hits.size > 1) return null;
   }
@@ -116,17 +129,41 @@ function detectar(textos: (string | null | undefined)[]): string | null {
 }
 async function cargarInmuebles() {
   const { data } = await sb.from("crm_inmuebles_venta").select("slug,nombre,barrio,precio_usd,ambientes,m2_totales,link_ficha,estado").eq("estado", "activo");
-  INMUEBLES = (data || []).map((i: any) => {
+  INMUEBLES = (data || []).map(conClaves);
+  CFG_BAJA = await cargarCfgBaja(sb);
+  BAJAS = CFG_BAJA.bajas.map(conClaves);
+}
+function conClaves(i: any) {
     const claves = new Set<string>([norm(i.slug).replace(/[^A-Z0-9]+/g, " ").trim()]);
     const primera = norm(i.nombre || "").replace(/[^A-Z0-9]+/g, " ").trim().split(" ")[0];
     if (primera && primera.length >= 5) claves.add(primera);
     if (i.slug === "honorio") ["CID CAMPEADOR", "PUEYRREDON 1148"].forEach((k) => claves.add(k));
     return { ...i, _claves: [...claves].filter(Boolean) };
-  });
+}
+
+// Aviso por privado a quien comentó en una publicación de una propiedad dada de baja. Queda registrado en la conversación
+// del asistente como mensaje suyo, así si la persona contesta (por ejemplo OFERTA) el asistente sigue y no se calla.
+async function avisarBaja(b: any, c: any, red: string, usuario: string | null, tok: string): Promise<"enviado" | "ya_avisado" | { error: string }> {
+  const persona = String((red === "instagram" ? usuario : c.from?.id) || c.id);
+  if (!(await reservar(sb, red, persona, b.slug, "comentario"))) return "ya_avisado";
+  const r = await post(`/${PAGINA.cire_ar}/messages`, { recipient: { comment_id: c.id }, message: { text: b.texto } }, tok);
+  if (r.error) { await liberar(sb, red, persona, b.slug); return { error: r.error.message }; }
+  const externo = r.recipient_id || c.from?.id;
+  if (red === "instagram" && externo) {
+    const ahora = new Date().toISOString();
+    const { data: ya } = await sb.from("asis_conversaciones").select("id,modo,nodo,estado").eq("canal", "instagram").eq("cuenta", "cire_ar").eq("externo_id", externo).maybeSingle();
+    const estado = { nodo: "CERRADO", fallos: 0, faqs: [], vars: { ...(ya?.estado?.vars || {}), ig_usuario: usuario, no_disponible: b.slug, no_disponible_at: ahora } };
+    let id = ya?.id;
+    if (!ya) id = (await sb.from("asis_conversaciones").insert({ canal: "instagram", cuenta: "cire_ar", externo_id: externo, ig_usuario: usuario, estado, nodo: "CERRADO", modo: "cerrado", ultimo_saliente_at: ahora }).select("id").single()).data?.id;
+    else if (["bot", "cerrado"].includes(ya.modo) && ["INICIO", "CERRADO"].includes(ya.nodo)) await sb.from("asis_conversaciones").update({ estado, nodo: "CERRADO", modo: "cerrado", ultimo_saliente_at: ahora, updated_at: ahora }).eq("id", id);
+    if (id) await sb.from("asis_mensajes").insert({ conversacion_id: id, direccion: "saliente", autor: "asistente", mid: r.message_id || null, texto: b.texto, nodo: NODO_ND });
+  }
+  return "enviado";
 }
 
 // Pide info / la ficha. Amplio a propósito: el comentario ya está en la publicación de esa propiedad.
-const PEDIDO = /(FICHA|INFO|INFORMACION|PRECIO|VALOR|CUANTO|COSTO|DOLARES|\bPH\b|P\^|DETALLE|DATOS|METROS|\bM2\b|EXPENSAS|VISITA|VISITAR|CONOCER|INTERES|CONSULT|PASAS|PASARIAS|PASAME|PASAN|MANDA|ENVIA|DIRECCION|UBICACION|DONDE QUEDA|PRIVADO|\bDM\b|\bMD\b|CREDITO|APTO|DISPONIBLE|SIGUE|VENDE|ALQUIL|AMBIENTES|DORMITORIO|COCHERA|MAS FOTOS|JOYA)/;
+// 24/12/2026: PARRILLA cuenta como pedido (la piden los reels de Honorio); además cuenta la palabra_clave de la pieza.
+const PEDIDO = /(FICHA|INFO|INFORMACION|PRECIO|VALOR|CUANTO|COSTO|DOLARES|\bPH\b|P\^|DETALLE|DATOS|METROS|\bM2\b|EXPENSAS|VISITA|VISITAR|CONOCER|INTERES|CONSULT|PASAS|PASARIAS|PASAME|PASAN|MANDA|ENVIA|DIRECCION|UBICACION|DONDE QUEDA|PRIVADO|\bDM\b|\bMD\b|CREDITO|APTO|DISPONIBLE|SIGUE|VENDE|ALQUIL|AMBIENTES|DORMITORIO|COCHERA|MAS FOTOS|JOYA|PARRILLA)/;
 const esPedido = (txt: string) => { const t = norm(txt); return PEDIDO.test(t) || /\?\s*$/.test((txt || "").trim()); };
 
 function armarDM(i: any, nombre: string | null) {
@@ -137,14 +174,15 @@ function armarDM(i: any, nombre: string | null) {
 }
 
 async function ajustes() {
-  const { data } = await sb.from("asis_ajustes").select("clave,valor").in("clave", ["fichas_modo", "fichas_desde", "fichas_prueba_usuarios"]);
+  const { data } = await sb.from("asis_ajustes").select("clave,valor").in("clave", ["fichas_modo", "fichas_desde", "fichas_prueba_usuarios", "fichas_saltear"]);
   const a: Record<string, string> = Object.fromEntries((data || []).map((r: any) => [r.clave, r.valor]));
   return { modo: Number(a.fichas_modo || 0), desde: new Date(a.fichas_desde || Date.now()).getTime(),
-    prueba: (a.fichas_prueba_usuarios || "").split(",").map((s) => norm(s.trim().replace(/^@/, ""))).filter(Boolean) };
+    prueba: (a.fichas_prueba_usuarios || "").split(",").map((s) => norm(s.trim().replace(/^@/, ""))).filter(Boolean),
+    saltear: (a.fichas_saltear || "").split(",").map((s) => norm(s.trim().replace(/^@/, ""))).filter(Boolean) };
 }
 
 async function piezaMeta(red: string, mediaId: string, info: any) {
-  const { data: ya } = await sb.from("cnt_piezas").select("id,inmueble_slug,codigo").eq("ig_media_id", mediaId).maybeSingle();
+  const { data: ya } = await sb.from("cnt_piezas").select("id,inmueble_slug,codigo,palabra_clave").eq("ig_media_id", mediaId).maybeSingle();
   if (ya) {
     if (!ya.inmueble_slug) { const s = detectar([info.caption, info.ad, info.adset, info.campaign]); if (s) { await sb.from("cnt_piezas").update({ inmueble_slug: s }).eq("id", ya.id); ya.inmueble_slug = s; } }
     return ya;
@@ -152,14 +190,14 @@ async function piezaMeta(red: string, mediaId: string, info: any) {
   const { data: p } = await sb.from("cnt_piezas").insert({ cuenta: "cire_ar", red, formato: red === "facebook" ? "post" : "anuncio", estado: "publicada", origen: "anuncio",
     ig_media_id: mediaId, url: info.permalink || null, codigo: codigoDe(info.permalink), publicado_at: info.timestamp || null, caption: info.caption || null,
     meta_nombre: [info.ad, info.adset, info.campaign].filter(Boolean).join(" | ").slice(0, 300),
-    inmueble_slug: detectar([info.caption, info.ad, info.adset, info.campaign]) }).select("id,inmueble_slug,codigo").single();
+    inmueble_slug: detectar([info.caption, info.ad, info.adset, info.campaign]) }).select("id,inmueble_slug,codigo,palabra_clave").single();
   return p;
 }
 
 async function fichas() {
   await cargarInmuebles();
   const cfg = await ajustes();
-  const out: any = { modo: cfg.modo, anuncios: 0, publicaciones: 0, sin_propiedad: 0, comentarios_nuevos: 0, pedidos: 0, enviados: 0, simulados: 0, pendientes_viejos: 0, errores: [] as string[] };
+  const out: any = { modo: cfg.modo, anuncios: 0, publicaciones: 0, sin_propiedad: 0, comentarios_nuevos: 0, pedidos: 0, enviados: 0, simulados: 0, pendientes_viejos: 0, no_disponible: 0, errores: [] as string[] };
   const tokPag = await tokenPagina("cire_ar");
   // 1) Publicaciones: anuncios activos + posteos orgánicos de @cire_ar.
   const pubs = new Map<string, any>(); // key: red:id
@@ -173,28 +211,22 @@ async function fichas() {
   }
   const org = await get(`/${IG.cire_ar}/media?fields=id&limit=25`);
   for (const m of org.data || []) { const k = `instagram:${m.id}`; if (!pubs.has(k)) pubs.set(k, { red: "instagram", id: m.id }); }
-  // 2) Datos de cada publicación (de a 40 ids).
+  // 2) Datos de cada publicación. 23/12/2026: Meta v26 ya no acepta /?ids=, se lee una por una.
   const lista = [...pubs.values()];
-  for (const red of ["instagram", "facebook"]) {
-    const ids = lista.filter((p) => p.red === red).map((p) => p.id);
-    for (let i = 0; i < ids.length; i += 40) {
-      const parte = ids.slice(i, i + 40).join(",");
-      const r = red === "instagram"
-        ? await get(`/?ids=${parte}&fields=caption,permalink,timestamp,comments_count`)
-        : await get(`/?ids=${parte}&fields=message,permalink_url,created_time,comments.summary(true).limit(0)`, tokPag || T());
-      if (r.error) { out.errores.push(`${red} datos: ${r.error.message}`); continue; }
-      for (const [id, d] of Object.entries<any>(r)) {
-        const p = pubs.get(`${red}:${id}`); if (!p) continue;
-        p.caption = d.caption ?? d.message ?? null; p.permalink = d.permalink ?? d.permalink_url ?? null; p.timestamp = d.timestamp ?? d.created_time ?? null;
-        p.comments_count = d.comments_count ?? d.comments?.summary?.total_count ?? 0;
-      }
-    }
+  for (const p of lista) {
+    const d = p.red === "instagram"
+      ? await get(`/${p.id}?fields=caption,permalink,timestamp,comments_count`)
+      : await get(`/${p.id}?fields=message,permalink_url,created_time,comments.summary(true).limit(0)`, tokPag || T());
+    if (d.error) { out.errores.push(`${p.red} datos: ${d.error.message}`); continue; }
+    p.caption = d.caption ?? d.message ?? null; p.permalink = d.permalink ?? d.permalink_url ?? null; p.timestamp = d.timestamp ?? d.created_time ?? null;
+    p.comments_count = d.comments_count ?? d.comments?.summary?.total_count ?? 0;
   }
   // 3) Comentarios.
   for (const p of lista) {
     out.publicaciones++;
     const pieza: any = await piezaMeta(p.red, p.id, p);
-    const inm = INMUEBLES.find((i) => i.slug === pieza?.inmueble_slug);
+    const baja = BAJAS.find((i) => i.slug === pieza?.inmueble_slug) || null;
+    const inm = baja || INMUEBLES.find((i) => i.slug === pieza?.inmueble_slug);
     if (!inm) { out.sin_propiedad++; continue; }
     if (!p.comments_count) continue;
     const { count } = await sb.from("cnt_interacciones").select("id", { count: "exact", head: true }).eq("ig_media_id", p.id).eq("tipo", "comentario");
@@ -215,7 +247,7 @@ async function fichas() {
         if (esPagina) continue;
         const respuestas = (c.replies?.data || c.comments?.data || []);
         const yaContestado = respuestas.some((x: any) => norm(x.username || "") === "CIRE_AR" || x.from?.id === PAGINA.cire_ar);
-        const pedido = esPedido(texto);
+        const pedido = esPedido(texto) || (!!pieza.palabra_clave && norm(texto).replace(/[^A-Z0-9]+/g, " ").trim().split(" ").includes(norm(pieza.palabra_clave).replace(/[^A-Z0-9]+/g, "")));
         const ts = new Date(c.timestamp || c.created_time).getTime();
         const { data: ins, error } = await sb.from("cnt_interacciones").insert({ cuenta: "cire_ar", red: p.red, tipo: "comentario", pieza_id: pieza.id,
           ig_media_id: p.id, permalink: p.permalink, comment_id: c.id, ig_user_id: c.from?.id || null, ig_username: usuario || nombreFb,
@@ -223,11 +255,34 @@ async function fichas() {
           datos: { inmueble: inm.slug, ya_contestado_en_meta: yaContestado } }).select("id").maybeSingle();
         if (error || !ins) continue; // ya registrado
         out.comentarios_nuevos++;
+        if (baja) {
+          const poner = (datos: any, mas: any = {}) => sb.from("cnt_interacciones").update({ ...mas, datos: { inmueble: baja.slug, no_disponible: true, ...datos } }).eq("id", ins.id);
+          // OFERTA es de quien vende: se registra y lo atiende el asistente cuando escribe por privado.
+          if (nombraOferta(texto) || esVendedor(texto)) { await poner({ vendedor: true }, { palabra_clave: "OFERTA" }); continue; }
+          if (!(pedido || pideInfo(texto)) || yaContestado || ts < CFG_BAJA.desde || Date.now() - ts > 6.5 * 864e5) continue;
+          out.pedidos++;
+          if (cfg.saltear.includes(norm(usuario || nombreFb || ""))) { await poner({ salteado: "ya contestado a mano" }); continue; }
+          if (!tokPag || !habilitadoBaja(CFG_BAJA, usuario || nombreFb)) { await poner({ simulado: true, dm: baja.texto }); out.simulados++; continue; }
+          const res = await avisarBaja(baja, c, p.red, usuario, tokPag);
+          if (res === "enviado") { await poner({ dm: baja.texto }, { respondido_at: new Date().toISOString() }); out.no_disponible++; }
+          else if (res === "ya_avisado") await poner({ ya_avisado: true });
+          else { await poner({ dm: baja.texto }, { respuesta_error: res.error }); out.errores.push(`no disponible: ${res.error}`); }
+          continue;
+        }
         if (!pedido) continue;
         out.pedidos++;
         if (yaContestado) continue; // ya le respondió la página (a mano o una regla de Meta): no se repite
         if (ts < cfg.desde) { // anterior al arranque: queda listado para revisar, no se escribe solo
           await sb.from("cnt_interacciones").update({ datos: { inmueble: inm.slug, ya_contestado_en_meta: yaContestado, pendiente_revision: !yaContestado } }).eq("id", ins.id);
+          out.pendientes_viejos++; continue;
+        }
+        // 23/12/2026: no se escribe a quien ya se contestó a mano, ni a comentarios de más de 6,5 días (Meta deja responder por privado hasta 7).
+        if (cfg.saltear.includes(norm(usuario || nombreFb || "")) || (nombreFb && cfg.saltear.includes(norm(nombreFb)))) {
+          await sb.from("cnt_interacciones").update({ datos: { inmueble: inm.slug, salteado: "ya contestado a mano" } }).eq("id", ins.id);
+          continue;
+        }
+        if (Date.now() - ts > 6.5 * 864e5) {
+          await sb.from("cnt_interacciones").update({ datos: { inmueble: inm.slug, pendiente_revision: true, motivo: "más de 7 días" } }).eq("id", ins.id);
           out.pendientes_viejos++; continue;
         }
         const nombre = p.red === "facebook" && nombreFb ? nombreFb.split(" ")[0] : null;
