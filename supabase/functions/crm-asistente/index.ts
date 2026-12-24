@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
-import { procesar, ESTADO_INICIAL, norm, unir, entrantesIG, type MsgIG, type Accion, type Canal, type Estado, type Faq, type Salida } from "./_shared/asistente.ts";
+import { procesar, ESTADO_INICIAL, norm, unir, entrantesIG, nombreValido, type MsgIG, type Accion, type Canal, type Estado, type Faq, type Salida, type Inmueble } from "./_shared/asistente.ts";
 import { FAQ_BASE } from "./_shared/asistente-faq.ts";
 import { cargarCfgBaja, correspondeAviso, esCierre, fichaAutomaticaDe, habilitado as habilitadoBaja, nombraBaja, reservar, liberar, NODO_ND, type Baja, type CfgBaja } from "./_shared/no-disponible.ts";
 
@@ -18,6 +18,32 @@ async function ajustes(): Promise<Ajustes> {
 async function faqs(): Promise<Faq[]> {
   const { data, error } = await sb.from("asis_faq").select("id,pregunta,claves,respuesta,activa").eq("activa", true).order("orden");
   return !error && data?.length ? (data as Faq[]) : FAQ_BASE;
+}
+// Propiedades en venta activas: el asistente da precio y ficha de la que el comprador consulta (23/12, Mati).
+async function inmueblesActivos(): Promise<Inmueble[]> {
+  const { data } = await sb.from("crm_inmuebles_venta").select("slug,nombre,barrio,precio_usd,ambientes,m2_totales,expensas_ars,destacados,link_ficha").eq("estado", "activo").order("orden");
+  return (data || []) as Inmueble[];
+}
+// Nombre del perfil de Instagram (API de perfil de usuario de Messenger para Instagram). Si falla, sigue sin nombre.
+async function perfilIG(tok: string, igsid: string): Promise<string | null> {
+  try {
+    const r = await (await fetch(`${G}/${igsid}?fields=name,username&access_token=${tok}`)).json();
+    return r?.error ? null : (r?.name || null);
+  } catch { return null; }
+}
+// Contexto del primer mensaje: respuesta a una historia o una publicación compartida. Si la pieza está registrada, da la propiedad.
+async function contextoIG(msgs: any[]): Promise<{ contexto: "historia" | "publicacion" | null; pieza_id?: string; inmueble?: string | null }> {
+  for (const m of msgs) {
+    const storyId = m.story?.reply_to?.id || m.story?.mention?.id;
+    const link = m.story?.reply_to?.link || m.shares?.data?.[0]?.link || m.shares?.[0]?.link || "";
+    const cod = String(link).match(/\/(?:p|reel|tv)\/([^/?#]+)/)?.[1] || null;
+    if (!storyId && !cod) continue;
+    let q = sb.from("cnt_piezas").select("id,inmueble_slug").eq("cuenta", IG_CUENTA.cuenta).limit(1);
+    q = storyId ? q.eq("ig_media_id", storyId) : q.eq("codigo", cod!);
+    const { data } = await q.maybeSingle();
+    return { contexto: storyId ? "historia" : "publicacion", pieza_id: data?.id, inmueble: data?.inmueble_slug || null };
+  }
+  return { contexto: null };
 }
 const lista = (s?: string) => (s || "").split(/[,;\s]+/).map((x) => x.trim().toLowerCase().replace(/^@/, "")).filter(Boolean);
 
@@ -140,6 +166,7 @@ const leTocaBaja = (cfg: CfgBaja | undefined, conv: any, at: string) =>
   !!cfg?.modo && Date.parse(at) >= cfg.desde && habilitadoBaja(cfg, conv.ig_usuario, !!conv.prueba);
 
 type Entrante = { mid: string; texto: string; payload?: string; at: string; nombre?: string; media?: boolean };
+type Extra = { cfgBaja?: CfgBaja; inmuebles?: Inmueble[]; nombre?: string | null; contexto?: "historia" | "publicacion" | null; pieza_id?: string; inmueble?: string | null };
 // Remix (23/12/2026, ok de Mati): si el primer mensaje trae la palabra clave de una pieza de @cire_ar publicada en los últimos 14 días
 // (ej. OFERTA), el lead queda atribuido a esa pieza (angulo, utm_content y origen_pieza_id). Si dos piezas usan la misma palabra, gana la más reciente.
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -155,7 +182,8 @@ async function palabraClave(texto: string): Promise<{ palabra: string; angulo: s
   }
   return null;
 }
-async function atender(conv: any, entrantes: Entrante[], fs: Faq[], enviar: (salidas: Salida[]) => Promise<{ mid?: string; error?: string }[]>, palabraPrueba?: string, cfgBaja?: CfgBaja) {
+async function atender(conv: any, entrantes: Entrante[], fs: Faq[], enviar: (salidas: Salida[]) => Promise<{ mid?: string; error?: string }[]>, palabraPrueba?: string, extra: Extra = {}) {
+  const cfgBaja = extra.cfgBaja;
   let estado: Estado = conv.estado && conv.estado.nodo ? conv.estado : structuredClone(ESTADO_INICIAL);
   if (conv.ig_usuario) estado.vars.ig_usuario = conv.ig_usuario;
   const nuevos: Entrante[] = [];
@@ -167,6 +195,9 @@ async function atender(conv: any, entrantes: Entrante[], fs: Faq[], enviar: (sal
   if (["INICIO", "CERRADO"].includes(estado.nodo) && !estado.vars.pieza_id) {
     const k = await palabraClave(nuevos.map((m) => m.texto).join(" "));
     if (k) Object.assign(estado.vars, { palabra_clave: k.palabra, angulo: k.angulo, pieza_id: k.pieza_id, pieza_inmueble: k.inmueble });
+  }
+  if (["INICIO", "CERRADO"].includes(estado.nodo) && extra.inmueble && !estado.vars.pieza_inmueble && norm(estado.vars.palabra_clave || "") !== "oferta") {
+    Object.assign(estado.vars, { pieza_inmueble: extra.inmueble, pieza_id: estado.vars.pieza_id || extra.pieza_id || null });
   }
   if (leTocaBaja(cfgBaja, conv, nuevos[nuevos.length - 1].at)) {
     const v = estado.vars, junto = nuevos.map((m) => m.texto).join("\n");
@@ -185,7 +216,8 @@ async function atender(conv: any, entrantes: Entrante[], fs: Faq[], enviar: (sal
   }).filter(Boolean);
   const ultimo = nuevos[nuevos.length - 1];
   const r = procesar(estado, { canal: conv.canal, texto: textos.join("\n"), payload: nuevos.length === 1 ? ultimo.payload : undefined,
-    telefono: conv.canal === "whatsapp" ? conv.externo_id : undefined, nombre: ultimo.nombre, media: !textos.length && nuevos.some((m) => m.media) }, fs);
+    telefono: conv.canal === "whatsapp" ? conv.externo_id : undefined, nombre: ultimo.nombre || extra.nombre || undefined, media: !textos.length && nuevos.some((m) => m.media),
+    inmuebles: extra.inmuebles || [], contexto: extra.contexto || null }, fs);
   estado = r.estado;
   const salidas = unir(r.salidas);
   if (!salidas.length && !r.acciones.length) {
@@ -235,10 +267,14 @@ async function instagram(aj: Ajustes) {
   const silencioMs = Number(aj.silencio_humano_horas || 72) * 3600000;
   const ventana = Date.now() - 20 * 60000;
   const limite = Math.max(Date.parse(aj.ig_desde || "") || 0, Date.now() - 30 * 60000);
-  const r = await (await fetch(`${G}/${IG_CUENTA.pagina}/conversations?platform=instagram&fields=id,updated_time,participants,messages.limit(12){id,from,message,created_time,attachments}&limit=25&access_token=${tok}`)).json();
+  const url = (campos: string) => `${G}/${IG_CUENTA.pagina}/conversations?platform=instagram&fields=id,updated_time,participants,messages.limit(12){${campos}}&limit=25&access_token=${tok}`;
+  // 23/12: se piden también story y shares (respuesta a historia o publicación compartida). Si Meta no los acepta, se sigue como antes.
+  let r = await (await fetch(url("id,from,message,created_time,attachments,story,shares"))).json();
+  if (r.error) r = await (await fetch(url("id,from,message,created_time,attachments"))).json();
   if (r.error) return { ig: `error: ${r.error.message}` };
   const fs = await faqs();
   const cfgBaja = await cargarCfgBaja(sb);
+  const inmuebles = await inmueblesActivos();
   const res: any[] = [];
   for (const c of r.data || []) {
     if (new Date(c.updated_time).getTime() < ventana) continue;
@@ -295,7 +331,10 @@ async function instagram(aj: Ajustes) {
     if (!nuevos.length) continue;
     const primero = !conv.estado?.nodo || conv.estado.nodo === "INICIO";
     if (!conv.prueba && primero && Date.now() - new Date(nuevos[nuevos.length - 1].at).getTime() < esperaMs) continue;
-    res.push({ usuario: conv.ig_usuario, ...(await atender(conv, nuevos, fs, enviarIG(tok, otro.id), conv.prueba ? palabra : undefined, cfgBaja)) });
+    const sinNombre = !conv.estado?.vars?.nombre;
+    const nombre = sinNombre ? nombreValido(await perfilIG(tok, otro.id)) : null;
+    const ctx = primero ? await contextoIG(aContestar) : { contexto: null };
+    res.push({ usuario: conv.ig_usuario, ...(await atender(conv, nuevos, fs, enviarIG(tok, otro.id), conv.prueba ? palabra : undefined, { inmuebles, nombre, cfgBaja, ...ctx })) });
   }
   return { ig: res };
 }
@@ -341,7 +380,7 @@ async function whatsapp(req: Request, aj: Ajustes) {
   const conv = await conversacion("whatsapp", Deno.env.get("WHATSAPP_PHONE_ID") || "wa", tel, { prueba, contact_id: c?.id || null });
   if (conv.modo === "baja") return { wa: "baja" };
   const fs = await faqs();
-  return { wa: await atender(conv, [{ mid: String(b.wa_message_id || crypto.randomUUID()), texto: String(b.texto || ""), payload: b.payload || undefined, at: new Date().toISOString(), nombre: b.nombre || undefined }], fs, enviarWA(tel), undefined, await cargarCfgBaja(sb)) };
+  return { wa: await atender(conv, [{ mid: String(b.wa_message_id || crypto.randomUUID()), texto: String(b.texto || ""), payload: b.payload || undefined, at: new Date().toISOString(), nombre: b.nombre || undefined }], fs, enviarWA(tel), undefined, { inmuebles: await inmueblesActivos(), cfgBaja: await cargarCfgBaja(sb) }) };
 }
 
 Deno.serve(async (req) => {
@@ -373,7 +412,10 @@ async function simular(b: any, aj: Ajustes) {
   for (const m of soloRegistrar) await registrar(conv, { direccion: "entrante", autor: "persona", mid: m.id, texto: m.message || null, nodo: "ignorado", created_at: m.created_time });
   const nuevos: Entrante[] = aContestar.map((m) => ({ mid: m.id, texto: m.message || "", at: m.created_time, media: m.media }));
   const enviar = async (s: Salida[]) => s.map(() => ({ mid: `sim-${crypto.randomUUID()}` }));
-  const r = nuevos.length ? await atender(conv, nuevos, await faqs(), enviar, (aj.palabra_prueba || "PRUEBACIRE").trim(), cfgBaja) : { enviados: 0 };
+  const primero = !conv.estado?.nodo || conv.estado.nodo === "INICIO";
+  const ctx = primero ? await contextoIG(aContestar) : { contexto: null };
+  const r = nuevos.length ? await atender(conv, nuevos, await faqs(), enviar, (aj.palabra_prueba || "PRUEBACIRE").trim(),
+    { inmuebles: await inmueblesActivos(), nombre: nombreValido(b.nombre || null), cfgBaja, ...ctx }) : { enviados: 0 };
   const { data: c } = await sb.from("asis_conversaciones").select("nodo,modo").eq("id", conv.id).single();
   return { ignorados: soloRegistrar.length, contestados: nuevos.length, ...r, nodo: c?.nodo, modo: c?.modo };
 }

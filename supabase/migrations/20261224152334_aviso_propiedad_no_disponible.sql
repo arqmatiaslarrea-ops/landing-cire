@@ -1,5 +1,5 @@
--- 24/12/2026 (Mati: Honorio ya no se vende). Aviso único por persona de "ya no está disponible". Queda APAGADO (modo 0).
--- PENDIENTE de aplicar en producción: espera la aprobación de Mati.
+-- 24/12/2026 (Mati: Honorio ya no se vende). Aviso único por persona de "ya no está disponible". Nace APAGADO (modo 0).
+-- Aplicada en producción el 24/12/2026; ese día se pasó a modo 2 con el ok de Mati.
 create table if not exists public.asis_no_disponible (
   red text not null, persona text not null, slug text not null, via text, created_at timestamptz not null default now(),
   primary key (red, persona, slug)
@@ -26,5 +26,4 @@ begin
   return new;
 end $$;
 revoke all on function public.trg_tarea_meta_inmueble_baja() from public, anon, authenticated;
-drop trigger if exists tarea_meta_inmueble_baja on public.crm_tareas;
 create trigger tarea_meta_inmueble_baja before insert on public.crm_tareas for each row when (new.origen = 'meta-sync') execute function public.trg_tarea_meta_inmueble_baja();
